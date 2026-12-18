@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { makeMaterials } from './shader.js';
 import { GeoCache, Encounter } from './encounter.js';
+import { heroCount, heroVariant } from './build.js';
 import { Director } from './director.js';
 import { commonName, FACTS } from './species.js';
 import { FX } from './fx.js';
@@ -25,7 +26,9 @@ export class Creatures {
     this.world = world; this.env = env;
     this.shape = env.shape; this.seq = env.seq; this.U = env.U; this.seed = env.seed | 0;
     this.mats = makeMaterials();
-    this.cache = new GeoCache(128); // (96 before background life, whose coarse levels would push out the prewarmed species)
+    // (96 before background life, whose coarse levels would push out the prewarmed species; 128 before the hero variants,
+    // which add a few level-0 builds per turtle / shark / grouper / ray species in the zone)
+    this.cache = new GeoCache(152); this._hvN = 0;
     this.enc = [];
     // per-tier budgets: groups (= draw calls), instances, triangles, high-detail close-up twins (extra draw calls)
     // (low: 170k since level-0 twins and the speck level (Encounter._lodTick) cut its triangles per animal by ~half:
@@ -66,12 +69,15 @@ export class Creatures {
         const sp = this.director.nextPrewarm(this.ctx);
         if (!sp) break;
         this.cache.prebuild(sp);
+        // hero species: one of the other builds too, so the first group already has a choice (heroPick queues the rest)
+        const nv = heroCount(sp);
+        if (nv > 1) this.wantLod(heroVariant(sp, 1 + this._hvN++ % (nv - 1)), 0);
       }
     };
   }
 
   // An encounter wants a geometry level that is not built yet: build it in idle time.
-  wantLod(sp, lod) { const k = sp.key + '|' + lod; if (!this.lodQueue.has(k) && this.lodQueue.size < 24) this.lodQueue.set(k, { sp, lod }); }
+  wantLod(sp, lod) { const k = (sp.gk || sp.key) + '|' + lod; if (!this.lodQueue.has(k) && this.lodQueue.size < 24) this.lodQueue.set(k, { sp, lod }); }
 
   // Label overlay (`i` key): one entry per visible group, anchored on a visible instance near its centre
   // (two for large schools). GLOBAL coordinates (z = -s). Notable species carry a one-line fun fact.

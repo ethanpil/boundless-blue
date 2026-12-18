@@ -19,7 +19,7 @@ attribute vec4 aPat;
 attribute vec4 aPat2;
 attribute vec4 aMot;
 attribute vec4 aAnim;
-attribute vec4 aVar;   // individual: seed, girth, fin/tentacle scale, pattern intensity
+attribute vec4 aVar;   // individual: seed, [girth, back, belly], [fin/tentacle scale, head, maturity] (3 bytes each), pattern intensity
 attribute vec4 aVar2;  // individual: scars & fin nicks, wear/fading, barnacles, fluke-pattern strength
 varying vec3 vLoc;
 varying vec4 vGv;
@@ -413,19 +413,42 @@ vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, fl
 const VERT_MAIN = /* glsl */`
 vec3 objectNormal = vec3(normal);
 vec3 crPos = position;
+// aVar.y / aVar.z hold three bytes each (encounter.js packVarY / packVarZ): there is no free vertex attribute
+float crGy = floor(aVar.y / 65536.0), crGz = floor(aVar.z / 65536.0);
+vec2 crGb = vec2(aVar.y - crGy * 65536.0, aVar.z - crGz * 65536.0), crGc = floor(crGb / 256.0);
+float crGi = 1.0 + (crGy - 128.0) / 500.0, crFs = 1.0 + (crGz - 128.0) / 250.0; // girth, fin / tentacle scale
+// shape genes: back / hump, belly, head and snout (around zero), maturity (0 juvenile .. 1 adult)
+vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 500.0, (crGc.y - 128.0) / 500.0, (crGb.y - crGc.y * 256.0) / 255.0);
 { // individual proportions: girth, fin size, tentacle length
-  float gi = aVar.y, fs = aVar.z, pt = aG.x, md = aMot.x;
+  float gi = crGi, fs = crFs, pt = aG.x, md = aMot.x;
   if (md > 3.5 && md < 4.5) { if (pt > 5.5 && pt < 6.5) crPos.y *= fs; else crPos.xz *= gi; }
   else if (md < 5.5 || md > 6.5 && md < 8.5) {
     if (pt < 0.5 || pt > 9.5 || (pt > 3.5 && pt < 4.5)) crPos.xy *= gi;
     else if (pt > 0.5 && pt < 1.5) crPos.xy *= vec2(gi, gi * fs);
     else if (pt > 1.5 && pt < 2.5 || pt > 6.5 && pt < 7.5) crPos.xy *= gi * mix(1.0, fs, 0.6);
-    else if (pt > 2.5 && pt < 3.5) crPos.xy *= fs;
+    else if (pt > 2.5 && pt < 3.5) { crPos.xy *= fs; crPos.z -= (fs - 1.0) * 0.12 * aG.w; } // tail fin: taller and longer
   } else if (md < 6.5) crPos.xz *= pt > 5.5 && pt < 6.5 ? mix(1.0, fs, 0.6) : gi; // octopus: arm span, mantle girth
+}
+{ // shape genes: smooth warps of the rest pose along the body, so fins, eyes and teeth ride with the body. The nose
+  // and the tail tip stay where they are (the unit length holds). Plans the warps do not suit get zeros (encounter.js).
+  vec4 ge = crGe;
+  if (aMot.x > 3.5 && aMot.x < 4.5) { // bells: taller or flatter (arms and tentacles keep their own scale)
+    if (crPos.y > 0.0 && (aG.x < 5.5 || aG.x > 6.5)) crPos.y *= 1.0 + ge.x;
+  } else {
+    float gt = clamp(0.5 - crPos.z, 0.0, 1.0);
+    // head: larger and longer in juveniles and in big-headed individuals; the body behind it gives up the length
+    float hd = ge.z + 0.17 * (1.0 - ge.w);
+    crPos.z -= hd * 0.9 * gt * (1.0 - gt) * (1.0 - gt);
+    float hs = 1.0 + hd * (1.0 - smoothstep(0.1, 0.36, gt));
+    // back (hump, shell dome) above the axis, belly below it; a full belly is also a wider body (rays: wingspan)
+    float mid = smoothstep(0.06, 0.32, gt) * (1.0 - smoothstep(0.46, 0.84, gt));
+    vec2 gs = hs * vec2(1.0 + 0.45 * ge.y * mid, 1.0 + (crPos.y > 0.0 ? ge.x : ge.y) * mid);
+    crPos.xy *= gs; objectNormal.xy /= gs;
+  }
 }
 crDeform(crPos, objectNormal);
 objectNormal = normalize(objectNormal);
-vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = aAnim.y; vVar = aVar; vVar2 = aVar2;
+vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = aAnim.y; vVar = vec4(aVar.x, crGi, crFs, aVar.w); vVar2 = aVar2;
 `;
 
 const FRAG_COLOR = /* glsl */`
