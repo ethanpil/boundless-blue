@@ -207,7 +207,7 @@ export class Background {
         // (their cloud reads further than one fish), sharks, rays and turtles (weighted by size)
         if (reachOf(sp, sp.beh.n[1]) < lMin + 5) continue;
         w *= clamp((sp.size[0] + sp.size[1]) / 1.2, 0.3, 1.5) * (hasSpeck(sp) ? 1 : 0.5);
-        let same = 0; for (const e of this.list) if (e.sp === sp && !e.done) same++;
+        let same = 0; for (const e of this.list) if (e.sp.key === sp.key && !e.done) same++; // (by key: a hero variant is its own object)
         w /= 1 + same * same * 2; // (variety: a second group of a species is rarer, a third rarer still)
         C.push(sp); W.push(w); tot += w;
       }

@@ -174,7 +174,7 @@ function hammerheads(dir, p, c, force) {
   const night = sys.U ? sys.U.uNight.value : 0;
   if (!force && (night > 0.35 || dir.clock < ev.hamNext || r() > 0.75)) return false;
   const sp = dir.species('hammerheadPinnacle');
-  if (!sp || sys.enc.some((e) => !e.done && e.sp === sp)) return false; // one school at a time
+  if (!sp || sys.enc.some((e) => !e.done && e.sp.key === sp.key)) return false; // one school at a time
   const n = fit(dir, c, sp, tierN(sys, EVENT_N.hammerheads), 16);
   if (!n) return false;
   const ps = Math.max(p.s, c.s + 55), px = sh.pathX(ps), py = sh.pathY(ps), side = Math.sign(p.x - px) || 1;
@@ -203,7 +203,7 @@ function octoGarden(dir, p, c) {
   const sys = dir.sys, reg = sys.env && sys.env.obstacles, nests = p.data && p.data.nests;
   if (!nests || nests.length < 4) return false;
   const sp = dir.species('broodOctopus');
-  if (!sp || sys.enc.some((e) => !e.done && e.sp === sp && Math.abs(-(e.anchorZ + e.bounds.z) - p.s) < 25)) return false; // (once per garden)
+  if (!sp || sys.enc.some((e) => !e.done && e.sp.key === sp.key && Math.abs(-(e.anchorZ + e.bounds.z) - p.s) < 25)) return false; // (once per garden)
   // keep the nests clear of the rocks' collision capsules (the octopus would be pushed out of them every frame)
   const spots = [], q = [], sh = sys.shape;
   for (let k = 0; k + 1 < nests.length; k += 2) {

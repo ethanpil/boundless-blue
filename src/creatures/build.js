@@ -528,6 +528,96 @@ function extras(gb, sp, prof, det) {
   }
 }
 
+// ---------- hero variants ----------
+// Turtles, sharks, groupers and rays are seen one at a time and close, so one mesh per species read as a stamp. Each has
+// HERO_NV builds: the authored one (variant 0) and seeded variants of it (shell or wing outline, body and head profile,
+// fin shapes and sizes, scute scale). A variant is a copy of the species with its own `body` / `fins` and its own
+// geometry key `gk` (GeoCache); `key` stays, since audio, labels, facts and the spawn tables read it. The segment counts
+// are untouched, so every variant has the triangle count the director budgets with. One variant per group (encounter.js
+// heroPick); the per-individual shape genes (encounter.js, packed in aVar) vary the members on top.
+const HERO_NV = 4;
+const HERO_GROUPER = new Set(['coralGrouper', 'goliath', 'potatoGrouper', 'giantSeaBass', 'napoleon', 'wreckfish']);
+const heroVars = new Map(); // species key -> [authored, variants ...]; null: not a hero species
+const heroKind = (sp) => {
+  if (sp.plan !== 'fish' || !sp.body || !sp.mot || sp.key.startsWith('wf')) return 0; // (the whale-fall sharks are posed)
+  const md = sp.mot.mode, C = sp.fins && sp.fins.caudal;
+  if (md === 3 && sp.body.parts && sp.body.parts.some((p) => p[2] === PART.SHELL)) return 1;         // turtles
+  if (md === 0 && sp.gill === false && C && (C.shape === 'hetero' || C.shape === 'lunate')) return 2; // sharks
+  if (md === 0 && HERO_GROUPER.has(sp.key)) return 3;                                                // groupers
+  if (md === 2) return 4;                                                                             // rays
+  return 0;
+};
+const heroList = (sp) => {
+  let L = heroVars.get(sp.key);
+  if (L === undefined) {
+    const kind = sp.gk ? 0 : heroKind(sp);
+    L = kind ? [sp] : null;
+    if (L) for (let v = 1; v < HERO_NV; v++) L.push(heroBuild(sp, v, kind));
+    heroVars.set(sp.key, L);
+  }
+  return L;
+};
+// number of builds of a species (1: only the authored one), and build v of it (0 = the species itself)
+export const heroCount = (sp) => (heroList(sp) ? HERO_NV : 1);
+export const heroVariant = (sp, v) => { const L = v ? heroList(sp) : null; return L ? L[v] : sp; };
+function heroBuild(sp, v, kind) {
+  let h = 2166136261;
+  for (let i = 0; i < sp.key.length; i++) h = Math.imul(h ^ sp.key.charCodeAt(i), 16777619);
+  const r = mulberry32((h + v * 7919) >>> 0), rr = (a, b) => a + (b - a) * r(), pm = (a, b) => (r() < 0.5 ? -1 : 1) * rr(a, b);
+  const B = JSON.parse(JSON.stringify(sp.body)), F = JSON.parse(JSON.stringify(sp.fins || {}));
+  const bumps = B.bumps || (B.bumps = []);
+  const out = { ...sp, body: B, fins: F, gk: sp.key + '~' + v };
+  const scale = (f, k, a, b) => { if (f && typeof f[k] === 'number') f[k] *= rr(a, b); };
+  // a fin outline part of the way to another shape (seven control values each)
+  const blend = (f, to, a, b) => {
+    const s0 = Array.isArray(f.shape) ? f.shape : FIN_SHAPES[f.shape || 'round'], s1 = FIN_SHAPES[to], k = rr(a, b);
+    if (s0 && s1 && s0.length === s1.length) f.shape = s0.map((x, i) => x + (s1[i] - x) * k);
+  };
+  // the three variants lean different ways (1 fuller, 2 leaner, 3 either), by seeded amounts
+  const sg = v === 1 ? 1 : v === 2 ? -1 : r() < 0.5 ? 1 : -1;
+  const prof = bodyProfile(sp.body), o = {};
+  if (kind === 1) { // turtle: shell outline (heart / oval / round), dome, head, flippers, scute scale
+    const sh = sp.body.parts.find((p) => p[2] === PART.SHELL), t0 = sh[0], len = sh[1] - sh[0];
+    if (v === 1) bumps.push(['w', t0 + 0.24 * len, 0.2 * len, rr(0.08, 0.14)], ['w', t0 + 0.8 * len, 0.2 * len, -rr(0.1, 0.18)]);
+    else if (v === 2) bumps.push(['w', t0 + 0.5 * len, 0.42 * len, -rr(0.07, 0.12)], ['w', t0 + 0.82 * len, 0.16 * len, rr(0.06, 0.12)]);
+    else bumps.push(['w', t0 + 0.55 * len, 0.36 * len, rr(0.07, 0.12)], ['w', t0 + 0.16 * len, 0.16 * len, -rr(0.05, 0.1)]);
+    bumps.push(['t', t0 + 0.42 * len, 0.36 * len, sg * rr(0.08, 0.2)], ['a', t0 * 0.4, t0 * 0.38, pm(0.05, 0.14)]);
+    scale(F.flip, 'h', 0.86, 1.16); scale(F.flip, 'sweep', 0.84, 1.16); if (F.flip) F.flip.dip = (F.flip.dip ?? 0.5) + rr(-0.08, 0.08);
+    scale(F.pelv, 'h', 0.82, 1.22);
+    if (sp.pat) out.pat = [sp.pat[0], sp.pat[1] * rr(0.84, 1.18), sp.pat[2]];
+  } else if (kind === 4) { // ray: wing outline (broad / swept / full trailing edge), disc thickness, cephalic fins
+    let tp = 0.35, wp = 0;
+    for (let t = 0.1; t < 0.75; t += 0.02) { prof(t, o); if (o.wid > wp) { wp = o.wid; tp = t; } }
+    if (v === 1) bumps.push(['w', tp, 0.12, rr(0.07, 0.13)], ['w', tp - 0.15, 0.1, rr(0.06, 0.12)]);
+    else if (v === 2) bumps.push(['w', tp - 0.14, 0.1, -rr(0.08, 0.15)], ['w', tp + 0.07, 0.08, rr(0.05, 0.1)]);
+    else bumps.push(['w', tp + 0.12, 0.1, rr(0.1, 0.18)], ['w', tp - 0.02, 0.1, -rr(0.04, 0.08)]);
+    bumps.push(['t', 0.3, 0.2, pm(0.06, 0.14)]);
+    scale(F.ceph, 'h', 0.85, 1.2); if (F.ceph) F.ceph.fwd = (F.ceph.fwd ?? 0) + rr(-0.15, 0.15);
+  } else { // sharks and groupers: girth along the body, head bulk, snout, fin sizes and outlines
+    const tm = B.tm ?? 0.35, gr = kind === 3;
+    bumps.push(['t', tm, 0.2, sg * rr(0.05, gr ? 0.13 : 0.1)], ['b', tm + 0.05, 0.22, sg * rr(0.04, 0.12)], ['w', tm, 0.22, pm(0.03, 0.09)]);
+    bumps.push(['a', 0.07, 0.07, pm(0.03, 0.1)], ['a', 0.62, 0.1, pm(0.03, gr ? 0.12 : 0.08)]);
+    if (gr) bumps.push(['t', 0.19, 0.07, rr(0, 0.12)]); // forehead: old groupers and wrasses grow a nape hump
+    if (!B.st) {
+      scale(B, 'nose', 0.86, 1.16); if (B.noseB !== undefined) B.noseB *= rr(0.9, 1.12);
+      B.snout = (B.snout ?? 0) + rr(-0.08, 0.08);
+    }
+    const D = F.dorsal || [], A = F.anal || [];
+    for (let i = 0; i < D.length; i++) {
+      const f = D[i];
+      scale(f, 'h', i ? 0.8 : 0.84, i ? 1.25 : 1.2); scale(f, 'sweep', 0.85, 1.2);
+      const dt = rr(-0.015, 0.015); f.t0 += dt; f.t1 += dt; // (same span: the fin keeps its segment count)
+      if (!i && !f.spikes) blend(f, gr ? (v === 2 ? 'low' : 'spiny') : v === 2 ? 'tri' : 'falcate', 0.15, 0.55);
+    }
+    for (const f of A) scale(f, 'h', 0.8, 1.25);
+    scale(F.pect, 'h', 0.85, 1.18); scale(F.pect, 'sweep', 0.88, 1.14); if (F.pect) F.pect.dip = (F.pect.dip ?? 0.5) + rr(-0.08, 0.08);
+    scale(F.pelv, 'h', 0.85, 1.2);
+    scale(F.caudal, 'size', 0.9, gr ? 1.15 : 1.12);
+    if (F.caudal && F.caudal.shape === 'hetero') F.caudal.tilt = (F.caudal.tilt ?? 0) + rr(-0.05, 0.05);
+  }
+  return out;
+}
+
 // ---------- jellyfish ----------
 export function buildJelly(sp, lod = 0) {
   const gb = new GB(), J = sp.jelly, lv = levelOf(sp, lod), det = lv <= 1 ? 0 : 1;

@@ -171,7 +171,7 @@ export async function obstacleTest(secs = 120, synthetic = true, detail = false)
 // ---------- spacing & terrain audits ----------
 const _shapes = new Map();
 async function shapeOf(sp) {
-  let s = _shapes.get(sp.key);
+  let s = _shapes.get(sp.gk || sp.key); // (a hero variant has its own geometry)
   if (!s) {
     const { buildSpecies } = await import('./build.js'), { bodyShape } = await import('./sep.js');
     const g = buildSpecies(sp, 0), sh = bodyShape(sp, g);
@@ -189,7 +189,7 @@ async function shapeOf(sp) {
       pts.push(pos[bi * 3], pos[bi * 3 + 1], pos[bi * 3 + 2]);
     }
     s = { ...sh, pts };
-    _shapes.set(sp.key, s);
+    _shapes.set(sp.gk || sp.key, s);
   }
   return s;
 }
@@ -222,10 +222,10 @@ export async function spacingTest(secs = 60) {
     o.advance(0.5);
     // shapes first (a new species' first build awaits a module import, during which other code may advance the
     // simulation), then every capsule from one consistent snapshot
-    for (let e; (e = c.enc.find((x) => !_shapes.has(x.sp.key))); ) await shapeOf(e.sp);
+    for (let e; (e = c.enc.find((x) => !_shapes.has(x.sp.gk || x.sp.key))); ) await shapeOf(e.sp);
     const E = c.enc.filter((e) => !e.done && e.kind !== 'attach');
     const C = [];
-    for (const e of E) C.push(caps(e, _shapes.get(e.sp.key)));
+    for (const e of E) C.push(caps(e, _shapes.get(e.sp.gk || e.sp.key)));
     samples++;
     for (let a = 0; a < E.length; a++) for (let b = a; b < E.length; b++) {
       const ea = E[a], eb = E[b], A = C[a], B = C[b];

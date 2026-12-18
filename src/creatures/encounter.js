@@ -3,7 +3,7 @@
 // stay precise no matter how far the journey has gone.
 import * as THREE from 'three';
 import { mulberry32 } from '../noise.js';
-import { buildSpecies, hasSpeck, levelOf } from './build.js';
+import { buildSpecies, hasSpeck, levelOf, heroCount, heroVariant } from './build.js';
 import './plans/index.js'; // body plans added by modules (registerPlan)
 import { interestOf } from './species.js';
 import { Obstacles } from '../obstacles.js';
@@ -57,7 +57,8 @@ const BROOD_LIFT = 0.33, BROOD_CURL = 0.32, HANG_TH = 1.42;
 const packBend = (b, t, v) => (Math.round(clamp(b * 40.4254, -127, 127)) + 127) * 65536 + (Math.round(clamp(t * 40.4254, -127, 127)) + 127) * 256 + Math.round(clamp(v * 63.5, -127, 127)) + 127;
 
 // ---------- LRU geometry cache (CPU arrays persist; GPU buffers freed when unused) ----------
-const geoKey = (sp, lod) => (lod ? sp.key + '|' + lod : sp.key);
+// (a hero variant is a copy of its species with its own geometry key `gk`: build.js heroVariant)
+const geoKey = (sp, lod) => (lod ? (sp.gk || sp.key) + '|' + lod : sp.gk || sp.key);
 export class GeoCache {
   constructor(cap = 40) { this.map = new Map(); this.cap = cap; }
   has(sp, lod = 0) { return this.map.has(geoKey(sp, lod)); }
@@ -119,8 +120,27 @@ export class GeoCache {
     // unused coarse / twin levels go first: a species' level 0 also carries its triangle count for the director's group
     // sizes (background life builds many coarse levels; evicting level 0 for them shrank the near schools)
     for (const [k, e] of this.map) { if (this.map.size <= this.cap) return; if (e.refs === 0 && k.includes('|')) this.map.delete(k); }
+    // then unused hero variants ('~'): the authored build's level 0 is the one the director reads
+    for (const [k, e] of this.map) { if (this.map.size <= this.cap) return; if (e.refs === 0 && k.includes('~')) this.map.delete(k); }
     for (const [k, e] of this.map) { if (this.map.size <= this.cap) break; if (e.refs === 0) this.map.delete(k); }
   }
+}
+
+// Hero species (turtles, sharks, groupers, rays) come in several builds: a group takes the one its seed picks if that
+// geometry is built, else the next one that is, and the seed's own choice is queued for idle time (building level 0 at
+// spawn time would stall the frame). Big schools keep the authored build. plan.gv forces a build (gallery, tests).
+function heroPick(sys, sp, plan) {
+  const nv = heroCount(sp);
+  if (nv < 2) return sp;
+  if (plan.gv !== undefined) return heroVariant(sp, plan.gv % nv);
+  if (plan.n > 14) return sp;
+  const v0 = (Math.imul((plan.seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 16) % nv;
+  for (let k = 0; k < nv; k++) {
+    const s = heroVariant(sp, (v0 + k) % nv);
+    if (sys.cache.has(s, 0)) { if (k && sys.wantLod) sys.wantLod(heroVariant(sp, v0), 0); return s; }
+  }
+  if (v0 && sys.wantLod) sys.wantLod(heroVariant(sp, v0), 0);
+  return sp;
 }
 
 // ---------- colour helpers ----------
@@ -140,6 +160,31 @@ const INST_NAMES = ['aCol', 'aCol2', 'aPat', 'aPat2', 'aMot', 'aVar', 'aVar2'];
 const d0ok = (e) => e.baseSize >= 0.06 && e.kind !== 'attach' && e.fade > 0.3;
 let UID = 0;
 const FLOCK_KINDS = new Set(['school', 'bait', 'mill', 'solo', 'pod']);
+
+// ---- size structure ----
+// sp.size is the range a species was authored with, and its top is the adult maximum. Animals in the sea spread wider:
+// solitary animals and loose groups run from juveniles (sizeFloor, a fraction of the maximum) to the odd big old
+// individual, most of them mid-sized; a school is one size class (+-12%) and whole schools differ; giants stay big
+// (from 4 m up never under 0.7 of the maximum, nor under their authored range). Small species keep their range.
+// Species authored as one life stage, hitchhikers, otter families and event groups keep the authored range (keep).
+const SIZE_KEEP = /^(juv|wf)|(Juv|Pup|Mom)$/, SIZE_JUV = /^juv|(Juv|Pup)$/;
+const SCHOOL_KINDS = new Set(['school', 'bait', 'mill']), FLOOR_KINDS = new Set(['rest', 'walk', 'peek', 'colony', 'bed', 'octo']);
+const CALF_SKIP = new Set(['humpback', 'narwhal']); // (the director plans the humpback's calf; narwhal = tusked males)
+const sizeFloor = (sp) => {
+  const top = sp.size[1], qa = sp.size[0] / top;
+  // whales, dolphins, sirenians and penguins on their own are near adult size (calves swim beside their mothers, below)
+  if (sp.qMin !== undefined || sp.mot.mode === 1 || /Penguin/.test(sp.key)) return sp.qMin ?? qa;
+  const nat = Math.min(qa, 0.8 - 0.35 * smooth((top - 0.1) / 0.5));
+  return nat + (Math.max(qa, 0.7) - nat) * smooth((top - 2.6) / 1.4);
+};
+// Shape genes ride in aVar.y / aVar.z, three bytes each (exact in fp32; unpacked in shader.js VERT_MAIN): the creature program is
+// at the 16 vertex attributes most GPUs allow, so there is no room for an attribute of their own.
+// aVar.y = girth, back / hump, belly; aVar.z = fin scale, head and snout, maturity (1 = adult proportions)
+const byteS = (x, k) => clamp(Math.round(x * k) + 128, 0, 255); // a value around zero, k steps per unit (zero is exact)
+const packVarY = (girth, back, belly) => byteS(girth - 1, 500) * 65536 + byteS(back, 500) * 256 + byteS(belly, 500);
+const packVarZ = (fin, head, adult) => byteS(fin - 1, 250) * 65536 + byteS(head, 500) * 256 + Math.round(clamp(adult, 0, 1) * 255);
+// one individual's size as a fraction of the maximum: mid sizes most often, a big old one now and then
+const sizeDraw = (rng, lo) => (rng() < 0.07 ? 0.94 + 0.06 * rng() : lo + (0.95 - lo) * Math.pow((rng() + rng()) * 0.5, 0.8));
 
 export class Encounter {
   constructor(sys, sp, plan) {
@@ -162,9 +207,11 @@ export class Encounter {
     this.glowAcc = 0;                  // bioluminescent bay: sparkle emission carried over (Creatures._ambientFx)
     this.brood = false;                 // events: brooding octopuses (_broodInit)
     this.HOLD = null;                   // --- whalefall --- a pose set by the feeding controller (wf_crowd.js, _holdPose)
+    this.nCalf = 0;                     // calves in a family pod: members 1 (and 3), beside members 0 (and 2)
     // --- farlife --- background mode (background.js, _bgUpdate): 0 = full simulation; 1 = background life away from
     // the route; 2 = a group the camera has passed, carrying on behind it. passed: retired as behind / beside the route
     this.bg = 0; this.bgT = 0; this.bgAcc = 0; this.bgYaw = 0; this.bgSpd = 0; this.bgTurn = 0; this.bgChk = 0; this.bgRk = 0; this.bgR = 0; this.passed = false;
+    sp = heroPick(sys, sp, plan); // (turtles, sharks, groupers, rays: one of the species' builds per group; same key)
     const rng = mulberry32(plan.seed);
     this.rng = rng; this.sys = sys; this.sp = sp; this.plan = plan;
     const beh = sp.beh, n = plan.n;
@@ -172,7 +219,13 @@ export class Encounter {
     this.fade = plan.fadeIn ? 0 : 1; this.dying = false;
     this.uid = ++UID; this.interest = plan.interest ?? interestOf(sp);
     this.anchorZ = plan.host ? plan.host.anchorZ : Math.round(-plan.s0 / 16) * 16;
-    this.baseSize = sp.size[0] + (sp.size[1] - sp.size[0]) * rng();
+    // the group's size class (see "size structure" above); members spread around it below
+    const sTop = sp.size[1], sKeep = !!plan.host || this.kind === 'attach' || this.kind === 'otter' || (plan.interest ?? 0) > 1 || SIZE_KEEP.test(sp.key);
+    const sLo = sKeep ? sp.size[0] / sTop : sizeFloor(sp), sSchool = SCHOOL_KINDS.has(this.kind) || n > 20;
+    if (sKeep) this.baseSize = sp.size[0] + (sp.size[1] - sp.size[0]) * rng();
+    else if (n === 1) this.baseSize = sTop * sizeDraw(rng, sLo);
+    else if (sSchool) { const lo = Math.max(sLo, 0.55); this.baseSize = sTop * (lo + (1 - lo) * rng()); }
+    else this.baseSize = sTop * (sLo + (0.95 - sLo) * (0.3 + 0.7 * Math.pow((rng() + rng()) * 0.5, 0.8)));
     this.readLat = plan.readLat ?? Math.max(1.5, this.baseSize * 16);
     this.readDist = this.baseSize * (plan.n >= 20 ? 75 : 24) * (sp.plan === 'jelly' ? 0.6 : sp.plan === 'siphon' ? 0.12 : 1);
     this.route = plan.route || 'hold';
@@ -226,7 +279,8 @@ export class Encounter {
       aPat2.array[o] = pat2[1] * (pat2[0] === 3 || pat2[0] === 1 || pat2[0] === 4 || pat2[0] === 6 ? pj : 1); aPat2.array[o + 1] = pat2[2];
       aPat2.array[o + 2] = sp.sheen ?? 0.3; aPat2.array[o + 3] = roughGlow;
       aMot.array[o] = mot.mode; aMot.array[o + 1] = mot.amp * (1 + (rng() - 0.5) * 0.3); aMot.array[o + 2] = mot.waves * (1 + (rng() - 0.5) * 0.15); aMot.array[o + 3] = mot.c0;
-      // individual: seed, girth, fin (or tentacle) size, pattern intensity
+      // individual: seed, girth, fin (or tentacle) size, pattern intensity (girth and fin size are packed with the
+      // shape genes once the member's size is known, below)
       aVar.array[o] = rng();
       aVar.array[o + 1] = clamp(1 + gauss(rng) * 0.05, 0.88, 1.14);
       aVar.array[o + 2] = sp.plan === 'jelly' ? 0.7 + rng() * 0.6 : clamp(1 + gauss(rng) * 0.08, 0.8, 1.22);
@@ -279,15 +333,55 @@ export class Encounter {
     // clamped under the ceiling (ice, cave roofs) every frame
     this.fast = (beh.speed ? beh.speed[1] : 0) >= 1.8 || beh.zone === 'surface' || beh.zone === 'ceiling';
     this.glides = mot.mode !== 4 && sp.plan !== 'octopus' && this.kind !== 'bait' && this.kind !== 'mill';
+    // shape genes (creature vertex shader): 1 = fish-like bodies, 2 = rays, 3 = bells; other plans take none
+    const gKind = sp.plan === 'fish' ? (mot.mode === 2 ? 2 : mot.mode === 0 || mot.mode === 1 || mot.mode === 3 || mot.mode === 7 || mot.mode === 8 ? 1 : 0)
+      : mot.mode === 4 && (sp.plan === 'jelly' || sp.plan === 'cassiopea' || sp.plan === 'dumbo') ? 3 : 0;
+    const gAmp = (n > 20 ? 0.6 : 1) * (sTop >= 4 ? 0.7 : 1), gFloor = FLOOR_KINDS.has(this.kind) || !!beh.side; // (a school is alike; a belly on the sand keeps its shape)
+    const sQ = this.baseSize / sTop, G = new Float32Array(n * 4); // genes per member: back, belly, head, maturity
     for (let i = 0; i < n; i++) {
-      // realistic size spread with occasional juveniles and big adults
-      let f = n > 1 ? Math.exp(gauss(rng) * 0.09) : 1;
-      if (n > 1) { const r = rng(); if (r < 0.07) f = 0.55 + rng() * 0.2; else if (r > 0.97) f = 1.2 + rng() * 0.2; }
+      let f = 1;
+      if (sKeep) { // the authored range: a spread with occasional juveniles and big adults
+        if (n > 1) { f = Math.exp(gauss(rng) * 0.09); const r = rng(); if (r < 0.07) f = 0.55 + rng() * 0.2; else if (r > 0.97) f = 1.2 + rng() * 0.2; }
+      } else if (sSchool) f = Math.min(clamp(Math.exp(gauss(rng) * 0.055), 0.88, 1.12), 1.04 / sQ); // one size class
+      else if (n > 1) { // loose groups: individuals around the group's size class, some juveniles, the odd big old one
+        const r = rng(), q = r < 0.09 ? sLo + (sQ - sLo) * 0.6 * rng() : r > 0.96 ? Math.max(sQ, 0.94 + 0.06 * rng()) : sQ * Math.exp(gauss(rng) * 0.14);
+        f = clamp(q, sLo, 1.02) / sQ;
+      }
+      // maturity from the size within the species' range (1 = adult proportions; juveniles: larger head, shorter fins)
+      const q = sQ * f, adult = sKeep ? (SIZE_JUV.test(sp.key) ? 0.35 : 1) : clamp((q - 0.5) / 0.3, 0, 1), go = i * 4;
+      G[go + 3] = 1;
+      if (gKind === 3) G[go] = clamp(gauss(rng) * 0.09, -0.18, 0.2);
+      else if (gKind) {
+        const ray = gKind === 2;
+        G[go] = clamp(gauss(rng) * 0.075 * gAmp + 0.07 * smooth((q - 0.88) / 0.1), -0.16, 0.2) * (ray ? 0.7 : 1); // back; big old ones carry more
+        G[go + 1] = gFloor && !ray ? 0 : clamp(gauss(rng) * 0.07 * gAmp + (rng() < 0.06 ? 0.1 : 0), -0.1, 0.2);   // belly (rays: wingspan)
+        G[go + 2] = clamp(gauss(rng) * 0.045 * gAmp, -0.09, 0.1) * (ray ? 0.4 : 1);                                // head and snout
+        G[go + 3] = ray ? 1 - 0.4 * (1 - adult) : adult;
+        aVar.array[go + 2] *= 1 - 0.14 * (1 - adult);
+      }
       if (sp.plan === 'jelly') f *= 0.8 + rng() * 0.45;
       this.SZ[i] = this.baseSize * f;
       this.FQ[i] = 0.85 + rng() * 0.3;
       this.PH[i] = rng() * TAU;
       for (let k = 0; k < 4; k++) this.RP[i * 4 + k] = rng();
+    }
+    // family groups (cetacean and sirenian pods and pairs): one or two calves (members 1 and 3), each keeping station on
+    // its mother (members 0 and 2): see _slotTargetV, and the slots in _init
+    if (!sKeep && !plan.calf && n >= 2 && sp.plan === 'fish' && mot.mode === 1 && (this.kind === 'pod' || this.kind === 'solo') && !CALF_SKIP.has(sp.key)) {
+      let nc = rng() < (n === 2 ? 0.45 : 0.6) ? 1 : 0;
+      if (nc && n >= 6 && rng() < 0.45) nc = 2;
+      for (let c = 0; c < nc; c++) {
+        const m = c * 2, k = m + 1;
+        this.SZ[m] = Math.max(this.SZ[m], this.baseSize, sTop * 0.8);
+        this.SZ[k] = this.SZ[m] * (0.45 + 0.15 * rng());
+        G[k * 4 + 3] = 0; aVar.array[k * 4 + 2] *= 0.9;
+      }
+      this.nCalf = nc;
+    }
+    if (plan.calf && n >= 2 && gKind) G[7] = 0; // (the humpback's calf: juvenile proportions)
+    for (let i = 0; i < n; i++) {
+      const o = i * 4;
+      aVar.array[o + 1] = packVarY(aVar.array[o + 1], G[o], G[o + 1]); aVar.array[o + 2] = packVarZ(aVar.array[o + 2], G[o + 2], G[o + 3]);
     }
     this.speed = beh.speed ? beh.speed[0] + (beh.speed[1] - beh.speed[0]) * rng() : 0.3;
     // group mood: calm (slow, spread out), feeding (busy), alert (tight, quick, skittish)
@@ -455,6 +549,10 @@ export class Encounter {
             moved = true;
           }
           if (!moved) break;
+        }
+        for (let c = 0; c < this.nCalf; c++) { // a calf's slot is at its mother's flank (background mode draws from the slots)
+          const a = c * 8, b = a + 4, Lm = this.SZ[c * 2], Lc = this.SZ[c * 2 + 1];
+          SL[b] = SL[a] + (this.RP[b] < 0.5 ? -1.1 : 1.1) * (this.entry.shape.r * (Lm + Lc) + 0.14 * Lc); SL[b + 1] = SL[a + 1] + Lm * 0.04; SL[b + 2] = SL[a + 2] - Lm * 0.1;
         }
         for (let i = 0; i < n; i++) { const t = this._slotTarget(i, 0); P[i * 3] = t[0]; P[i * 3 + 1] = t[1]; P[i * 3 + 2] = t[2]; }
       } else if ((kind === 'bait' || kind === 'mill') && (n > 1 || mx) && n <= 200) {
@@ -1125,6 +1223,17 @@ export class Encounter {
       out[3] = -Math.sin(a) * SL[o + 3] * r; out[4] = 0; out[5] = Math.cos(a) * SL[o + 3] * r;
       // a mill column taller than the water here (caves, under ledges) is squeezed into it, not pushed into the rock
       // (nor into the low rocks and coral heads under it)
+      if (this.CEI[i] > this.FLO[i]) out[1] = clamp(out[1], this._lo(i), this.CEI[i]);
+      return out;
+    }
+    if ((i & 1) && i < this.nCalf * 2) {
+      // a calf keeps station on its mother herself: at her flank, a little behind her eye, as close as the separation
+      // pass lets two bodies swim side by side (their capsule radii and its gap; nearer, it would be pushed off and trail)
+      const P = this.P, F = this.F, V = this.V, m3 = i * 3 - 3, Lm = this.SZ[i - 1], Lc = this.SZ[i];
+      const sd = (this.RP[o] < 0.5 ? -1.1 : 1.1) * (this.entry.shape.r * (Lm + Lc) + 0.14 * Lc), bk = 0.1 * Lm;
+      const fx = F[m3], fz = F[m3 + 2], fl = Math.sqrt(fx * fx + fz * fz) || 1, ux = fx / fl, uz = fz / fl;
+      out[0] = P[m3] + uz * sd - ux * bk; out[1] = P[m3 + 1] + Lm * 0.04; out[2] = P[m3 + 2] - ux * sd - uz * bk;
+      out[3] = V[m3]; out[4] = V[m3 + 1]; out[5] = V[m3 + 2];
       if (this.CEI[i] > this.FLO[i]) out[1] = clamp(out[1], this._lo(i), this.CEI[i]);
       return out;
     }
