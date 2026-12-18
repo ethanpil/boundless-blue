@@ -8,3 +8,4 @@ import './galapagos.js';
 import './rockyreef.js';
 import './groups.js';
 import './events.js';
+import './macro.js';

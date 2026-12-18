@@ -225,6 +225,7 @@ function octoGarden(dir, p, c) {
 export function triggerEvent(dir, kind) {
   const sys = dir.sys, c = dir._c || sys.ctx, sh = sys.shape, env = sys.env;
   if (MOMENT_KINDS.has(kind)) return dir.moments.trigger(kind);
+  for (const sc of dir.scenes) if (sc.kinds.includes(kind)) return sc.trigger(kind);   // scene modules (scenes/index.js)
   state(dir);
   if (kind === 'sperm') return spawnSperm(dir, c, true);
   if (kind === 'devilrays') return spawnDevil(dir, c, true);

@@ -9,6 +9,7 @@ import { Pacing } from './pacing.js';
 import { Moments } from './moments.js';
 import { WhaleCrowd } from './wf_crowd.js'; // --- whalefall ---
 import { ZONES } from '../zones/index.js';
+import { SCENES } from './scenes/index.js';
 
 // [species key | 'proc:<kind>', weight, cooldown (s)]
 // target = desired simultaneous encounters, lat = max lateral offset from the camera path.
@@ -263,6 +264,7 @@ export class Director {
     this.forced = sys.forceSpecies || null;
     this.pace = new Pacing(this);
     this.moments = new Moments(this); // signature moments (moments.js)
+    this.scenes = SCENES.map((make) => make(this)); // scene modules (scenes/index.js)
     this.wfCrowd = new WhaleCrowd(this); // the crowd at a whale fall (wf_crowd.js)
   }
 
@@ -279,6 +281,7 @@ export class Director {
     if (this._ppw) this._ppw.length = 0;
     this.pace.reset();
     this.moments.reset();
+    for (const sc of this.scenes) sc.reset();
     this.wfCrowd.reset();
   }
 
@@ -307,7 +310,17 @@ export class Director {
     this.pace.tick(c);
     this.wfCrowd.tick(dt, c);
     this.delightTick(c);
-    if (this.moments.tick(c, dt)) return;
+    let staged = this.moments.tick(c, dt);
+    // scene modules: each ticks every update (they ease their own camera requests); the camera takes the request
+    // with the largest weight, the signature moment's included (moments.tick has just set it)
+    const cd = this.sys.env && this.sys.env.camDirector;
+    let mo = cd ? cd.moment : null;
+    for (const sc of this.scenes) {
+      staged = sc.tick(c, dt) || staged;
+      if (sc.cam && sc.cam.w > (mo ? mo.w : 0.002)) mo = sc.cam;
+    }
+    if (cd) cd.moment = mo;
+    if (staged) return;
     if (this.whaleTick(c) || this.holeTick(c) || eventsTick(this, c)) return;
     this.closeTick(c);
     if (this.poiTick(c)) return;
