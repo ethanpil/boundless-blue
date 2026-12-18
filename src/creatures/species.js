@@ -1997,12 +1997,20 @@ Object.assign(FACTS, {
 // a function of the kit below (it must not import this module: packs load first) returning any of:
 //   species { key: def }, names { key: 'Common name' }, facts { key: 'sourced fact' }, diel { key: 'day' | 'night' },
 //   families { zoneKey: [names for procedural fish] }, turn [['keyA keyB', [curv, flex, arch, bank]], ...],
-//   noGill [keys], mat [keys] (shelter under floating weed)
+//   noGill [keys], mat [keys] (shelter under floating weed),
+//   tables { zoneKey: { list: [...], night: [...], dusk: [...] } }: spawn-table entries added to EXISTING zones
+//     (same rows as TABLES in director.js; collected in PACK_TABLES and merged there). A zone that has no night
+//     or dusk table of its own ignores those parts.
 // Facts need a source that was opened and read (docs/SOURCES.md); a species without one simply has no fact.
+export const PACK_TABLES = {};
 {
   const kit = { merge, fish, jelly, C, ST, FISH, SHARK, EEL, CETACEAN, RAY, JELLY, WALKER, OTTER, SHOAL, SCHOOL, SOLO, CRUISE, POD, GIANT, HOVER, DRIFT, S: SPECIES };
   for (const pack of SPECIES_PACKS) {
     const p = pack(kit) || {};
+    for (const zk in p.tables || {}) {
+      const t = PACK_TABLES[zk] || (PACK_TABLES[zk] = { list: [], night: [], dusk: [] });
+      for (const part of ['list', 'night', 'dusk']) if (p.tables[zk][part]) t[part].push(...p.tables[zk][part]);
+    }
     for (const k in p.species || {}) {
       const x = SPECIES[k] = p.species[k];
       x.key = k; x.name = k;

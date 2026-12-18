@@ -1,7 +1,7 @@
 // Encounter director: blended per-biome tables with rarity, cooldowns, novelty and budgets.
 // Spawns ahead of the camera at the fog edge (or behind it, out of view, for overtakers).
 import { mulberry32, hash2i } from '../noise.js';
-import { speciesOf, DIEL } from './species.js';
+import { speciesOf, DIEL, PACK_TABLES } from './species.js';
 import { Obstacles } from '../obstacles.js';
 import { sargassumCover, blueHoleOf } from '../biomes.js';
 import { eventsTick, eventPiece, eventPrewarm, triggerEvent, eventSkip, eventRare, EVENT_POI_SPECIES } from './events.js';
@@ -239,6 +239,15 @@ for (const z of ZONES) {
   if (z.table) TABLES[z.key] = z.table;
   if (z.poiSpecies) Object.assign(POI_SPECIES, z.poiSpecies);
   if (z.deep) DEEP_ZONES.add(z.key);
+}
+// species packs may add rows to existing zones' tables (PACK_TABLES, species.js). Night and dusk lists are shared
+// between zones (NIGHT_REEF, DUSK ...), so a zone gets its own copy before rows are added to it.
+for (const zk in PACK_TABLES) {
+  const t = TABLES[zk], a = PACK_TABLES[zk];
+  if (!t) continue;
+  if (a.list.length) t.list = t.list.concat(a.list);
+  if (a.night.length && t.night) t.night = t.night.concat(a.night);
+  if (a.dusk.length && t.dusk) t.dusk = t.dusk.concat(a.dusk);
 }
 const WF_CAST = new Set(['wfTiger', 'wfWhitetip', 'wfWhite', 'mahi', 'reefCrab', 'bottlenose', 'remora', 'proc:reef', 'snapper', 'jack', 'bluefinTrevally']); // (the guard spares these)
 const CLOWNS = ['clownfish', 'pinkSkunkClown', 'tomatoClown', 'blackClown', 'clarkClown'];
