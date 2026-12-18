@@ -271,8 +271,10 @@ function updateSightings(dt) {
 
 // ---------- the control API (used by the keyboard handler below and by hud.js) ----------
 let paused = false, statsOn = false, lampMode = 'auto';
-// viewer settings kept between visits: tap-to-identify mode (off by default) and the deck's sighting alerts
-let identifyOn = loadPref('identify', 'off') === 'on', alertsOn = loadPref('alerts', 'on') !== 'off';
+// viewer settings kept between visits: tap to identify (on by default: a tap on an animal or a named object shows
+// its name and a tap on open water opens the controls; off: every tap opens the controls) and the sighting alerts.
+// (Its own key: the old 'identify' pref was a separate mode that was off by default.)
+let identifyOn = loadPref('tapid', 'on') !== 'off', alertsOn = loadPref('alerts', 'on') !== 'off';
 const statsEl = document.getElementById('stats'), helpEl = document.getElementById('help');
 let helpTimer = 0;
 const reloadWith = (params) => {
@@ -328,9 +330,11 @@ const app = {
   setSoundVolume(v) { soundVol = Math.max(0, Math.min(1, v)); savePref('volume', String(soundVol)); if (ambience) ambience.setVolume(soundVol); },
   // What is under a screen point (CSS px)? Precise per-animal ray picks first, then the nearest named
   // object or set piece on screen. Returns { name, fact, dist } or null.
-  pick(clientX, clientY) { return pickAt(clientX, clientY); },
-  // tap-to-identify mode: the deck sends taps on the view to pick() instead of opening itself
-  get identifyOn() { return identifyOn; }, setIdentify(v) { identifyOn = !!v; savePref('identify', identifyOn ? 'on' : 'off'); },
+  // What is under a point of the view, as { name, fact, dist, kind: 'animal' | 'thing' } or null. loose: also the
+  // nearest named thing within 70 px (false: within 30 px and 60 m, so a tap on open water or bare sand finds nothing)
+  pick(clientX, clientY, loose = true) { return pickAt(clientX, clientY, loose); },
+  // tap to identify: the deck shows a name card for a tap that hits something, and opens itself for one that does not
+  get identifyOn() { return identifyOn; }, setIdentify(v) { identifyOn = !!v; savePref('tapid', identifyOn ? 'on' : 'off'); },
   // new-species (and rare-encounter) toasts on the deck; the sightings log fills either way
   get alertsOn() { return alertsOn; }, setAlerts(v) { alertsOn = !!v; savePref('alerts', alertsOn ? 'on' : 'off'); },
   skipTime(f = 1 / 8) { conditions.skipTime(f); }, setTime(name) { conditions.setPhase(name); },
@@ -472,7 +476,10 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') app.slower();
   else if (k === 'n') { if (hud) hud.nextZone(); }   // not while loading: boot is priming the start
   else if (k === 'l') app.setLamp(lampMode === 'auto' ? 'on' : lampMode === 'on' ? 'off' : 'auto');
-  else if (k === 'd') app.setIdentify(!identifyOn);
+  else if (k === 'd') {   // no button shows this setting outside More, so say what the key did (not a narrative note: no listeners)
+    app.setIdentify(!identifyOn);
+    if (noteEl) { noteEl.textContent = identifyOn ? 'tap to identify: on' : 'tap to identify: off — every tap opens the controls'; noteTimer = 4; }
+  }
   else if (k === 'a') app.setSound(!soundOn);
 });
 addEventListener('mousemove', () => { helpTimer = 3; document.body.style.cursor = 'default'; });
@@ -583,7 +590,7 @@ const paint = () => new Promise((r) => {
 
 // ---------- picking (tap to identify) ----------
 const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _pv = new THREE.Vector3(), _pickNames = [], _pickSubj = [];
-function pickAt(cx, cy) {
+function pickAt(cx, cy, loose = true) {
   const rect = renderer.domElement.getBoundingClientRect();
   _ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
   _ray.setFromCamera(_ndc, camera);
@@ -594,17 +601,20 @@ function pickAt(cx, cy) {
     const r = m.pickRay(o.x, o.y, o.z + Oz, d.x, d.y, d.z, 120); // origin in GLOBAL coordinates
     if (r && (!best || r.dist < best.dist)) best = r;
   }
-  if (best) return best;
+  if (best) { best.kind = 'animal'; return best; }
   // A tap between the fish of a school (a milling ring of jacks can be empty in the middle) names the school:
   // the nearest group sphere the ray crosses, named by its label (creatures put it on the member nearest the
   // centre), i.e. the closest label that no other animal or group is nearer to.
   _pickSubj.length = 0;
   if (creatures && creatures.subjects) creatures.subjects(_pickSubj);
+  // (A strict pick only takes the middle of the sphere, at most 7 degrees across its radius: the open water around
+  // a loose group, and all of the view when the camera is inside a school's sphere, opens the controls.)
   let gt = 120, g = null;
   for (const e of _pickSubj) {
     if (e.id % 1000 !== 999) continue;   // groups only: single animals were ray-tested above
     const px = e.x - o.x, py = e.y - o.y, pz = e.z - Oz - o.z, t = px * d.x + py * d.y + pz * d.z;
-    if (t > 0 && t < gt && px * px + py * py + pz * pz - t * t < e.r * e.r) { gt = t; g = e; }
+    const gr = loose ? e.r : Math.min(e.r * 0.6, t * 0.12);
+    if (t > 0 && t < gt && px * px + py * py + pz * pz - t * t < gr * gr) { gt = t; g = e; }
   }
   if (g) {
     _pickNames.length = 0;
@@ -615,22 +625,23 @@ function pickAt(cx, cy) {
       const dg = d2(e, g);
       if (dg < bd && !_pickSubj.some((q) => q !== g && d2(e, q) < dg)) { bd = dg; bn = e; }
     }
-    if (bn) return { name: bn.name, fact: bn.fact || '', dist: gt };
+    if (bn) return { name: bn.name, fact: bn.fact || '', dist: gt, kind: 'animal' };
   }
   // fall back to the nearest named thing whose anchor projects near the tap (props, set pieces, groups)
   _pickNames.length = 0;
   for (const p of labels.providers) { try { p(_pickNames); } catch (e) { /* ignore */ } }
-  let bestPx = 70, bestE = null;
+  let bestPx = loose ? 70 : 30, bestE = null;
+  const far = loose ? 90 : 60;
   for (const e of _pickNames) {
     const dist = Math.hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - Oz - camera.position.z);
-    if (dist > 90) continue;
+    if (dist > far) continue;
     _pv.set(e.x, e.y, e.z - Oz).project(camera);
     if (_pv.z > 1) continue;
     const sx = (_pv.x * 0.5 + 0.5) * rect.width + rect.left, sy = (-_pv.y * 0.5 + 0.5) * rect.height + rect.top;
     const px = Math.hypot(sx - cx, sy - cy) + dist * 0.15; // prefer nearer things when close on screen
     if (px < bestPx) { bestPx = px; bestE = e; }
   }
-  return bestE ? { name: bestE.name, fact: bestE.fact || '', dist: Math.hypot(bestE.x - camera.position.x, bestE.y - camera.position.y, bestE.z - Oz - camera.position.z) } : null;
+  return bestE ? { name: bestE.name, fact: bestE.fact || '', kind: 'thing', dist: Math.hypot(bestE.x - camera.position.x, bestE.y - camera.position.y, bestE.z - Oz - camera.position.z) } : null;
 }
 
 // ---------- shader warm-up ----------

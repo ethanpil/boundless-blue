@@ -18,9 +18,9 @@ Then open http://localhost:8000. (`tools/serve.py` disables caching so edited mo
 
 ## Controls
 
-Tap or click anywhere to open the **controls**: a single bar with the current zone, what comes next, and labelled buttons for pause, next zone, zones, time, weather, sound, identify, fullscreen and More (lamps, speed, camera, captions, names, alerts, wake lock, quality, share link). It hides itself when idle. For the full **instrument cockpit** (depth gauge, compass, sonar, clock, environment readouts, dive log), turn on More > Instruments or press `G`; the choice is remembered. Everything works by touch or mouse; the keyboard shortcuts remain. With identify mode on, a tap names whatever is under it, and the controls open from their handle instead. New-species alerts can be switched off under More.
+Tap or click an animal or a named object to **identify** it: a card at the tap point gives its name, a fact and its distance. Tap or click open water or bare seabed to open the **controls**: a single bar with the current zone, what comes next, and labelled buttons for pause, next zone, zones, time, weather, sound, fullscreen and More (lamps, speed, camera, tap to identify, captions, names, alerts, wake lock, quality, share link). The **zone picker** shows a picture of every zone (`thumbs/`, made by `tools/thumbs.cjs`). It hides itself when idle. For the full **instrument cockpit** (depth gauge, compass, sonar, clock, environment readouts, dive log), turn on More > Instruments or press `G`; the choice is remembered. Everything works by touch or mouse; the keyboard shortcuts remain. With More > Tap to identify off (or `D`), every tap opens the controls. New-species alerts can be switched off under More.
 
-Drag the view with the mouse or one finger to **look around** (up to 150° either way) while the craft keeps to its route; a few seconds after you let go the view drifts back to the camera's own gaze. Double-tap or double-click to look ahead again. More → Drag to look: On / Hold / Off. With Identify on, tap the name card to dismiss it at once.
+Drag the view with the mouse or one finger to **look around** (up to 150° either way) while the craft keeps to its route; a few seconds after you let go the view drifts back to the camera's own gaze. Double-tap or double-click to look ahead again. More → Drag to look: On / Hold / Off. Tap a name card to dismiss it at once.
 
 Ambient sound (generated in the browser, no audio files) starts on the first tap or key press, because browsers block autoplay.
 
@@ -42,7 +42,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `←` / `→` | slower / faster |
 | `N` | jump to the next zone |
 | `L` | camera lamps: auto / on / off |
-| `D` | identify mode: tap or click anything to name it (off by default) |
+| `D` | tap to identify on / off (on by default; off: every tap opens the controls) |
 | `A` | ambient sound on / off |
 
 ## URL parameters

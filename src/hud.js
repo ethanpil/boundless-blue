@@ -2,7 +2,8 @@
 // Two levels: by default a calm essentials bar (zone, what is next, and the everyday actions, all labelled);
 // the full instrument cockpit is opt-in ("Instruments" under More, G, or M again while the bar is open) and
 // remembered (localStorage ocean.deck.mode). Both share the sheets (zones, time, weather, log, more).
-// In identify mode (app.identifyOn) a tap on the view names what is there instead (app.pick), and a
+// With tap to identify on (app.identifyOn, the default) a tap that hits an animal or a named object shows its name
+// (app.pick) and only a tap on open water opens the deck. (Formerly a separate identify mode, with a
 // "controls" handle in the corner opens the deck. Zone jumps rebuild the world in place behind a dark cover.
 // Instruments read app.info() at 5 Hz (the slower readouts in 1 Hz slices); the sonar and compass canvases draw
 // at <= 20 fps; the essentials bar only writes its status and button states, and the hidden instruments are
@@ -22,13 +23,13 @@ const IDLE_MS = 8000, IDLE_SHEET_MS = 20000;
 // so the type is capped at span / CAP_EM; below CAP_MIN_FS the caption and notes are hidden and come up as toasts.
 const CAP_EM = 13, CAP_MIN_FS = 14;
 const TOAST_MS = 4800;
-const PICK_MS = 4000, PICK_NONE_MS = 1600;     // identify card: a name, or "nothing to identify here"
+const PICK_MS = 4500;                          // how long the identify card stays
 const TAP_PX = 14, DBL_MS = 300;               // a tap travels at most TAP_PX (beyond: a drag to look); double tap
 const LOOK_HINT = 'ocean.look.hinted';         // the drag-to-look hint is shown once
 const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const LAMP_NEXT = { auto: 'on', on: 'off', off: 'auto' };
 // More-sheet switches (data-tog) and the app getter each one shows (inst and pin are the deck's own)
-const TOG_STATE = { labels: 'labelsOn', captions: 'captionsOn', alerts: 'alertsOn', sound: 'soundOn', wake: 'wakeLock', stats: 'statsOn' };
+const TOG_STATE = { labels: 'labelsOn', captions: 'captionsOn', alerts: 'alertsOn', sound: 'soundOn', wake: 'wakeLock', stats: 'statsOn', identify: 'identifyOn' };
 const MODE_KEY = 'ocean.deck.mode';   // 'instruments' or 'simple' (the default)
 
 const store = {
@@ -60,6 +61,7 @@ export class Hud {
     this.pinned = store.get('ocean.deck.pinned') === '1';
     this.inst = store.get(MODE_KEY) === 'instruments';
     this.sheet = null; this.sheetOpener = null;
+    this.thumbsOn = false;           // zone pictures requested (on the first opening of the zone picker)
     this.lastPoke = 0; this.nextUI = 0; this.forceFull = true; this.nextSight = 0; this.sizeDirty = true;
     this.cost = 0;
     this.head = null;                // newest entry of app.recent already seen
@@ -70,7 +72,6 @@ export class Hud {
     this.dPrev = null; this.tPrev = 0; this.vs = 0; this.slice = 0;
     this.last = null;                // last info() snapshot
     this.mv = {}; this.measureDirty = false; this.capOff = false; this.capOffS = false; this.nudgeT = -1e9;
-    this.idOn = null;                // identify mode as last shown (handle)
     this.busy = false;               // an in-place zone change is running
     this._build();
     this._bind();
@@ -80,14 +81,15 @@ export class Hud {
     if (app.canFullscreen === false) { this.R.full.hidden = true; this.R.efull.hidden = true; } // e.g. iPhone Safari has no element fullscreen
     if (app.onNote) app.onNote((text) => this._onNote(text));
     if (window.__ocean) window.__ocean.hud = this;              // debugging: __ocean.hud.show(), .cost
-    // first-load hint, after the loader has faded (identify mode shows its handle instead)
+    // first-load hint, after the loader has faded
     setTimeout(() => {
-      if (this.open || this.everOpened || app.identifyOn) return;
+      if (this.open || this.everOpened) return;
       const snd = app.soundOn && !app.soundActive ? ' and sound' : '';   // browsers start audio on the first tap
       // (the first time, it also says the view can be dragged)
       const look = app.lookMode && app.lookMode !== 'off' && !store.get(LOOK_HINT) ? ` · drag to look around` : '';
       if (look) store.set(LOOK_HINT, '1');
-      this.hint.innerHTML = `<i></i>${this.coarse ? `tap anywhere for controls${snd}${look}` : `click anywhere for controls${snd} <kbd>M</kbd>${look}`}`;
+      const id = app.identifyOn ? ` · ${this.coarse ? 'tap' : 'click'} an animal to name it` : '';
+      this.hint.innerHTML = `<i></i>${this.coarse ? `tap the water for controls${snd}${id}${look}` : `click the water for controls${snd} <kbd>M</kbd>${id}${look}`}`;
       this.hint.classList.add('on');
     }, 3800);
     setTimeout(() => this.hint.classList.remove('on'), 11500);
@@ -107,13 +109,6 @@ export class Hud {
     this.hint.id = 'dk-hint';
     this.hint.setAttribute('aria-hidden', 'true');
     document.body.appendChild(this.hint);
-
-    // identify mode: the corner handle opens the deck (a tap on the view names things instead)
-    this.handle = document.createElement('div');
-    this.handle.id = 'dk-handle';
-    this.handle.innerHTML = `<span class="dk-hl">${icon('identify')}${this.coarse ? 'tap' : 'click'} anything to identify it</span>`
-      + `<button type="button" aria-label="Open the controls">${icon('systems')}<span>CONTROLS</span></button>`;
-    document.body.appendChild(this.handle);
 
     // identify card, placed at the tap point
     this.tag = document.createElement('div');
@@ -153,9 +148,9 @@ export class Hud {
     const ids = ['zone', 'sub', 'prog', 'next', 'tonext', 'dive', 'dist', 'species', 'tape', 'hor', 'hdg', 'card', 'pitch',
       'watchrow', 'watch', 'hh', 'mh', 'clock', 'todg', 'tod', 'wxg', 'wx', 'smk', 'dmk', 'depth', 'dzone', 'seabed', 'alt', 'vs',
       'sonar', 'rangev', 'ncont', 'temp', 'vis', 'light', 'lightv', 'lamp', 'lampv', 'lampled', 'cura', 'curv', 'curd',
-      'pause', 'needle', 'setm', 'spd', 'kn', 'paused', 'id', 'lampq', 'snd', 'full', 'logn', 'loglist', 'qnote', 'sharest', 'shareurl',
+      'pause', 'needle', 'setm', 'spd', 'kn', 'paused', 'lampq', 'snd', 'full', 'logn', 'loglist', 'qnote', 'sharest', 'shareurl',
       'fps', 'res', 'tier', 'cost', 'gpu', 'seed', 'tg-wake', 'tg-sound', 'vol', 'volv', 'volrow',
-      'ess', 'ezone', 'enext', 'eto', 'eprog', 'epause', 'esnd', 'eid', 'efull', 'znow', 'znext', 'mlogn', 'mspd'];
+      'ess', 'ezone', 'enext', 'eto', 'eprog', 'epause', 'esnd', 'efull', 'znow', 'znext', 'mlogn', 'mspd'];
     this.R = {};
     for (const id of ids) this.R[id.replace('-', '_')] = $(id);
     this.sheets = {};
@@ -207,8 +202,8 @@ export class Hud {
 
   _bind() {
     const deck = this.deck;
-    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-handle button, #dk-fade, #dk-pick .dk-pb'));
-    // A tap on the view (not on the deck) toggles the deck, or in identify mode names what is under it.
+    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-pick .dk-pb'));
+    // A tap on the view (not on the deck) names the animal or object under it, or, on open water, toggles the deck.
     // An open sheet is closed first either way. Pointer events cover mouse, touch and pen.
     // Drag to look: a press on the view that travels beyond the tap threshold turns the view instead (one finger or the
     // primary mouse button; app.lookMode 'off' leaves it doing nothing), and is never a tap. A second finger cancels
@@ -217,7 +212,8 @@ export class Hud {
     let down = null, lastTap = null;
     const tapAct = (x, y) => {
       if (this.open && this.sheet) { this.closeSheet(false); this.poke(); return; }
-      if (this.app.identifyOn) { this._identify(x, y); this.poke(); return; }
+      if (this.app.identifyOn && this._identify(x, y)) { this.poke(); return; }
+      this._dismissTag();
       this.toggle(false);
     };
     addEventListener('pointerdown', (e) => {
@@ -273,7 +269,6 @@ export class Hud {
 
     deck.addEventListener('click', (e) => this._onClick(e));
     this.toastEl.addEventListener('click', () => { this.show(false); this.openSheet('log', null, false); });
-    this.handle.lastChild.addEventListener('click', (e) => { if (e.detail) e.currentTarget.blur(); this.show(e.detail === 0); });
     this.R.vol.addEventListener('input', () => {
       const v = +this.R.vol.value;
       this.app.setSoundVolume(v / 100);
@@ -380,6 +375,14 @@ export class Hud {
     if (name === 'log') { this.logDirty = true; this._renderLog(); }
     if (name === 'zones') {
       this._arm(null);
+      if (!this.thumbsOn) {   // first opening: fetch the zone pictures (a tile without one keeps its gradient)
+        this.thumbsOn = true;
+        for (const im of el.querySelectorAll('img.dk-zi')) {
+          im.addEventListener('load', () => im.classList.add('ok'), { once: true });
+          im.addEventListener('error', () => im.remove(), { once: true });
+          im.src = im.dataset.src;
+        }
+      }
       // mark the current zone now and, if it is below the fold (the list is long on a phone), scroll its group
       // to the top (or the zone itself, under its sticky group heading, if the group is taller than the view)
       this._refreshSheet(this.app.info());
@@ -435,7 +438,6 @@ export class Hud {
         case 'pause': a.togglePause(); break;
         case 'slower': a.slower(); break;
         case 'faster': a.faster(); break;
-        case 'identify': a.setIdentify(!a.identifyOn); break;
         case 'sound': a.setSound(!a.soundOn); break;
         case 'full': a.toggleFullscreen(); break;
         case 'simple': this.setInstruments(false, kb); break;
@@ -461,6 +463,7 @@ export class Hud {
     else if (k === 'stats') a.toggleStats();
     else if (k === 'wake') a.setWakeLock(!a.wakeLock);
     else if (k === 'sound') a.setSound(!a.soundOn);
+    else if (k === 'identify') { a.setIdentify(!a.identifyOn); if (!a.identifyOn) this._dismissTag(); }
     else if (k === 'alerts') {
       a.setAlerts(!a.alertsOn);
       if (!a.alertsOn) this.tq = this.tq.filter((q) => q.kind !== 'new' && q.kind !== 'rare');
@@ -505,14 +508,14 @@ export class Hud {
   }
   _progress(f) { tf(this.fzBar, `scaleX(${Math.max(0, Math.min(1, f)).toFixed(3)})`); }
 
-  // Identify mode: name what is under a tap in a small card there; it fades after a few seconds.
+  // Tap to identify: name the animal or object under a tap in a small card there; it fades after a few seconds.
+  // Returns false when the tap hit nothing (open water, bare seabed): the caller opens the deck instead.
   _identify(x, y) {
     let r = null;
-    try { r = this.app.pick(x, y); } catch (e) { console.error(e); }
+    try { r = this.app.pick(x, y, false); } catch (e) { console.error(e); }
+    if (!r) return false;
     const el = this.tag, box = this.tagBox;
-    flag(el, 'none', !r);
-    box.innerHTML = r ? `<b>${esc(r.name)}</b>${r.fact ? `<small>${esc(r.fact)}</small>` : ''}<span class="dk-k">${Math.round(r.dist)} m away</span>`
-      : '<i>nothing to identify here</i>';
+    box.innerHTML = `<b>${esc(r.name)}</b>${r.fact ? `<small>${esc(r.fact)}</small>` : ''}<span class="dk-k">${Math.round(r.dist)} m away</span>`;
     // above the tap point (below it near the top edge), kept inside the view
     const W = innerWidth, H = innerHeight, m = 10, w = box.offsetWidth, h = box.offsetHeight;
     const bx = Math.max(m, Math.min(x - w / 2, W - m - w));
@@ -523,7 +526,8 @@ export class Hud {
     el.classList.remove('cut');
     el.classList.add('on');
     clearTimeout(this.tagT);
-    this.tagT = setTimeout(() => el.classList.remove('on'), r ? PICK_MS : PICK_NONE_MS);
+    this.tagT = setTimeout(() => el.classList.remove('on'), PICK_MS);
+    return true;
   }
   // the viewer tapped the identify card: hide it now, without the fade
   _dismissTag() {
@@ -637,13 +641,6 @@ export class Hud {
   // ---------- per frame ----------
   update(dt) {
     const now = performance.now();
-    const id = !!this.app.identifyOn;    // may change from the keyboard (main.js) as well as from the deck
-    if (id !== this.idOn) {
-      this.idOn = id;
-      flag(this.handle, 'on', id);
-      flag(document.body, 'dk-id', id);    // lifts the caption and note above the handle (index.html)
-      if (id) this.hint.classList.remove('on');
-    }
     if (now >= this.nextSight) { this.nextSight = now + 1000; this._checkSightings(); if (this.sheet === 'log') this._renderLog(); }
     this._toastTick(now);
     if (!this.open) return;
@@ -772,7 +769,7 @@ export class Hud {
     return d + (t ? ` · ${t >= 90 ? Math.round(t / 60) + ' min' : Math.round(t) + ' s'}` : '');
   }
   // Button states in the visible level: the state shows in the icon and label (paused: Play; muted: dimmed;
-  // identify and fullscreen pressed; lamps on: amber). Cached, so a refresh without changes writes nothing.
+  // fullscreen pressed; lamps on: amber). Cached, so a refresh without changes writes nothing.
   _buttons(paused) {
     const a = this.app, R = this.R, g = this.glyph, inst = this.inst;
     const pz = inst ? R.pause : R.epause, sn = inst ? R.snd : R.esnd, fu = inst ? R.full : R.efull;
@@ -781,7 +778,6 @@ export class Hud {
       pz.innerHTML = icon(paused ? 'play' : 'pause') + `<span>${paused ? 'Play' : 'Pause'}</span>`;
       pz.setAttribute('aria-label', paused ? 'Play' : 'Pause');
     }
-    pressed(inst ? R.id : R.eid, !!a.identifyOn);
     const snd = !!a.soundOn;
     if (g.snd !== snd) {
       g.snd = snd;

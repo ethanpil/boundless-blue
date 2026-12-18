@@ -99,7 +99,11 @@ const grp = (title) => `<h3 class="dk-grp">${title}</h3>`;
 const k = (text, title) => `<span class="dk-k" title="${title}">${text}</span>`;
 
 function zonePicker(app) {
+  // Each tile carries a picture of its zone (thumbs/<key>.webp, made by tools/thumbs.cjs). The image is requested
+  // only when the picker first opens (hud.js sets src from data-src); the zone's water gradient shows until it loads
+  // and stays if there is no picture.
   const tile = (z) => `<button type="button" class="dk-zt" data-zone="${esc(z.key)}" style="--zc:${z.color || '#3aa7c9'};--zd:${z.deep || '#0b3550'}">`
+    + `<img class="dk-zi" alt="" decoding="async" draggable="false" data-src="thumbs/${esc(z.key)}.webp">`
     + `<b>${esc(z.label)}</b><small>${esc(z.subtitle || '')}</small><span class="dk-zgo">tap again to dive ${icon('next')}</span></button>`;
   let h = '';
   for (const g of ZONE_GROUPS) {
@@ -126,7 +130,6 @@ function essHTML() {
     ${essSheet('time', 'clock', 'Time', 'T skips ahead')}
     ${essSheet('weather', 'cloud', 'Weather', 'W changes it')}
     ${essBtn('data-act="sound" id="dk-esnd"', 'sound', 'Sound', 'A', 'A')}
-    ${essBtn('data-act="identify" id="dk-eid" aria-pressed="false"', 'identify', 'Identify', 'D', 'D')}
     ${essBtn('data-act="full" id="dk-efull" aria-pressed="false"', 'full', 'Fullscreen', 'F', 'F')}
     ${essSheet('systems', 'more', 'More')}
     ${essBtn('data-act="hide" id="dk-ehide" aria-label="Hide the controls"', 'hide', 'Hide', 'Esc', 'Escape')}
@@ -217,7 +220,6 @@ export function deckHTML(app) {
 </section>
 <div class="dk-tools">
 <section class="dk-p dk-quick" aria-label="Quick settings">
-  ${quickBtn('dk-id', 'identify', 'Identify', 'Identify mode', 'Identify: tap or click anything to name it (D)', 'data-act="identify" aria-pressed="false"')}
   ${quickBtn('dk-lampq', 'lampauto', 'Lamps auto', 'Lamps: auto. Tap to cycle auto, on and off', 'Lamps: auto, on or off (L)')}
   ${quickBtn('dk-snd', 'sound', 'Sound', 'Sound', 'Sound on or off (A)', 'data-act="sound"')}
   ${quickBtn('dk-full', 'full', 'Fullscreen', 'Fullscreen', 'Fullscreen (F)', 'data-act="full" aria-pressed="false"')}
@@ -293,6 +295,7 @@ export function deckHTML(app) {
       <small class="dk-help">Drag the view to look around. On: it drifts back a few seconds after you let go; hold: it stays. Double-tap to look ahead again.</small></div>
     ${grp('On screen')}
     <div class="dk-togs">
+      ${tog('identify', 'identify', 'Tap to identify', 'tap an animal or object for its name; tap the water for these controls', 'D')}
       ${tog('labels', 'eye', 'Names', 'label creatures and objects', 'I')}
       ${tog('captions', 'cc', 'Captions', 'zone titles and notes', 'H')}
       ${tog('alerts', 'fish', 'New species alerts', 'a card when a species is first logged, rare ones too')}
@@ -324,7 +327,7 @@ export function deckHTML(app) {
         <div class="dk-dw"><span class="dk-k">SEED</span><b id="dk-seed">—</b></div>
       </div>
     </details>
-    <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · D identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
+    <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · D tap to identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
   </div>
 </div>`;
 }
