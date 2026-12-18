@@ -14,6 +14,8 @@ import { registerNewBiomeProps4 } from './props/newbiomes4.js';
 import { registerNewBiomeProps5 } from './props/newbiomes5.js'; // Lost City
 import { registerNewBiomeProps6 } from './props/newbiomes6.js'; // coldcoral
 import { registerNewBiomeProps7 } from './props/newbiomes7.js'; // whalefall
+import { registerNewBiomeProps8 } from './props/newbiomes8.js'; // zone packs (src/zones/): blackwater, brinepool, galapagos, rockyreef
+import { ZONES } from './zones/index.js';
 import { registerFarField } from './props/farfield.js'; // far-field habitat (runs after every zone's own props)
 import { Ambience } from './audio/index.js';
 import { Creatures } from './creatures/index.js';
@@ -289,7 +291,8 @@ const app = {
   weathers: WEATHER_KEYS, times: TIME_KEYS,
   // Instrument depth: the deep zones are rendered ~40-55 m down but depict the deep sea, so the deck's
   // depth gauge adds a nominal offset (blended across zone cross-fades) to read like the real thing.
-  depthOffsets: { vents: 2150, abyss: 1150, deepplain: 3950, hadal: 7930, lostcity: 736, coldcoral: 260 }, // (Lost City: ~800 m; cold-water coral: ~300 m)
+  depthOffsets: { vents: 2150, abyss: 1150, deepplain: 3950, hadal: 7930, lostcity: 736, coldcoral: 260, // (Lost City: ~800 m; cold-water coral: ~300 m)
+    ...Object.fromEntries(ZONES.filter((z) => z.depthOffset).map((z) => [z.key, z.depthOffset])) }, // zone packs
   _cpool: [],
   get paused() { return paused; }, get speed() { return speed; }, get labelsOn() { return labels.on; },
   get captionsOn() { return showCaptions; }, get statsOn() { return statsOn; }, get lampMode() { return lampMode; },
@@ -704,7 +707,8 @@ async function boot() {
   await bootStep(0.57, 750, () => registerNewBiomeProps4(terrain, env));
   await bootStep(0.58, 150, () => registerNewBiomeProps5(terrain, env)); // Lost City
   await bootStep(0.57, 120, () => registerNewBiomeProps6(terrain, env)); // coldcoral
-  await bootStep(0.58, 140, () => { registerNewBiomeProps7(terrain, env); registerFarField(terrain, env); }); // whalefall; far field last
+  await bootStep(0.58, 140, () => registerNewBiomeProps7(terrain, env)); // whalefall
+  await bootStep(0.59, 200, () => { registerNewBiomeProps8(terrain, env); registerFarField(terrain, env); }); // zone packs; far field last
   bootProgress(0.57, 'waking the sea life');
   await bootStep(0.6, 300, () => {
     creatures = new Creatures(world, env);

@@ -15,6 +15,7 @@ import { eventSkip } from './events.js';
 import { hasSpeck } from './build.js';
 import { Obstacles } from '../obstacles.js';
 import { noise2, hash2i, mulberry32 } from '../noise.js';
+import { ZONES } from '../zones/index.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -36,6 +37,7 @@ const BG = {
   abyss: [6, 8, 40, 'deep'], deepplain: [4, 8, 40, 'deep'], vents: [6, 8, 40, 'deep'],
   hadal: [0, 0, 0, 'deep'], lostcity: [0, 0, 0, 'deep'], coldcoral: [0, 0, 0, 'deep'], cave: [0, 0, 0, 'reef'], tidepool: [0, 0, 0, 'reef'],
 };
+for (const z of ZONES) if (z.bg) BG[z.key] = z.bg; // zone packs (src/zones/)
 // kinds that live on in the background as residents (resting, walking, burrowing and set-piece kinds stay near-only)
 const RES_KINDS = new Set(['school', 'shoal', 'hover', 'mill', 'bait', 'solo', 'pod', 'drift']);
 const FLOCKS = new Set(['school', 'mill', 'bait', 'solo', 'pod']);

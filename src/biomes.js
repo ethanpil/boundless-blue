@@ -4,8 +4,10 @@ import { mulberry32, noise1, noise2, fbm2, ridge2, smoothstep, hash1, hash2i } f
 
 const C = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
-// Per-segment random value in [0,1): every biome segment varies its own shape and character.
-export const sv = (g, k) => (g ? hash1((g.seed ^ Math.imul(k + 1, 0x9e3779b1)) | 0) : 0.5);
+// Per-segment random value in [0,1): every biome segment varies its own shape and character (zonekit.js).
+import { sv, pathXAt } from './zonekit.js';
+import { ZONES } from './zones/index.js';
+export { sv, pathXAt };
 
 // ---------- Kelp forest layout fields, shared by the canopy (sky map, in the workers) and the props (kelp.js) ----------
 // Stands per segment: plants = planting density, canopy = cover of the surface canopy, tall = stipe reach.
@@ -728,6 +730,10 @@ BIOMES.whalefall.floorTint = (x, s, nn, T, g) => {
   T[0] -= 0.1 * k; T[1] -= 0.09 * k; T[2] -= 0.07 * k;
 };
 
+// ---------- Zone packs (src/zones/*.js): each newer zone is its own worker-safe module ----------
+// z.biome holds everything a BIOMES entry holds (optics, floor / ceil / canopy / floorTint, subtitle, tempC, ripple).
+for (const z of ZONES) BIOMES[z.key] = z.biome;
+
 // Colours above are authored in sRGB; shaders work in linear light.
 const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 for (const b of Object.values(BIOMES)) for (const k of ['deep', 'up', 'sand', 'rock']) b[k] = b[k].map(toLin);
@@ -735,8 +741,7 @@ export const BIOME_KEYS = Object.keys(BIOMES);
 const NO_CEIL = 60; // metres above the surface: "no ceiling" for open-water biomes
 
 // ---------- Brine-pool basins (deepplain): rare set pieces, 1-2 per segment, near the path ----------
-// The camera path's lateral position (same formula as WorldShape.pathX), so basins can sit beside it.
-export const pathXAt = (s) => 30 * noise1(s / 260, 3) + 9 * noise1(s / 85, 5) + 3.5 * noise1(s / 38, 9);
+// (pathXAt, the camera path's lateral position, is in zonekit.js: basins can sit beside the path)
 function basinsOf(g) {
   if (!g || g.key !== 'deepplain') return [];
   if (g._basins) return g._basins;

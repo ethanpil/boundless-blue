@@ -4,6 +4,7 @@
 // thread wraps them in geometry and runs the prop populators. Without workers the same generators run here.
 import * as THREE from 'three';
 import { BIOMES, sv } from './biomes.js';
+import { ZONES } from './zones/index.js';
 import { applyWater, U, waterQuality } from './water.js';
 import { mulberry32 } from './noise.js';
 import { obstacles } from './obstacles.js';
@@ -57,6 +58,7 @@ const GRADE = {
 GRADE.lostcity = [1.02, 1.15, 0.45, 0.15, 0, 0.001, 0.003, 1.03, 1.01, 1.0, 0.7]; // (last: subject colour restoration)
 GRADE.coldcoral = [1.14, 1.15, 0.06, 0.3, 0, 0.001, 0.004, 1.02, 1.0, 0.98]; // --- coldcoral --- (lamp-lit: keep the white coral white)
 GRADE.whalefall = [1.14, 1.1, 0.24, 0.24, 0, 0.004, 0.008, 1.03, 1.01, 0.97]; // --- whalefall --- sunlit (as the sand flats)
+for (const z of ZONES) if (z.grade) GRADE[z.key] = z.grade; // zone packs (src/zones/)
 const GRADE_DEFAULT = [1.12, 1.1, 0.2, 0.2, 0, 0.003, 0.006, 1.02, 1.0, 0.98];
 const _G = new Float32Array(11);
 

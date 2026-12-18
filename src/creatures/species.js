@@ -3,6 +3,7 @@
 // Pattern ids are documented in shader.js (crPat). Motion modes: 0 fish, 1 cetacean, 2 ray,
 // 3 flipper, 4 jelly, 5 cephalopod, 6 octopus, 7 mola, 8 anchored, 9 seahorse.
 import { mulberry32 } from '../noise.js';
+import { SPECIES_PACKS } from './packs/index.js';
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 export function merge(a, b) {
@@ -1989,4 +1990,28 @@ Object.assign(FACTS, {
   T('giantSquid', [1.2, 0.3, 0.1, 0.3]);
   T('wfTiger wfWhitetip', [1.5, 2.0, 0.3, 0.4]); // --- whalefall --- (copies of sharks made above: same turning as their kind)
   T('wfWhite', [1.3, 1.4, 0.25, 0.35]);
+}
+
+// ---------- species packs (creatures/packs/*.js) ----------
+// Each newer cast lives in its own module, so casts can be written side by side without touching this file. A pack is
+// a function of the kit below (it must not import this module: packs load first) returning any of:
+//   species { key: def }, names { key: 'Common name' }, facts { key: 'sourced fact' }, diel { key: 'day' | 'night' },
+//   families { zoneKey: [names for procedural fish] }, turn [['keyA keyB', [curv, flex, arch, bank]], ...],
+//   noGill [keys], mat [keys] (shelter under floating weed)
+// Facts need a source that was opened and read (docs/SOURCES.md); a species without one simply has no fact.
+{
+  const kit = { merge, fish, jelly, C, ST, FISH, SHARK, EEL, CETACEAN, RAY, JELLY, WALKER, OTTER, SHOAL, SCHOOL, SOLO, CRUISE, POD, GIANT, HOVER, DRIFT, S: SPECIES };
+  for (const pack of SPECIES_PACKS) {
+    const p = pack(kit) || {};
+    for (const k in p.species || {}) {
+      const x = SPECIES[k] = p.species[k];
+      x.key = k; x.name = k;
+      // (as for the catalogue above: sharks, rays and other animals without a bony gill cover do not pump one)
+      if (x.gill === undefined && (x.scars === 0.9 || (x.pat && x.pat[0] === 24) || (x.pat2 && x.pat2[0] === 24))) x.gill = false;
+    }
+    Object.assign(NAMES, p.names); Object.assign(FACTS, p.facts); Object.assign(DIEL, p.diel); Object.assign(FAMILIES, p.families);
+    for (const [keys, v] of p.turn || []) for (const k of keys.split(' ')) if (SPECIES[k]) SPECIES[k].mot = { ...SPECIES[k].mot, turn: v };
+    for (const k of p.noGill || []) if (SPECIES[k]) SPECIES[k].gill = false;
+    for (const k of p.mat || []) if (SPECIES[k]) SPECIES[k].mat = true;
+  }
 }

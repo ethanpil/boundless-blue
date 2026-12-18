@@ -1,5 +1,6 @@
 // Control-deck markup (built once). Styles live in index.html under "control deck".
 import { icon } from './icons.js';
+import { ZONES } from '../zones/index.js';
 
 // Depth gauge: a log scale so a 10 m reef, a 4000 m plain and the 8000 m hadal trench all read clearly.
 const DMAX = 11000, DK = 5;
@@ -73,6 +74,7 @@ export const ZONE_GROUPS = [
   { id: 'deep', label: 'The deep', keys: ['coldcoral', 'vents', 'lostcity', 'abyss', 'deepplain', 'hadal'] },
   { id: 'more', label: 'More zones', keys: [] },
 ];
+for (const z of ZONES) { const g = z.hud && ZONE_GROUPS.find((x) => x.id === z.hud); if (g) g.keys.push(z.key); } // zone packs (src/zones/)
 export function zoneGroup(z) {
   for (const g of ZONE_GROUPS) if (g.keys.includes(z.key)) return g.id;
   return z.tempC < 0 ? 'ice' : z.tempC <= 6 ? 'deep' : 'more';

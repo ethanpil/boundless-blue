@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../noise.js';
 import { buildSpecies, hasSpeck, levelOf } from './build.js';
+import './plans/index.js'; // body plans added by modules (registerPlan)
 import { interestOf } from './species.js';
 import { Obstacles } from '../obstacles.js';
 import { bodyShape, JELLY_PAD, segSegDist } from './sep.js';

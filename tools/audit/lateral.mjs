@@ -11,7 +11,7 @@ const { BiomeSequence, WorldShape, BIOMES, BIOME_KEYS } = B;
 const core = await import(SRC + 'props/core.js');
 const { registerProps } = await import(SRC + 'props/index.js');
 const NBR = [];
-for (const [f, n] of [['newbiomes', ''], ['newbiomes2', '2'], ['newbiomes3', '3'], ['newbiomes4', '4'], ['newbiomes5', '5'], ['newbiomes6', '6'], ['newbiomes7', '7']])
+for (const [f, n] of [['newbiomes', ''], ['newbiomes2', '2'], ['newbiomes3', '3'], ['newbiomes4', '4'], ['newbiomes5', '5'], ['newbiomes6', '6'], ['newbiomes7', '7'], ['newbiomes8', '8']])
   NBR.push((await import(SRC + 'props/' + f + '.js'))['registerNewBiomeProps' + n]);
 const { mulberry32 } = await import(SRC + 'noise.js');
 const { registerFarField, FARSTATS } = await import(SRC + 'props/farfield.js');

@@ -1,3 +1,4 @@
+import { ZONES } from '../zones/index.js'; // zone packs: each newer zone carries its own audio family and profile
 // Ambient sound: procedural WebAudio, no audio files. Buffers are generated once in unlock() (a few tens of ms);
 // update() steers the mix at 4 Hz and fires one-shots. main.js: new Ambience(env, app); unlock() on the first user
 // gesture; setEnabled(b); setVolume(v); update(dt). `active` is true only while the context runs.
@@ -74,6 +75,7 @@ const FAMILY = {
   // Lost City: deep, the chimneys only weep: a slow trickle of tiny bubbles and soft low gurgles
   seep: { sl: 0.45, slLo: 60, slHi: 170, up: 3, gap: 3, width: 0.8, deep: 0.7, seep: 1, bubD: 0.4, bubF: 0.8, belch: 0.1, curtain: 0 },
 };
+for (const z of ZONES) if (z.audio && z.audio.family) FAMILY[z.audio.fam] = z.audio.family; // zone packs (src/zones/)
 for (const k in FAMILY) FAMILY[k] = { ...FAM0, ...FAMILY[k] };
 const ZONE_FAM = { tidepool: 'shallow', mangrove: 'shallow', seagrass: 'shallow', biobay: 'shallow', jellylake: 'shallow',
   reef: 'reef', sandflat: 'reef', softcoral: 'reef', anemone: 'reef', wall: 'reef', wreck: 'reef', ruins: 'reef',
@@ -106,6 +108,7 @@ const PROFILE = {
 };
 PROFILE.coldcoral = { hum: 0.55, shrimp: 0.15 }; // --- coldcoral --- (deep hum, a faint crackle from the reef)
 PROFILE.whalefall = { song: 0.5 }; // --- whalefall --- (sunlit open water)
+for (const z of ZONES) if (z.audio) { ZONE_FAM[z.key] = z.audio.fam; PROFILE[z.key] = z.audio.profile || {}; } // zone packs
 for (const k in PROFILE) PROFILE[k] = { ...Z0, ...PROFILE[k] };
 // species key -> call voice. Every voice is a sound the species is documented to make (docs/SOURCES.md, "Sounds").
 const CALLS = {

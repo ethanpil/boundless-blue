@@ -5,6 +5,7 @@
 // with inertia; the documentary gaze is a head turn inside it, and the viewer can drag to look around.
 import * as THREE from 'three';
 import { noise1, smoothstep, clamp } from './noise.js';
+import { ZONES } from './zones/index.js';
 
 // How much the camera wants to look at each kind of set piece (0..1).
 const POI_INTEREST = {
@@ -22,6 +23,7 @@ Object.assign(POI_INTEREST, { 'lc-tower': 0.85, 'lc-flange': 0.55 });
 Object.assign(POI_INTEREST, { 'coral-summit': 0.85, 'trawl-scar': 0.6 }); // --- coldcoral ---
 // --- whalefall --- the carcass: once picked it is held for the whole pass (see wfHold), the gaze travelling along it
 Object.assign(POI_INTEREST, { whalefall: 1 });
+for (const z of ZONES) if (z.poiInterest) Object.assign(POI_INTEREST, z.poiInterest); // zone packs (src/zones/)
 // --- moments 2026-11 --- a strong sun shaft beside the route (kelp canopy gaps, cenote skylights, beams between drowned
 // trunks or into a blue hole; the POI sits high in the beam): the camera slows to half speed and tilts up into it for
 // 6-8 s, by day in clear weather only (lightOK, set by main.js) and at most once every 2.5-4.5 min

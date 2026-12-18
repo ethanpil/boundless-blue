@@ -18,6 +18,7 @@ import { cullBase } from './reef_shapes.js';
 import { REEF_PAL } from './reef.js';
 import { BIOMES, habitat, kelpGrove, seagrassMeadow, sv, whaleFallOf } from '../biomes.js';
 import { mulberry32, hash2i } from '../noise.js';
+import { ZONES } from '../zones/index.js';
 
 // density per tier (full on high; low keeps about two thirds, never none) and a triangle cap per chunk (cells are
 // tried in a shuffled order, so a capped chunk thins evenly instead of losing its last rows); a recipe's capK
@@ -420,6 +421,10 @@ export function initFarField() {
     K(2, stn.block, [0.8, 1.4], { n: [2, 4], cr: 3.5 }), K(1.5, stn.heap, [0.9, 1.5], { n: [1, 2] }), K(1, stn.fallen, [0.8, 1.2], { upright: true }),
     K(0.8, stn.platform, [0.8, 1.3], { n: [1, 1], dMin: 20, big: 1.5, line: true }),
   ], feats: { n: [2, 3], kind: { t: [...stn.stepped, ...stn.tower], sc: [0.9, 1.25], big: 3, line: true }, d: [40, 90] } };
+  // zone packs (src/zones/): z.far(kit) returns the zone's recipe, built from the shared far template families
+  const kit = { K, rockTint, sandTint, tinted, many, fam, WHITE, SOFT, T, coral: c, rock: r, cold: cc, kelp: kp, kelpKinds, grass: gr, deep: dp,
+    vent: vt, carb: cb, wood: wd, wreck: wr, stone: stn, reefKinds };
+  for (const z of ZONES) if (z.far) FAR[z.key] = z.far(kit);
   T.far = FAR;
 }
 

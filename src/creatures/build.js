@@ -896,8 +896,14 @@ export function buildCassiopea(sp, lod = 0) {
 // plans built by buildFish have LOD -2 and the speck (-3); the others clamp both to -1
 const NOT_FISH = new Set(['jelly', 'siphon', 'squid', 'octopus', 'seahorse', 'crab', 'lobster', 'isopod', 'seapig', 'dumbo', 'cassiopea']);
 export const hasSpeck = (sp) => !NOT_FISH.has(sp.plan);
+// Body plans added by modules under creatures/plans/ (each calls registerPlan; plans/index.js is imported by
+// encounter.js). A registered plan has no LOD -2 / speck unless it says so: build(sp, lod) gets lod >= -1 then.
+const PLAN_EXT = new Map();
+export function registerPlan(name, build, { speck = false } = {}) { PLAN_EXT.set(name, build); if (!speck) NOT_FISH.add(name); }
 export function buildSpecies(sp, lod = 0) {
   if (lod < -1 && !hasSpeck(sp)) lod = -1;
+  const ext = PLAN_EXT.get(sp.plan);
+  if (ext) return ext(sp, lod);
   switch (sp.plan) {
     case 'jelly': return buildJelly(sp, lod);
     case 'siphon': return buildSiphonophore(sp);

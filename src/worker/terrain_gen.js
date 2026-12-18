@@ -3,6 +3,7 @@
 // No three.js in this module graph (workers cannot rely on the import map): results are plain typed arrays.
 // Generators yield between slices of work and return their result.
 import { BIOMES, sv, habitat } from '../biomes.js';
+import { ZONES } from '../zones/index.js';
 import { noise2, smoothstep, clamp } from '../noise.js';
 
 export const CHUNK = 64;          // metres of travel per chunk
@@ -23,6 +24,7 @@ const LIFE = {
 LIFE.lostcity = [0.06, 0.85]; // Lost City: bare serpentinite, a trace of pale microbial film
 LIFE.coldcoral = [0.25, 0.75]; // --- coldcoral --- (sparse temperate/bacterial film on silt and rubble)
 LIFE.whalefall = [0.15, 0.1]; // --- whalefall --- (sunlit sand: a little algal film)
+for (const z of ZONES) if (z.life) LIFE[z.key] = z.life; // zone packs (src/zones/)
 const TINT = new Float32Array(8); // sand rgb, rock rgb, ripple multiplier, rockiness added (see floorTint)
 
 // Travel distance of row j (-1 .. NZ) of chunk idx: the rows a chunk build samples.

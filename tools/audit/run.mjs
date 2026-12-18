@@ -13,6 +13,7 @@ const { registerNewBiomeProps4 } = await import(SRC + 'props/newbiomes4.js');
 const { registerNewBiomeProps5 } = await import(SRC + 'props/newbiomes5.js');
 const { registerNewBiomeProps6 } = await import(SRC + 'props/newbiomes6.js'); // coldcoral
 const { registerNewBiomeProps7 } = await import(SRC + 'props/newbiomes7.js'); // whalefall
+const { registerNewBiomeProps8 } = await import(SRC + 'props/newbiomes8.js'); // zone packs (src/zones/)
 const { registerFarField } = await import(SRC + 'props/farfield.js'); // far-field habitat (last)
 const NB = await import(SRC + 'props/nb_common.js');
 const { mulberry32 } = await import(SRC + 'noise.js');
@@ -39,6 +40,7 @@ registerNewBiomeProps4(term, env);
 registerNewBiomeProps5(term, env);
 registerNewBiomeProps6(term, env); // coldcoral
 registerNewBiomeProps7(term, env); // whalefall
+registerNewBiomeProps8(term, env); // zone packs (src/zones/)
 registerFarField(term, env);
 console.log(`init: old props ${tOld.toFixed(0)} ms, new biomes ${(performance.now() - t0).toFixed(0)} ms; populators ${nOld} old + ${term.populators.length - nOld} new`);
 const popNames = Object.keys(NB.NBSTATS.pops || {});

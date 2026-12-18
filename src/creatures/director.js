@@ -8,6 +8,7 @@ import { eventsTick, eventPiece, eventPrewarm, triggerEvent, eventSkip, eventRar
 import { Pacing } from './pacing.js';
 import { Moments } from './moments.js';
 import { WhaleCrowd } from './wf_crowd.js'; // --- whalefall ---
+import { ZONES } from '../zones/index.js';
 
 // [species key | 'proc:<kind>', weight, cooldown (s)]
 // target = desired simultaneous encounters, lat = max lateral offset from the camera path.
@@ -232,6 +233,13 @@ Object.assign(POI_SPECIES, { 'coral-summit': ['redfish'], 'trawl-scar': ['tusk']
 // crowd, wf_crowd.js)
 TABLES.whalefall = { cover: 1.4, target: 4, lat: 30, list: [['mahi', 2, 60], ['wfWhitetip', 0.8, 120]] };
 Object.assign(POI_SPECIES, { whalefall: ['wfTiger', 'wfWhitetip', 'wfWhite', 'mahi', 'reefCrab', 'bottlenose'] });
+// zone packs (src/zones/): table = { cover, target, lat, list, night?, dusk? }; poiSpecies = { poiType: [keys] };
+// deep: a lamp-lit zone (no coastal fish blended in over it)
+for (const z of ZONES) {
+  if (z.table) TABLES[z.key] = z.table;
+  if (z.poiSpecies) Object.assign(POI_SPECIES, z.poiSpecies);
+  if (z.deep) DEEP_ZONES.add(z.key);
+}
 const WF_CAST = new Set(['wfTiger', 'wfWhitetip', 'wfWhite', 'mahi', 'reefCrab', 'bottlenose', 'remora', 'proc:reef', 'snapper', 'jack', 'bluefinTrevally']); // (the guard spares these)
 const CLOWNS = ['clownfish', 'pinkSkunkClown', 'tomatoClown', 'blackClown', 'clarkClown'];
 const pickW = (rng, obj) => { let t = 0; for (const k in obj) t += obj[k]; let r = rng() * t; for (const k in obj) { r -= obj[k]; if (r <= 0) return k; } return Object.keys(obj)[0]; };
