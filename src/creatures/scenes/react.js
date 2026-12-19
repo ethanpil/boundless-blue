@@ -11,7 +11,8 @@
 // steering keeps way on and the camera bubble pushes it off the lens, so it could not hang 1.5 m from the glass.
 // Its path is steered here in the craft's frame (right, up, ahead), so the station holds while the craft moves and
 // turns. The dolphins swim themselves: the scene only writes their stations into the 'bow' event every frame
-// (Encounter._slotTarget) and the 'bow' route keeps the group's leader on the craft.
+// (Encounter._slotTarget) and the 'bow' route keeps the group's leader on the craft. While they escort, the pod's lens
+// bubble (hardR) and camera-avoidance range (alertR) are made small, and put back when it ends.
 import { camRequest, easeCam } from './index.js';
 import { TABLES, dielW } from '../director.js';
 
@@ -21,7 +22,7 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const DOLPHINS = ['commonDolphin', 'bottlenose'];
 // escort stations in the craft's frame [right, up, ahead], in the order the dolphins move through them: wide left,
 // left shoulder, the bow rider right in front of the lens, right shoulder, wide right (and across the bow, further out)
-const SLOTS = [[-4.4, 0.5, 6.4], [-2.5, 0.15, 3.4], [0, -0.5, 3.7], [2.5, -0.1, 3.1], [4.4, -0.35, 6.0]];
+const SLOTS = [[-4.6, 0.5, 7.5], [-2.5, 0.15, 3.4], [0, -0.5, 3.7], [2.5, -0.1, 3.1], [4.6, -0.35, 7.1]];
 const BOW = 2, ESC_R = 1.9; // the lens bubble (Encounter.hardR) while they escort: a body's centre stays about 2.3 m off the lens
 // the sea lion's way out, in the same frame (x mirrored by its side; ahead is measured from its station)
 const DART = [[2.2, 1.0, 1.5], [0.8, 1.5, 5.5], [-2.6, 0.3, 11]]; // (inside the flight tube's clear 3.5 m all the way)
@@ -51,8 +52,17 @@ export default function scene(dir) {
     if (W.on) {
       const ahead = W.s - c.s;
       W.t += dt;
-      if (ahead < 2.6 || ahead > 40 || W.t > 30 || others()) { W.on = false; W.next = dir.clock + (90 + rnd() * 80) * dir.pace.cdMul; return; }
-      cam.kind = 'worms'; cam.wT = 0.8; cam.gaze = true; cam.gx = W.x; cam.gy = W.y; cam.gz = -W.s; cam.speed = 0.62; cam.alt = -0.15;
+      if (ahead < 2.2 || ahead > 44 || W.t > 40 || others()) { W.on = false; W.next = dir.clock + (90 + rnd() * 80) * dir.pace.cdMul; return; }
+      // (down to the bottom of the craft's own height range and slow: the head pitches at 6 deg/s at most, so it has to
+      // start early to hold the summit in the middle of the frame while the worms go, 5.5 to 2.5 m ahead)
+      // The gaze leads: the pilot's head follows a target some 4-5 s behind (camera.js: an eased spring, then a rate
+      // limit), and the summit sinks through the frame faster the nearer it comes. So the point it is given lies nearer
+      // than the summit by as much as the view is still short of it (measured on the camera itself).
+      const cd = sys.env && sys.env.camDirector, m = cd && cd.camera ? cd.camera.matrixWorld.elements : null;
+      const dh = Math.max(0.3, relF(c, W.x, -W.s)), dy = Math.max(0.2, c.y - W.y), need = Math.atan2(dy, dh);
+      const des = clamp(need + (m ? 2.4 * (need - Math.asin(clamp(m[9], -1, 1))) : 0), 0.03, 0.62);
+      const lead = Math.min(dh - 0.5, dh - dy / Math.tan(des));
+      cam.kind = 'worms'; cam.wT = 0.95; cam.gaze = true; cam.gx = W.x - c.fx * lead; cam.gy = W.y; cam.gz = -W.s - c.fz * lead; cam.speed = 0.55; cam.alt = -0.5;
       return;
     }
     W.scan -= dt;
@@ -60,7 +70,7 @@ export default function scene(dir) {
     W.scan = 0.6;
     const cd = sys.env && sys.env.camDirector, pois = sys.env && sys.env.pois;
     if (!pois || dir.clock < W.next || others() || (cd && cd.subject && cd.subject.interest >= 0.85)) return;
-    for (const p of pois.query(c.s + 9, c.s + 20, W.q)) {
+    for (const p of pois.query(c.s + 15, c.s + 34, W.q)) {
       if (p.type !== 'worm-bommie') continue;
       W.on = true; W.t = 0; W.x = p.x; W.y = p.y + 0.4; W.s = p.s;
       return;

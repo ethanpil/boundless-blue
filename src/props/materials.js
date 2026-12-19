@@ -49,7 +49,7 @@ vec3 pSway(vec3 wq, vec2 fx) {
   if (fx.y > 4.5 && fx.y < 5.5) {
     // --- react --- tube worms / christmas-tree worms snap into their tubes as the craft comes on: each has its own
     // nerve (how far off the craft's line it reacts, 3.6-5.6 m: the reef's heads stand 3-5 m from the route) and its
-    // own moment (3-6.5 m ahead), so the wave runs ahead of the craft inside the forward view and a few bold ones
+    // own moment (2.5-5.5 m ahead), so the wave runs ahead of the craft inside the forward view and a few bold ones
     // stay out. They stay in until the craft is 3.5-10.5 m past, then ease out one by one. Stateless: the craft
     // travels toward -z (global z = -s), so d.z > 0 is behind it. The per-worm values vary slowly in space (periods
     // 2.6 m and more, whole cycles per 1024 m), so one crown moves as one piece; fx.y - 5.0 is a per-worm offset
@@ -57,7 +57,7 @@ vec3 pSway(vec3 wq, vec2 fx) {
     vec3 d = wq - cameraPosition;
     float own = fx.y - 5.0;
     float shy = 3.6 + 2.0 * clamp(0.5 + 0.8 * own + 0.25 * sin(dot(wq.xz, vec2(2.4543693, 1.8407770))), 0.0, 1.0);
-    float ahead = 4.75 + 1.75 * sin(own * 40.0 + dot(wq.xz, vec2(1.2271846, 0.9203885)));
+    float ahead = 4.0 + 1.5 * sin(own * 40.0 + dot(wq.xz, vec2(1.2271846, 0.9203885)));
     float back = 7.0 + 3.5 * sin(own * 23.0 + dot(wq.xz, vec2(0.9203885, 1.2271846)));
     float c = (1.0 - smoothstep(shy - 0.3, shy, length(d.xy))) * smoothstep(-ahead - 0.45, -ahead, d.z) * (1.0 - smoothstep(back, back + 3.5, d.z));
     return vec3(sin(t * 1.1 + ph) * 0.05 * (1.0 - c), -c, cos(t * 0.9 + ph) * 0.05 * (1.0 - c)) * w;

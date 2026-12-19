@@ -2697,9 +2697,9 @@ export class Encounter {
       } else {
         swim = true;
         const vn = (V[i3] * dx + V[i3 + 1] * dy + V[i3 + 2] * dz) / dl;
-        // (--- react --- escorting dolphins keep their way on: a millimetre's push from each fish of a school around
-        // the craft took all of it, so they stalled beside the lens while the craft left them behind)
-        if (vn < 0 && this.route !== 'bow') {
+        // (--- react --- escorting dolphins keep their way on against small pushes: a millimetre from each fish of a
+        // school around the craft took all of it, so they stalled beside the lens while the craft left them behind)
+        if (vn < 0 && (dl > 0.02 || this.route !== 'bow')) {
           // a big swimmer slows down instead (dropping the part into the neighbour left its way on sideways: it crabbed)
           if (this.smooth && k !== 'mill') { const f = Math.max(0, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
           else { V[i3] -= dx / dl * vn; V[i3 + 1] -= dy / dl * vn; V[i3 + 2] -= dz / dl * vn; }

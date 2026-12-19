@@ -146,7 +146,7 @@ function layout(ctx) {
       let ok = true;
       for (let j = 0; j < put && ok; j++) { const ex = at[j * 3] - x, ey = at[j * 3 + 1] - y, es = at[j * 3 + 2] - s; ok = ex * ex + ey * ey + es * es > 0.022; }
       if (!ok) continue;
-      const sc = 1.3 + rng() * 0.8, col = COLS[Math.floor(rng() * COLS.length)], sh = 0.85 + rng() * 0.3;
+      const sc = (top ? 1.75 : 1.3) + rng() * 0.8, col = COLS[Math.floor(rng() * COLS.length)], sh = 0.85 + rng() * 0.3;
       const R = orient((sp.c * n0 + sp.sn * n2) / l, n1 / l, (-sp.sn * n0 + sp.c * n2) / l, 1, rng() * TAU);
       if (!b.add(pool[Math.floor(rng() * pool.length)], x, y - 0.006, -(s - ctx.s0), R, sc, sc, sc, col[0] * sh, col[1] * sh, col[2] * sh, sc)) return;
       b.last.g = 1;
