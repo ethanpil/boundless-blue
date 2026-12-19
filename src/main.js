@@ -567,7 +567,7 @@ function updateEnvironment(C) {
   const spawn = spawnNight * reefy * C.night * (conditions.phase < 0.9 ? 1 : 0);
   snow.setDensity(Math.min(2.5, p.snow * C.snowMul), U.uGlow.value, spawn, speed * P.cruise * director.speedMul.x);
   envSpawn = spawn;
-  post.params.aperture = 1.6 + 0.8 * C.night;
+  post.params.aperture = (1.6 + 0.8 * C.night) * director.aperK; // (aperK: stopped down for a macro moment, camera.js)
 }
 
 // Shadow frustum follows the camera (centred ~32 m ahead), snapped to shadow texels to avoid shimmer.

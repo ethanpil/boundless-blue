@@ -28,6 +28,9 @@ for (const z of ZONES) if (z.poiInterest) Object.assign(POI_INTEREST, z.poiInter
 // trunks or into a blue hole; the POI sits high in the beam): the camera slows to half speed and tilts up into it for
 // 6-8 s, by day in clear weather only (lightOK, set by main.js) and at most once every 2.5-4.5 min
 Object.assign(POI_INTEREST, { 'light-shaft': 0.75 });
+// the cenote's hydrogen-sulphide cloud lies below the route: watching its POI tilts the view down onto it (x_halocline.js)
+// (macro: the small stages of the macro moments are too small to watch from the route; scenes/macro.js visits them)
+Object.assign(POI_INTEREST, { 'sulfide-cloud': 0.8, macro: 0.1 });
 const LIGHT_HOLD = 7;
 
 // procedural reef-fish variants ('proc:reef:123') tire the camera as one family
@@ -118,6 +121,12 @@ export class CameraDirector {
     this.biasYaw = 0; this.biasPitch = 0; // per-zone framing preference (set by main.js: wall face, blue-hole drop)
     // signature moments (creatures/moments.js): { w, gaze, gx, gy, gz (GLOBAL), yaw, pitch, speed, alt } or null
     this.moment = null;
+    // --- macro moments (creatures/scenes/macro.js) --- A request with `macro` set also carries a stand point
+    // (sx, sy, sz, GLOBAL), its share k of the way there, and a lens angle (fov, degrees): the lens leaves the route
+    // line for the stand point, zooms in and stops down (aperK scales the aperture in main.js), with the hand-held sway
+    // stilled. The stand point is kept after the request ends, so the lens eases back from where it was.
+    this.mac = { s: { x: 0, v: 0 }, x: 0, y: 0, z: 0, fov: camera.fov, fov0: camera.fov };
+    this.aperK = 1;
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
     this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
     this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -133,6 +142,8 @@ export class CameraDirector {
     const L = this.look; L.yaw = L.pitch = L.ty = L.tp = L.vy = L.vp = 0; L.back = 0; L.w = 0; // (and the viewer's look)
     this.focus.x = 12; this.focus.v = 0; this.speedMul.x = 1; this.speedMul.v = 0;
     this.moment = null; this.lightNext = 0; this.forceLight = false;
+    this.mac.s.x = 0; this.mac.s.v = 0; this.aperK = 1; // (a macro moment ends with the zone: the lens is back on the route)
+    if (this.camera.fov !== this.mac.fov0) { this.camera.fov = this.mac.fov0; this.camera.updateProjectionMatrix(); }
   }
 
   // ---------- the viewer's look (drag to look; input in hud.js, through app in main.js) ----------
@@ -350,6 +361,22 @@ export class CameraDirector {
     const hx = 0.1 * noise1(time / 3.1, 911) * hand + 0.35 * surge * Math.sin(time * 0.55);
     const hy = 0.08 * noise1(time / 2.7, 912) * hand + 0.18 * Math.sin(time * 0.35);
     cam.position.set(px + hx, py + this.alt.x + hy, gz - Oz);
+    // ---- macro moment: off the route line to the stand point (the viewer's look and curiosity 0 bring it back) ----
+    const M = this.mac;
+    let mT = 0;
+    if (mo && mo.macro) { M.x = mo.sx; M.y = mo.sy; M.z = mo.sz; M.fov = mo.fov || M.fov0; mT = mo.k * mo.w * this.curiosity * (1 - L.w); }
+    spring(M.s, mT, 1.1, dt);
+    const mk = M.s.x < 1e-4 ? 0 : M.s.x > 1 ? 1 : M.s.x * M.s.x * (3 - 2 * M.s.x);
+    if (mk > 0) {
+      const P = cam.position, still = 1 - 0.9 * mk;
+      P.set(px + hx * still, py + this.alt.x + hy * still, gz - Oz);
+      P.x += (M.x - P.x) * mk; P.y += (M.y - P.y) * mk; P.z += (M.z - Oz - P.z) * mk;
+      const fl = sh.floorAt(P.x, -(P.z + Oz)) + 0.25; // never into the seabed, whatever the stand point says
+      if (P.y < fl) P.y = fl;
+    }
+    this.aperK = 1 - 0.72 * mk;
+    const fov = M.fov0 + (M.fov - M.fov0) * mk;
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     const cp = Math.cos(cr.pitch);
     const F = this._f.set(-Math.sin(cr.yaw) * cp, Math.sin(cr.pitch), -Math.cos(cr.yaw) * cp); // the craft's forward
     this.heading.copy(F);
@@ -433,11 +460,15 @@ export class CameraDirector {
       const w = mo.w * this.curiosity;
       let my = mo.yaw, mp = mo.pitch;
       if (mo.gaze) {
-        const D = this._d.set(mo.gx - cam.position.x, mo.gy - cam.position.y, (mo.gz - Oz) - cam.position.z), d = D.length();
-        if (d > 0.5) {
+        // (a macro moment aims from its stand point from the start: the head has 8-10 s of turning to do at its
+        // rates, and the direction from the moving lens swings through 60 degrees in the last two seconds)
+        const D = mo.macro ? this._d.set(mo.gx - mo.sx, mo.gy - mo.sy, mo.gz - mo.sz) : this._d.set(mo.gx - cam.position.x, mo.gy - cam.position.y, (mo.gz - Oz) - cam.position.z), d = D.length();
+        if (d > (mo.macro ? 0.12 : 0.5)) {
           D.divideScalar(d);
-          my = clamp(Math.atan2(F.z * D.x - F.x * D.z, F.x * D.x + F.z * D.z), -0.95, 0.95);
-          mp = clamp(Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1)), -0.5, 0.45);
+          // (a macro subject lies below and beside the lens: wider limits)
+          const yl = mo.macro ? 1.5 : 0.95, pl = mo.macro ? -1.2 : -0.5;
+          my = clamp(Math.atan2(F.z * D.x - F.x * D.z, F.x * D.x + F.z * D.z), -yl, yl);
+          mp = clamp(Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1)), pl, 0.45);
           focusT += (d - focusT) * w;
         }
       }
@@ -454,7 +485,8 @@ export class CameraDirector {
     // at VIEW_V / VIEW_A (the head gives way)
     this.yaw.update(yawT * lw, HEAD, dt, cr.H.v, cr.H.a, VIEW_V, VIEW_A);
     this.pitch.update(pitchT * lw, HEAD_P, dt, cr.P.v, cr.P.a, VIEW_V, VIEW_A);
-    spring(this.speedMul, speedT, 0.45, dt);
+    // (a macro moment has to stop the craft at a stage it found 8-18 m ahead: a quicker throttle while it runs)
+    spring(this.speedMul, speedT, mo && mo.macro ? 0.8 : 0.45, dt);
 
     // ---- orientation: the craft (heading, pitch, bank), then the head turn and the viewer's look inside it ----
     const e = this._e;
@@ -469,8 +501,8 @@ export class CameraDirector {
       const vd = cam.getWorldDirection(this._v);
       focusT += (this._viewFocus(cam.position, vd, s, Oz) - focusT) * L.w;
     }
-    spring(this.focus, clamp(focusT, 1.5, 120), 2.2, dt > 0 ? dt : L.dt);
-    return { x: cam.position.x, y: cam.position.y, gz };
+    spring(this.focus, clamp(focusT, mk > 0.3 ? 0.3 : 1.5, 120), 2.2, dt > 0 ? dt : L.dt);
+    return { x: cam.position.x, y: cam.position.y, gz: mk > 0 ? cam.position.z + Oz : gz };
   }
 
   // Keep watching a whale fall while the camera is alongside it (from 55 m before its tail, the crowd wheeling round it

@@ -4,6 +4,7 @@ import { Builder, Batch, T, TAU, sat, sstep, vn3, fbm3, floorSampler, presence, 
 import { putFloor, pickW, tintFrom, spot, bendX, clusterer, ceilY, hangAt, steps } from './scatter.js';
 import { MAT } from './materials.js';
 import { mulberry32 } from '../noise.js';
+import { brinicleOf } from '../biomes.js';
 
 const ICE = [0.72, 0.84, 0.92];
 
@@ -166,6 +167,7 @@ export function layoutPolar(ctx) {
     const p = k < keelSpots.length ? keelSpots[k] : spot(ctx, rng, 6, 45, 0.9);
     if (rng() > ctx.weightOf(p.s, 'polar')) return;
     if (cs.at(p.x, p.s) > ctx.surfaceY - 0.4) return;
+    for (const g of ctx.segments) { const bn = brinicleOf(g); if (bn && Math.hypot(p.x - bn.x, p.s - bn.s) < 13) return; } // the segment's big brinicle (x_brinicle.js) stands clear of keels
     const tpl = rng.pick(keels), sc = 0.7 + rng() * 0.7, sy = sc * (0.8 + rng() * 0.6), R = rotY(rng() * TAU);
     const y = ceilY(ctx, p.x, p.s, tpl, R, sc, sy, sc) + 0.3;
     if (!pointsClear(ctx, placedPoints(tpl, p.x, y, p.s, R, sc, sy, sc, 800), 0.6)) return;
