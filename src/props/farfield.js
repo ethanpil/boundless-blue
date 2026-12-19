@@ -71,18 +71,38 @@ function clump(sd, { n = 5, r = 0.4, h = 1, rad = 0.08, pal, mode = 0, spread = 
 }
 // Swaying blades (grass tufts, kelp plants, fans, soft corals) for the sway material: n quad strips of `seg`
 // segments; aFx.x = sway amplitude (grows toward the tip), aFx.y = sway style.
-function blades(sd, { n = 5, h = 0.8, w = 0.06, seg = 2, r = 0.25, pal, style = 2, amp = 0.15, lean = 0.25, tipK = 1.3, taper = 0.4 }) {
+// twist (radians over the height, per blade about +-60%) turns the ribbon about its axis and wob (0..1) varies its
+// width from row to row: a wide ribbon with neither is a plank with two straight parallel edges.
+function blades(sd, { n = 5, h = 0.8, w = 0.06, seg = 2, r = 0.25, pal, style = 2, amp = 0.15, lean = 0.25, tipK = 1.3, taper = 0.4, twist = 0, wob = 0 }) {
   const b = new Builder(), rng = mulberry32(sd * 2203 + 9);
   for (let k = 0; k < n; k++) {
     const a = rng() * TAU, q = Math.sqrt(rng()), x0 = Math.cos(a) * r * q, z0 = Math.sin(a) * r * q;
     const hh = h * (0.6 + 0.4 * rng()), la = a + (rng() - 0.5), lx = Math.cos(la) * lean * hh, lz = Math.sin(la) * lean * hh;
-    const fa = rng() * TAU, ca = Math.cos(fa), sa = Math.sin(fa), ww = w * (0.7 + 0.6 * rng()), c = pickC(rng, pal), v0 = b.vc;
+    const fa = rng() * TAU, ww = w * (0.7 + 0.6 * rng()), c = pickC(rng, pal), v0 = b.vc;
+    const tw = twist ? twist * (0.6 + 0.8 * rng()) * (rng() < 0.5 ? -1 : 1) : 0;
     for (let j = 0; j <= seg; j++) {
-      const t = j / seg, cx = x0 + lx * t * t, cz = z0 + lz * t * t, y = hh * t - (j ? 0 : 0.05), hw = ww * (1 - taper * t) * 0.5, kc = lerp(0.55, tipK, t);
+      const t = j / seg, cx = x0 + lx * t * t, cz = z0 + lz * t * t, y = hh * t - (j ? 0 : 0.05), kc = lerp(0.55, tipK, t);
+      const ca = Math.cos(fa + tw * t), sa = Math.sin(fa + tw * t), hw = ww * (1 - taper * t) * 0.5 * (wob ? 1 + wob * (rng() * 2 - 1) : 1);
       for (const sgn of [-1, 1]) b.v(cx + ca * hw * sgn, y, cz + sa * hw * sgn, -sa * 0.86, 0.51, ca * 0.86, c[0] * kc, c[1] * kc, c[2] * kc, amp * t * t, style);
     }
     for (let j = 0; j < seg; j++) { const p = v0 + j * 2; b.t(p, p + 2, p + 1); b.t(p + 1, p + 2, p + 3); }
   }
+  return b;
+}
+// A sea fan for the far field: a short stalk and one fan-shaped sheet with an irregular rim, which the sway material
+// cuts into a net (style 4, as shapes.js seaFan). The old far fan was one rectangular quad strip in style 0 (no net):
+// within 12 m of the route it stood there as a slab of flat colour, like a sheet of card.
+function fanFar(sd, { h = 1.4, pal, det = 1 }) {
+  const b = new Builder(), rng = mulberry32(sd * 2203 + 9), c = pickC(rng, pal);
+  const W = 0.48 + 0.18 * rng(), spread = 1.5 + 0.7 * rng(), f1 = 7 + Math.floor(rng() * 6), ph = rng() * TAU, cup = (rng() - 0.5) * 0.3;
+  b.tube([[0, -0.05, 0], [0, h * 0.13, 0]], [h * 0.032, h * 0.02], 3, (v, a, x, y, z, o) => { o[3] = c[0] * 0.45; o[4] = c[1] * 0.45; o[5] = c[2] * 0.45; o[6] = 0; o[7] = 0; });
+  b.grid(det ? 8 : 5, det ? 5 : 3, (u, v, i, j, o) => {
+    const a = (u - 0.5) * spread, rim = 1 + 0.14 * Math.sin(u * f1 + ph) + 0.09 * Math.sin(u * 4.3 + ph * 2);
+    const r = h * (0.1 + v * 0.86 * rim * (1 - 0.15 * Math.pow(Math.abs(u - 0.5) * 2, 3)));
+    const x = Math.sin(a) * r * W * 1.15, y = Math.cos(a) * r * 0.95 + h * 0.04, t = Math.min(1, Math.max(0, y / h)), k = lerp(0.6, 1.25, t);
+    o[0] = x; o[1] = y; o[2] = cup * x * x / h;
+    o[3] = c[0] * k; o[4] = c[1] * k; o[5] = c[2] * k; o[6] = 0.08 * h * t * t; o[7] = 4;
+  });
   return b;
 }
 function rockB(sd, { sx = 1, sy = 0.6, sz = 1, col, growth = 0.4, rough = 0.38, det = 1 }) {
@@ -178,7 +198,7 @@ const coralT = () => fam('coral', () => {
     bush: many(5, (s) => tw((det) => fin(dome(s, { rx: 0.7, h: 0.45, det, pal: vivid(p.ACRO), cells: 3, mode: 9.12, lump: 0.3, freq: 3 }))), 90),
     branch: many(4, (s) => fin(clump(s, { n: 6, r: 0.5, h: 0.9, rad: 0.07, pal: vivid(p.ACRO), mode: 9.1, spread: 0.6 }), false), 120),
     table: many(3, (s) => { const b = clump(s, { n: 1, r: 0, h: 0.5, rad: 0.12, pal: p.TABLE, blunt: true }); b.append(at(dome(s + 5, { rx: 1.1, h: 0.18, det: 1, pal: vivid(p.TABLE), cells: 2, mode: 9.1 }), 0, 0.42, 0)); return fin(b, false); }, 140),
-    fan: many(4, (s) => fin(blades(s, { n: 1, h: 1.4, w: 1.1, seg: 2, r: 0, pal: p.FANS, style: 0, amp: 0.08, lean: 0.05, taper: -0.2 }), false), 160),
+    fan: many(4, (s) => tw((det) => fin(fanFar(s, { h: 1.4, pal: p.FANS, det }), false)), 160),
     soft: many(4, (s) => fin(blades(s, { n: 5, h: 0.7, w: 0.22, seg: 2, r: 0.25, pal: p.SOFTC, style: 0, amp: 0.1, lean: 0.4, taper: 0.1 }), false), 180),
     sponge: many(3, (s) => fin(clump(s, { n: 4, r: 0.3, h: 0.9, rad: 0.12, pal: p.VIVID.concat(p.BARREL), mode: 2, spread: 0.2, blunt: true }), false), 200),
     softTree: many(6, (s) => tw((det) => fin(tree(s, { h: 1.0, r: 0.55, pal: soft, mode: 0, det }), false)), 220),
@@ -203,7 +223,7 @@ const rockT = () => fam('rock', () => ({
 }));
 const kelpT = () => fam('kelp', () => ({
   // a kelp plant 10 m tall before its depth fit: crossed golden-brown ribbons of fronds round the stipes
-  plant: many(5, (s) => fin(blades(s, { n: 3, h: 10, w: 0.9, seg: 6, r: 0.35, pal: vivid([[0.8, 0.6, 0.16], [0.68, 0.5, 0.14], [0.58, 0.42, 0.12]], 1.15), style: 1, amp: 0.9, lean: 0.06, tipK: 1.25, taper: 0.15 }), false), 400),
+  plant: many(5, (s) => fin(blades(s, { n: 3, h: 10, w: 0.7, twist: 3.2, wob: 0.45, seg: 6, r: 0.35, pal: vivid([[0.8, 0.6, 0.16], [0.68, 0.5, 0.14], [0.58, 0.42, 0.12]], 1.15), style: 1, amp: 0.9, lean: 0.06, tipK: 1.25, taper: 0.15 }), false), 400),
   under: many(3, (s) => fin(blades(s, { n: 7, h: 0.55, w: 0.09, seg: 2, r: 0.35, pal: [[0.35, 0.26, 0.07], [0.45, 0.36, 0.1], [0.5, 0.09, 0.1]], style: 2, amp: 0.2, lean: 0.35 }), false), 430),
   // a rock under red and olive understory turf (static: cheap, and it stands still at range)
   turfRock: many(4, (s) => tw((det) => fin(mound(s, { rx: 1.6, rz: 1.2, h: 0.7, det, pal: vivid([[0.42, 0.3, 0.12], [0.55, 0.14, 0.12], [0.32, 0.36, 0.14], [0.6, 0.4, 0.2]], 1.2), cells: 6, mode: 2, kids: 1 + det, lump: 0.3 }))), 440),
