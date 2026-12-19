@@ -127,6 +127,7 @@ export class CameraDirector {
     // stilled. The stand point is kept after the request ends, so the lens eases back from where it was.
     this.mac = { s: { x: 0, v: 0 }, x: 0, y: 0, z: 0, fov: camera.fov, fov0: camera.fov };
     this.aperK = 1;
+    this.zoneZoom = 1; // a zone's own lens: focal-length factor, blended across zone cross-fades (main.js P.zoom)
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
     this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
     this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -375,7 +376,9 @@ export class CameraDirector {
       if (P.y < fl) P.y = fl;
     }
     this.aperK = 1 - 0.72 * mk;
-    const fov = M.fov0 + (M.fov - M.fov0) * mk;
+    // (a zone's own lens: its small drifters are filmed with a longer one, so they fill more of the frame)
+    const f0 = this.zoneZoom === 1 ? M.fov0 : Math.atan(Math.tan(M.fov0 * Math.PI / 360) / this.zoneZoom) * 360 / Math.PI;
+    const fov = f0 + (M.fov - f0) * mk;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     const cp = Math.cos(cr.pitch);
     const F = this._f.set(-Math.sin(cr.yaw) * cp, Math.sin(cr.pitch), -Math.cos(cr.yaw) * cp); // the craft's forward

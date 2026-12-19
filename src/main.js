@@ -119,10 +119,10 @@ post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, s
 window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
-const P = { sigma: [0, 0, 0], lightSigma: [0, 0, 0], deep: [0, 0, 0], up: [0, 0, 0], sun: 0, caustic: 0, shafts: 0, ambient: 0, glow: 0, snow: 0, cave: 0, tempC: 0, cruise: 1 };
+const P = { sigma: [0, 0, 0], lightSigma: [0, 0, 0], deep: [0, 0, 0], up: [0, 0, 0], sun: 0, caustic: 0, shafts: 0, ambient: 0, glow: 0, snow: 0, cave: 0, tempC: 0, cruise: 1, zoom: 1 };
 function blendParams(s) {
   for (const k of ['sigma', 'lightSigma', 'deep', 'up']) P[k].fill(0);
-  P.sun = P.caustic = P.shafts = P.ambient = P.glow = P.snow = P.cave = P.tempC = P.lampMax = P.cruise = 0;
+  P.sun = P.caustic = P.shafts = P.ambient = P.glow = P.snow = P.cave = P.tempC = P.lampMax = P.cruise = P.zoom = 0;
   for (const e of seq.weights(s)) {
     const b = BIOMES[e.key];
     // every segment has its own water: clarity and a slight green/blue shift
@@ -139,6 +139,7 @@ function blendParams(s) {
     if (e.key === 'cave') P.cave += e.w;
     P.lampMax += (b.lampMax ?? 1) * e.w;
     P.cruise += (b.cruise ?? 1) * e.w; // a zone's own cruise speed (the whale fall is flown very slowly)
+    P.zoom += (b.zoom ?? 1) * e.w;     // a zone's own lens (Blackwater Drift is flown with a longer one: camera.js zoneZoom)
   }
   // drifting turbidity: patches of clearer and murkier water as we travel
   const turb = 1 + 0.16 * noise1(s / 240, 31);
@@ -186,6 +187,7 @@ function placeCamera(dt, time, C, lookDt = dt) {
   director.lookTick(lookDt);
   // sun-shaft pauses (camera 'light-shaft' POIs): by day, sun well up, clear sky
   director.lightOK = C.daylight > 0.85 && C.elevAir > 0.35 && C.shaftMul > 0.9 && C.cloud < 0.45;
+  director.zoneZoom = P.zoom || 1;
   const r = director.update(dt, time, s, Oz, Math.max(0.005, U.uSigma.value.y), C.surge, subjectsFn, poisFn);
   camState.s = s; camState.x = r.x; camState.y = r.y; camState.z = r.gz; camState.Oz = Oz;
   camera.getWorldDirection(camState.forward);

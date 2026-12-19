@@ -17,6 +17,7 @@ export const zone = {
     deep: C(0x000408), up: C(0x04182e), sun: 0.06, caustic: 0, shafts: 0, ambient: 0.3, glow: 0.9, snow: 1.6,
     sand: [0.3, 0.3, 0.32], rock: [0.2, 0.2, 0.22],
     floor(x, s) { return fbm2(x / 60, s / 60, 3, 811) * 20; },
+    zoom: 1.6,    // a longer lens: the drifters are a few centimetres long, and blackwater footage is shot close
     cruise: 0.45, // a slow drift (about 1 m/s; the zone is short to match): the parade is small and close, and lingers in the beams
     lenAhead: 360, // picked from the deck or started in, the zone lasts about five minutes
     subtitle: 'the drifting night life of the open sea, in the lamps', tempC: 12, ripple: 0.15,
