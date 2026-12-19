@@ -349,7 +349,7 @@ export class Post {
             if (k > 0.003) {
               vec2 w = vec2(sin(uv.y * 46.0 + uTime * 2.3) + sin(uv.x * 31.0 + uv.y * 17.0 - uTime * 1.7), cos(uv.x * 39.0 + uTime * 1.9) + sin(uv.y * 67.0 + uTime * 3.1));
 #if WQ > 0
-              w += (texture2D(uNoiseTex, uv * vec2(uAspect, 1.0) * 1.7 + uTime * vec2(0.031, 0.047)).rg - 0.5) * 4.0;
+              w += (texture2D(uNoiseTex, uv * vec2(uAspect, 1.0) * 1.7 + uTime * vec2(0.03125, 0.046875)).rg - 0.5) * 2.5;
 #endif
               uv += w * (0.0058 * k);
               vec3 c2 = texture2D(tScene, uv).rgb;

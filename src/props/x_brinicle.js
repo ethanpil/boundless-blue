@@ -85,7 +85,7 @@ function finger(b, at, x, z, hd, len, w0, depth, rng, spots, lim) {
 
 // The whole piece in chunk coordinates (x, y, z = -(s - s0)): returns the ice builder, the brine builder with its
 // attribute, the tube's ends and the web's reach.
-function build(ctx, bn, seed) {
+function* build(ctx, bn, seed) { // (a generator: it yields between the tube, the web and the brine)
   const rng = mulberry32(seed), fs = nbFloor(ctx), s0 = ctx.s0;
   const at = (x, z) => fs.at(x, s0 - z);
   const X = bn.x, Z = -(bn.s - s0);
@@ -111,6 +111,7 @@ function build(ctx, bn, seed) {
     for (let k = 0; k <= 5; k++) { const t = k / 5; pts.push([c[0] + Math.cos(a) * (r0 + 0.16 * Math.sqrt(t) * l), y0 - t * l, c[1] + Math.sin(a) * (r0 + 0.16 * Math.sqrt(t) * l)]); rr.push(0.07 * (1 - t) + 0.012); }
     b.tube(pts, rr, 6, (vv, an, x, y, z, o) => { o[3] = ICE[0]; o[4] = ICE[1]; o[5] = ICE[2]; o[6] = 0.8; o[7] = 5; }, { tip: true });
   }
+  yield;
   // the crust round its foot: a low, lumpy cap of ice on the bed with a ragged outline
   const v0 = b.vc, RG = 7, SG = 22, cr = 0.75 + 0.25 * rng();
   for (let j = 0; j <= RG; j++) for (let i = 0; i < (j ? SG : 1); i++) {
@@ -134,6 +135,7 @@ function build(ctx, bn, seed) {
     finger(b, at, X + Math.cos(hd) * 0.3, Z + Math.sin(hd) * 0.3, hd, len, 0.11 + 0.07 * rng(), 0, rng, spots, lim);
   }
   b.smooth(v1, i1);
+  yield;
   // animals the web has run over: sea stars and urchins under a skin of ice, their own colour showing through
   const v2 = b.vc, i2 = b.I.length, STAR = [[0.95, 0.5, 0.3], [0.9, 0.72, 0.4], [0.9, 0.42, 0.45]], caught = [];
   for (let k = 0, n = Math.min(spots.length, 8); k < n; k++) {
@@ -189,7 +191,7 @@ export function register(terrain, env) {
     if (!(ctx.ceilingAt(bn.x, bn.s) < ctx.surfaceY - 0.3)) return null;              // no ice over it: no brinicle
     if (Math.abs(bn.x - ctx.pathX(bn.s)) < 4.4) return null;                          // (never: 5.4 m by construction)
     const Y = slice(3);
-    const P = build(ctx, bn, (seg.seed ^ 0x6b21c9) >>> 0);
+    const P = yield* build(ctx, bn, (seg.seed ^ 0x6b21c9) >>> 0);
     if (!P) return null;
     yield;
     const { X, Z, yTop, yBot, H, spots, reach, rng } = P, s0 = ctx.s0, fs = nbFloor(ctx);

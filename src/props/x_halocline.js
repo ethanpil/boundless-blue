@@ -88,7 +88,7 @@ export function register(terrain, env) {
       // snags standing in the cloud across the chamber (tall ones only: their tops clear it), never near the route
       for (let k = 0; k < 9; k++) {
         const s = cn.cs + (rng() * 2 - 1) * cn.R * 1.1, sd = rng() < 0.65 ? cn.side : -cn.side;
-        it.push({ tree: true, far: true, lat: sd * (5.5 + rng() * 9), s, a: rng() * 6.283, lean: 0.05 + rng() * 0.22, sc: 0.9 + rng() * 0.5, q: rng() });
+        it.push({ tree: true, far: true, lat: sd * (7.5 + rng() * 8), s, a: rng() * 6.283, lean: 0.05 + rng() * 0.22, sc: 0.9 + rng() * 0.5, q: rng() });
       }
       cn.items = it;
     }
