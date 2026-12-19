@@ -2,6 +2,30 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-19]
+
+### Added
+- Four new zones:
+  - **Blackwater Drift**: a slow night drift 250 m down in open water, where the lamps find small glassy animals close to the lens (larval fish, salps and salp chains, pyrosomes, comb jellies, sea angels, a paper nautilus, a blanket octopus). The lens is longer here, so centimetre-long animals fill the frame.
+  - **Brine Pool**: a cold seep in the deep with a lake of dense brine on the seabed, ringed by mussels, with tubeworm thickets, carbonate ledges, clam beds and a methane hydrate mound. The lake lies just ahead when the zone starts.
+  - **Galápagos**: black lava shallows with marine iguanas grazing and swimming, penguins, sea lions, big schools of salema and surgeonfish, and sharks.
+  - **Southern Reef**: a cool temperate reef of ledges, kelp and sponge gardens, with seadragons, Port Jackson sharks and blue groper, and a gathering ground where giant cuttlefish display.
+- New animal groups in the existing zones: sea stars (four kinds), feather stars, sea snakes that rise to breathe, frogfish, a nautilus, the bigfin squid, yeti crabs and the basking shark.
+- New rare events: humpbacks bubble-net feeding, seen from below; a wall of reef sharks; mantas barrel-rolling in the lamps at night; a thresher shark's tail-whip. In the cenote cave, a halocline blurs the view where fresh and salt water meet, above a cloud of hydrogen sulphide; under the polar ice, a brinicle grows down to the seabed.
+- Macro moments: now and then the craft stops beside something very small (a pair of nudibranchs, a mantis shrimp at its burrow, a pygmy seahorse on a sea fan) and looks at it through a close-up lens.
+- The sea reacts to you: Christmas tree worms, feather dusters and tube worms snap into their tubes as the craft comes near and ease back out behind it; garden eels sink into the sand; now and then a sea lion swims up to look into the lens, or dolphins come up from behind and ride beside and ahead of the craft; at night the craft leaves a glowing wake.
+- Tap an animal to name it; tap the water to open the controls. No Identify button is needed any more (the setting is under More, or `D`).
+- The zone picker shows a picture of each zone.
+
+### Changed
+- No two animals look the same. Every individual has its own build (back, belly, head, fins) and its own size; schools are made of fish of one age, solitary animals range from young to old; dolphin and whale pods have calves; turtles, sharks, groupers and rays come in several builds.
+- Corals and rocks no longer repeat one set of shapes. Each stretch of reef grows its own coral heads and colonies, in many small and a few large sizes, some dead, bleached or overturned, with sea fans set across the current; placements lean and bend; brain corals and rocks have real relief instead of a printed pattern.
+- Colour that survives the water: coloured animals keep more of their red and saturation in sunlit water, as the corals already did. Fish have scale rows, turtles shell plates, sharks and whales creases (faster devices). Thirteen species have new spot, stripe and maze patterns that differ on every individual.
+- Speed: far-away fish are drawn as 20-triangle cards; distant schools beside the route are one draw call each; when the picture is rendered below screen resolution it is sharpened; solid objects are drawn front to back. Measured with a software renderer only (no graphics card was available): a few percent on the reef and in kelp. Real devices have not been timed.
+
+### Notes
+- New animals and zones show names without facts for now. The source pages could not be opened while this was built, and facts are only shown once their source has been read. The drafted facts wait in `docs/FACTS_PENDING.md`.
+
 ## [2026-11-23]
 
 ### Changed

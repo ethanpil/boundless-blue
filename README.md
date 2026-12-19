@@ -50,7 +50,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | Param | Meaning |
 | --- | --- |
 | `seed=<int>` | fixed world seed (default: random each load) |
-| `biome=<key>` | starting zone: `reef softcoral wall kelp seagrass mangrove sandflat pelagic cave wreck ruins vents deepplain tidepool abyss polar seamount sargassum champagne jellylake sunkenforest anemone bluehole otterkelp whaleshark biobay iceedge hadal lostcity coldcoral whalefall` (default: random) |
+| `biome=<key>` | starting zone: `reef softcoral wall kelp seagrass mangrove sandflat pelagic cave wreck ruins vents deepplain tidepool abyss polar seamount sargassum champagne jellylake sunkenforest anemone bluehole otterkelp whaleshark biobay iceedge hadal lostcity coldcoral whalefall blackwater brinepool galapagos rockyreef` (default: random) |
 | `time=<phase>` | starting time of day: `dawn morning day afternoon dusk night` (default: random) |
 | `weather=<kind>` | lock the weather: `clear crystal overcast rain plankton surge` |
 | `day=<minutes>` | length of a full day/night cycle (default 60) |
@@ -59,18 +59,27 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `quality=low\|medium\|high\|ultra` | force a quality tier (default: chosen from the GPU, then adjusted at runtime) |
 | `wake=0` | let the screen dim and sleep as usual |
 | `surprise=<kind>` | trigger a rare encounter soon after load: `divers sub rov glider kaiju` |
-| `event=<kind>` | trigger a rare wildlife event or signature moment at the first chance: `sperm hammerheads devilrays octopus bayhunt curtain lampsoff jellyarc cathedral` |
+| `event=<kind>` | trigger a rare wildlife event, signature moment, macro moment or reaction at the first chance: `sperm hammerheads devilrays octopus bayhunt curtain lampsoff jellyarc cathedral bubblenet sharkwall mantaloop thresher macro macro-nudi macro-mantis macro-seahorse worms sealion escort` (each needs a fitting zone, e.g. `biome=reef&event=worms`, `biome=pelagic&event=escort`) |
 | `ruinstyle=<style>` | force a sunken-city style: `greco egypt maya khmer minoan pagoda atlantis` |
 | `captions=0` | hide zone captions |
 | `start=<metres>` | start further along the path |
 | `worker=0` | build the world on the main thread instead of in Web Workers (for A/B tests and debugging) |
+| `grade=<0-2>` | strength of the colour lift on animals in sunlit water (default 1; `0` = off) |
+| `fill=<0-2>` | strength of the camera's daytime fill light (`0` = off) |
+| `far=0` | no distant schools beside the route (`far=torus\|ribbon\|ball` forces a shape) |
+| `sharpen=0` | no sharpening when the picture is rendered below screen resolution |
+| `osort=0\|1\|2` | draw order of solid objects: three.js default / front to back / front to back with the seabed last (default 2) |
+| `zpre=1` | add a depth-only pass for the seabed (off by default: it was slower in tests) |
 
 ## How it works
 
 - **Path first, world second.** A smooth camera path is defined first. Terrain, ceilings and props are then generated around it, so the flight tube is always clear.
 - **A documentary camera.** A director picks the most interesting creature or set piece ahead, turns to watch it, slows down for highlights, varies altitude within safe headroom and pulls focus (depth of field).
-- **Wildlife events.** Rare, staged moments drawn from the scientific record: sperm whales resting upright at the surface, a scalloped hammerhead school over a seamount by day, schools of Munk's devil rays, and the Octopus Garden on the deep plain. The camera slows and holds on them.
-- **Sourced facts.** On-screen facts added or corrected since November 2026 are listed with the source that was read in [docs/SOURCES.md](docs/SOURCES.md).
+- **Wildlife events.** Rare, staged moments drawn from the scientific record: sperm whales resting upright at the surface, a scalloped hammerhead school over a seamount by day, schools of Munk's devil rays, and the Octopus Garden on the deep plain; humpbacks bubble-net feeding seen from below, a wall of reef sharks, mantas looping in the lamps at night and a thresher shark's tail-whip. The camera slows and holds on them.
+- **Macro moments.** Now and then the craft stops beside something small (a pair of nudibranchs, a mantis shrimp, a pygmy seahorse) and looks at it through a close-up lens.
+- **The sea reacts.** Worms snap into their tubes and garden eels sink into the sand as the craft passes, a sea lion comes to look into the lens, dolphins escort the craft, and at night the wake glows.
+- **Every animal is an individual.** Each has its own build and size; schools are of one age, pods have calves, and corals and rocks are regrown for every stretch of reef.
+- **Sourced facts.** On-screen facts added or corrected since November 2026 are listed with the source that was read in [docs/SOURCES.md](docs/SOURCES.md). Animals and zones added in December 2026 show names only until their sources have been read; the drafted facts wait in [docs/FACTS_PENDING.md](docs/FACTS_PENDING.md).
 - **Surprises.** Rare encounters on persistent timers: waving scuba divers, a research submarine, an ROV, an ocean glider, and very rarely something enormous in the murk.
 - **Time and weather.** A 60-minute day with golden dusk and a moonlit night dive (lamps on, bioluminescence, coral spawning on some nights), plus crystal-clear, overcast, rain, plankton-bloom and surge weather.
 - **Biomes.** A seeded endless sequence of zones, each 450–1100 m long, with cross-fades of about 180 m. Each zone defines water optics, camera depth, terrain shape, props and encounter tables.
@@ -94,6 +103,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 index.html          import map + overlay UI
 src/main.js         renderer, camera path, biome blending, frame loop
 src/biomes.js       biome catalogue, endless sequence, world shape (path/floor/ceiling)
+src/zones/          newer zones as self-contained packs (one module per zone)
 src/terrain.js      streamed floor/ceiling chunks + sky-visibility map
 src/worker/         world-building workers: chunk heightfields and vertex data, sky map, noise texture
 src/water.js        shared uniforms, applyWater(), caustics, noise texture
@@ -101,4 +111,6 @@ src/env.js          background water, surface from below, marine snow
 src/post.js         light shafts, bloom, composite
 src/props/          per-biome procedural props and set-pieces
 src/creatures/      procedural species, swimming shaders, behaviours, encounter director
+                    (packs/ species packs, plans/ body plans, scenes/ staged events, macro moments and reactions)
+thumbs/             zone pictures for the zone picker (rendered by tools/thumbs.cjs)
 ```
