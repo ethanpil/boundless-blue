@@ -57,6 +57,7 @@ export class Creatures {
     this.ctx = { s: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 3, Oz: 0, frustum: this.frustum, jumped: false, fx: 0, fz: -1 };
     this.stats = { enc: 0, visible: 0, instances: 0, tris: 0, ms: 0, bg: 0, bgVisible: 0, bgTris: 0 };
     this._logT = 0; this._sparkAcc = 0; this._wakeAcc = 0; this._eyeAcc = 0;
+    this._wk = { bow: 0, d: 0, a: 0, hx: 0, hz: -1, turn: 0, n: 0 }; // --- react --- the craft's glowing wake (_craftWake)
     this._idleQueued = false; this._resetPending = false;
     this._idleCb = (deadline) => {
       this._idleQueued = false;
@@ -273,6 +274,9 @@ export class Creatures {
       const a = fx.rnd() * TAU, r = 1.2 + fx.rnd() * 5, ahead = 0.5 + fx.rnd() * 9, lat = Math.cos(a) * r;
       fx.glow(c.x + fxd * ahead + rx * lat, c.y + Math.sin(a) * r * 0.7, c.z + fzd * ahead + rz * lat, 0.025 + fx.rnd() * 0.03, 0.35 + fx.rnd() * 0.6, 0.3, 0.85, 1, 1.6);
     }
+    // --- react --- the craft's own wake (night on the coast, the glowing bay; not the lamp-lit deep)
+    const wk = Math.max(night > 0.35 && NIGHT_SPARK.has(key) ? (night - 0.35) / 0.65 : 0, bay);
+    if (wk > 0.02) this._craftWake(dt, c, wk);
     // wakes: a few sparks shed behind fish moving near the camera
     this._wakeAcc += dt * spark * tier * 40;
     let tries = 0;
@@ -298,6 +302,49 @@ export class Creatures {
         fx.glint(x, y, z, 0.012 + fx.rnd() * 0.01, 8 + fx.rnd() * 6, warm ? 1 : 0.55, warm ? 0.55 : 1, warm ? 0.25 : 0.45);
       }
     }
+  }
+
+  // --- react --- The craft's glowing wake: the plankton it pushes through lights up. Sparks appear just ahead of the
+  // lens, a little off its line, and stream back past it (they stand still in the water; the craft moves), more with
+  // speed and in turns; behind the craft two loose counter-rotating lines of glow, about a metre apart, fade over
+  // 3-5 s (seen when the viewer drags the view round to look back). About 15 + 200 particles at cruise speed, inside
+  // the shared FX buffer; nothing on a slow drift.
+  _craftWake(dt, c, wk) {
+    const W = this._wk, fx = this.fx, v = c.speed, tier = Math.min(1.5, Math.max(0.6, this.tierScale));
+    const hx = c.fx, hz = c.fz, rx = -hz, rz = hx; // heading / right (horizontal)
+    // how hard the craft is turning (rad/s, smoothed)
+    const tr = Math.min(0.5, Math.abs(W.hx * hz - W.hz * hx) / dt);
+    W.turn += (tr - W.turn) * Math.min(1, dt * 2); W.hx = hx; W.hz = hz;
+    if (c.jumped || v < 0.2) { W.d = 0; return; }
+    const k = wk * Math.min(1, (v - 0.2) / 1.2); // subtle on a slow drift, clear at speed
+    // bow sparks
+    W.bow += dt * k * tier * v * 10 * (1 + 8 * W.turn);
+    if (W.bow > 6) W.bow = 6;
+    while (W.bow >= 1) {
+      W.bow -= 1;
+      const a = fx.rnd() * TAU, r = 0.4 + fx.rnd() * 0.95, ahead = 0.9 + fx.rnd() * 2.6, lat = Math.cos(a) * r, up = Math.sin(a) * r * 0.8;
+      const out = 0.25 + fx.rnd() * 0.3, w = 0.8 + 0.4 * fx.rnd();
+      fx.glow(c.x + hx * ahead + rx * lat, c.y + up, c.z + hz * ahead + rz * lat, 0.007 + fx.rnd() * 0.012, Math.min(1.7, ahead / v + 0.35),
+        BAY_RGB[0] * w, BAY_RGB[1] * w, BAY_RGB[2], (0.5 + 0.45 * fx.rnd()) * k, rx * Math.cos(a) * out, Math.sin(a) * out, rz * Math.cos(a) * out);
+    }
+    // the trail: one spark per line every ~0.13 m of travel, swirling as it goes
+    W.d += v * dt;
+    const step = 0.13 / tier;
+    let guard = 0;
+    while (W.d >= step && guard++ < 12) {
+      W.d -= step; W.a += step * 2.6; W.n++;
+      for (let side = -1; side <= 1; side += 2) {
+        const a = W.a * side + side, sw = 0.11 + 0.07 * fx.rnd(), lat = side * 0.55 + Math.cos(a) * sw + (fx.rnd() - 0.5) * 0.05;
+        const up = -0.18 + Math.sin(a) * sw + (fx.rnd() - 0.5) * 0.05, back = 0.35 + fx.rnd() * 0.25, w = 0.8 + 0.4 * fx.rnd();
+        const x = c.x - hx * back + rx * lat, y = c.y + up, z = c.z - hz * back + rz * lat;
+        // dragged along a little with the craft, turning about the line's axis
+        const tv = 0.16 * side, vx = hx * v * 0.2 - Math.sin(a) * tv * rx, vy = Math.cos(a) * tv, vz = hz * v * 0.2 - Math.sin(a) * tv * rz;
+        fx.glow(x, y, z, 0.016 + fx.rnd() * 0.02, 3 + fx.rnd() * 2, BAY_RGB[0] * w, BAY_RGB[1] * w, BAY_RGB[2], (0.45 + 0.35 * fx.rnd()) * k, vx, vy, vz);
+        // a faint wider glow now and then gives the line a body
+        if ((W.n + (side > 0 ? 1 : 0)) % 2 === 0) fx.glow(x, y, z, 0.1 + fx.rnd() * 0.06, 2.6 + fx.rnd() * 1.6, BAY_RGB[0], BAY_RGB[1], BAY_RGB[2], 0.12 * k, vx, vy, vz);
+      }
+    }
+    if (W.d > step * 12) W.d = 0;
   }
 
   // Bioluminescent bay: everything that moves stirs the dinoflagellates. Sparks are shed around the body and fins of
