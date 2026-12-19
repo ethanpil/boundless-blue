@@ -281,6 +281,7 @@ export class Template {
     this.support = b.support || false; // other props may rest on top of it (exact top-surface raycast)
     this.drape = b.drape || false;     // flat patch: follows the floor mesh vertex by vertex
     this.dLift = b.dLift || 0;         // draped patches: raise the base this much (thin things lie ON the sand)
+    this.flex = b.flex || 0;           // living / natural shape: placements may deform it (scatter.putAt, flexFor)
     // contact band (what touches the ground) and head band (what touches a ceiling), template space
     const band = b.band ?? Math.max(0.02, 0.06 * (maxY - minY)); // b.band: explicit override
     this.band = band;
@@ -483,7 +484,7 @@ export class Batch {
   // place template with rotation R (row-major 3x3), scale, tint and fx.x multiplier
   add(tpl, x, y, z, R, sx, sy = sx, sz = sx, cr = 1, cg = 1, cb = 1, fa = 1) {
     if (!tpl || (this.ic + tpl.idx.length) / 3 > this.max) return false;
-    this.items.push({ tpl, x, y, z, R, sx, sy, sz, cr, cg, cb, fa, ko: 0, lbl: null, name: null, fact: null, g: 0, hang: 0, drape: null, s0: 0 });
+    this.items.push({ tpl, x, y, z, R, sx, sy, sz, cr, cg, cb, fa, ko: 0, lbl: null, name: null, fact: null, g: 0, hang: 0, drape: null, s0: 0, df: null, dead: 0 });
     this.vc += tpl.vc; this.ic += tpl.idx.length;
     return true;
   }
@@ -523,7 +524,10 @@ export class Batch {
       const uni = sx === sy && sy === sz;
       const isx = 1 / sx, isy = 1 / sy, isz = 1 / sz;
       const nv = t.vc, ob = vo * 3, dr = it.drape, minY = t.minY, ds0 = it.s0, dl = t.dLift - 0.012;
-      for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
+      if (it.df) { // per-placement lean, bend and lumps (flexVerts), then the tint
+        flexVerts(it, pos, nor, ob);
+        for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; }
+      } else for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
         const o = ob + k3;
         const px = P[k3] * sx, py = P[k3 + 1] * sy, pz = P[k3 + 2] * sz;
         pos[o] = r0 * px + r1 * py + r2 * pz + tx;
@@ -543,7 +547,10 @@ export class Batch {
         col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb;
       }
       const fo = vo * 2;
-      for (let i = 0, e = nv * 2; i < e; i += 2) {
+      if (it.dead) { // a dead colony: its tissue modes (brain 1, polyps 2, bushy tips 9) become old skeleton (stone 6.x) under algal turf
+        const dk = 6.05 + ((ko * 7.3) % 0.9);
+        for (let i = 0, e = nv * 2; i < e; i += 2) { const m = F[i + 1], live = (m > 0.55 && m < 2.5) || (m > 8.5 && m < 9.5) || m < 0.5; fx[fo + i] = live ? 0.55 : F[i] * fa; fx[fo + i + 1] = live ? dk : m; }
+      } else for (let i = 0, e = nv * 2; i < e; i += 2) {
         fx[fo + i] = F[i] * fa;
         const m = F[i + 1];
         // rock/stone texture keys (6.x) and brain-groove keys (0.6..1.4) shift per instance
@@ -567,6 +574,61 @@ export class Batch {
     if (this.lod) m.userData.lod = this.lod;
     m.userData.itemR = itemR;
     return m;
+  }
+}
+
+// ---------- per-placement deformation (shared by Batch.build and nb4_common.fillItems) ----------
+// A template placed twice should not be the same shape twice. it.df = [kx, kz, bx, bz, A00, A10, A01, A11,
+// B00, B10, B01, B11] deforms the template before scale and rotation:
+//   lean (shear kx, kz per unit height) and bend (bx, bz: the lean grows with height), the base staying put;
+//   lumps: every point is pushed out or in by d = w A(u, v) + 4 w (1 - w) B(u, v), where (u, v) are the box
+//   coordinates across the footprint, w is the height fraction, and A (top) and B (mid-height) are bilinear in
+//   their four corner values. d is 0 at the base, so the contact band and the seating do not change.
+// Normals go through the inverse-transpose of the map's Jacobian (its cofactor matrix), so shading follows the
+// new shape. Only for things nothing rests on: supports are sampled in template space (Ground), drapes follow
+// the floor, and authored obstacle capsules describe the undeformed shape.
+// Parameters from the position alone (no rng draw, so adding this changed no layout). amt 1 = up to about
+// 8 degrees of lean, 14 % bend and +-20 % lumps.
+export function flexFor(x, s, amt) {
+  let h = (Math.imul(Math.floor(x * 64), 0x9e3779b1) ^ Math.imul(Math.floor(s * 64), 0x85ebca6b)) >>> 0;
+  const r = () => { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 - 0.5; };
+  const D = new Float32Array(12);
+  D[0] = r() * 0.3 * amt; D[1] = r() * 0.3 * amt; D[2] = r() * 0.28 * amt; D[3] = r() * 0.28 * amt;
+  for (let i = 4; i < 8; i++) D[i] = r() * 0.4 * amt;
+  for (let i = 8; i < 12; i++) D[i] = r() * 0.3 * amt;
+  return D;
+}
+// how far a deformed item can reach beyond its rigid outline, per unit of (height, radius): clearance checks
+export const flexReach = (D) => [Math.abs(D[0]) + Math.abs(D[1]) + Math.abs(D[2]) + Math.abs(D[3]), Math.max(Math.abs(D[4]), Math.abs(D[5]), Math.abs(D[6]), Math.abs(D[7])) + 0.5 * Math.max(Math.abs(D[8]), Math.abs(D[9]), Math.abs(D[10]), Math.abs(D[11]))];
+// positions and normals of item `it` (it.df set) into pos / nor at offset ob
+export function flexVerts(it, pos, nor, ob) {
+  const t = it.tpl, R = it.R, sx = it.sx, sy = it.sy, sz = it.sz, P = t.pos, N = t.nor, D = it.df, tx = it.x, ty = it.y, tz = it.z;
+  const r0 = R[0], r1 = R[1], r2 = R[2], r3 = R[3], r4 = R[4], r5 = R[5], r6 = R[6], r7 = R[7], r8 = R[8];
+  const isx = 1 / sx, isy = 1 / sy, isz = 1 / sz, bx0 = t.box, X0 = bx0[0], Z0 = bx0[2], minY = t.minY;
+  const iWx = 1 / Math.max(1e-4, bx0[3] - X0), iWz = 1 / Math.max(1e-4, bx0[5] - Z0), iH = 1 / Math.max(1e-4, t.maxY - minY);
+  const kx = D[0], kz = D[1], bx = D[2], bz = D[3], a0 = D[4], au = D[5] - D[4], av = D[6] - D[4], auv = D[7] - D[5] - D[6] + D[4];
+  const b0 = D[8], bu = D[9] - D[8], bv = D[10] - D[8], buv = D[11] - D[9] - D[10] + D[8];
+  for (let k3 = 0, e = t.vc * 3; k3 < e; k3 += 3) {
+    const x = P[k3], y = P[k3 + 1], z = P[k3 + 2], o = ob + k3;
+    const u = (x - X0) * iWx, v = (z - Z0) * iWz, hy = y - minY, w = hy * iH, w4 = 4 * w * (1 - w);
+    const A = a0 + au * u + av * v + auv * u * v, B = b0 + bu * u + bv * v + buv * u * v;
+    const d = w * A + w4 * B;
+    const dx = (w * (au + auv * v) + w4 * (bu + buv * v)) * iWx, dz = (w * (av + auv * u) + w4 * (bv + buv * u)) * iWz, dy = (A + 4 * (1 - 2 * w) * B) * iH;
+    const px = (x * (1 + d) + (kx + bx * w) * hy) * sx, py = (minY + hy * (1 + 0.5 * d)) * sy, pz = (z * (1 + d) + (kz + bz * w) * hy) * sz;
+    pos[o] = r0 * px + r1 * py + r2 * pz + tx;
+    pos[o + 1] = r3 * px + r4 * py + r5 * pz + ty;
+    pos[o + 2] = r6 * px + r7 * py + r8 * pz + tz;
+    // Jacobian of the map, then its cofactor matrix applied to the normal
+    const j00 = 1 + d + x * dx, j01 = x * dy + kx + 2 * bx * w, j02 = x * dz;
+    const j10 = 0.5 * hy * dx, j11 = 1 + 0.5 * d + 0.5 * hy * dy, j12 = 0.5 * hy * dz;
+    const j20 = z * dx, j21 = z * dy + kz + 2 * bz * w, j22 = 1 + d + z * dz;
+    const nx = N[k3], ny = N[k3 + 1], nz = N[k3 + 2];
+    const mx = ((j11 * j22 - j12 * j21) * nx + (j12 * j20 - j10 * j22) * ny + (j10 * j21 - j11 * j20) * nz) * isx;
+    const my = ((j02 * j21 - j01 * j22) * nx + (j00 * j22 - j02 * j20) * ny + (j01 * j20 - j00 * j21) * nz) * isy;
+    const mz = ((j01 * j12 - j02 * j11) * nx + (j02 * j10 - j00 * j12) * ny + (j00 * j11 - j01 * j10) * nz) * isz;
+    const ax = r0 * mx + r1 * my + r2 * mz, ay = r3 * mx + r4 * my + r5 * mz, az = r6 * mx + r7 * my + r8 * mz;
+    const l = 1 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1);
+    nor[o] = ax * l; nor[o + 1] = ay * l; nor[o + 2] = az * l;
   }
 }
 
@@ -1027,8 +1089,13 @@ function registerItems(ctx, b, i0, i1, obs, labels) {
   for (let i = i0; i < i1; i++) {
     const it = b.items[i], t = it.tpl, bx = t.box;
     const size = Math.max((bx[3] - bx[0]) * it.sx, (bx[4] - bx[1]) * it.sy, (bx[5] - bx[2]) * it.sz);
+    // deformed placements (it.df): the capsules lean and bend with the item, and grow by its largest lump
+    const D = it.df, iH = D ? 1 / Math.max(1e-4, (bx[4] - bx[1]) * it.sy) : 0, yb = bx[1] * it.sy, dk = D ? 1 + flexReach(D)[1] : 1;
+    const lean = (p) => { const hy = Math.max(0, p[1] - yb), w = Math.min(1, hy * iH); p[0] += (D[0] + D[2] * w) * hy * it.sx / it.sy; p[2] += (D[1] + D[3] * w) * hy * it.sz / it.sy; return p; };
     const R = it.R, tf = (x, y, z) => {
-      const px = x * it.sx, py = y * it.sy, pz = z * it.sz;
+      const q = [x * it.sx, y * it.sy, z * it.sz];
+      if (D) lean(q);
+      const px = q[0], py = q[1], pz = q[2];
       return [R[0] * px + R[1] * py + R[2] * pz + it.x, R[3] * px + R[4] * py + R[5] * pz + it.y, ctx.s0 - (R[6] * px + R[7] * py + R[8] * pz + it.z)];
     };
     const name = it.lbl || it.name || t.label;
@@ -1052,16 +1119,18 @@ function registerItems(ctx, b, i0, i1, obs, labels) {
       const ax = e[0] >= e[1] && e[0] >= e[2] ? 0 : e[1] >= e[2] ? 1 : 2, r = Math.hypot(e[(ax + 1) % 3], e[(ax + 2) % 3]) / 2, half = Math.max(0, e[ax] / 2 - r * 0.7);
       const A = [c[0], c[1], c[2]], B = [c[0], c[1], c[2]], sc = [it.sx, it.sy, it.sz];
       A[ax] -= half / sc[ax]; B[ax] += half / sc[ax];
-      obs.push(keepOff(ctx, [r * 0.9 + 0.05, tf(A[0], A[1], A[2]), tf(B[0], B[1], B[2])]));
+      obs.push(keepOff(ctx, [r * 0.9 * dk + 0.05, tf(A[0], A[1], A[2]), tf(B[0], B[1], B[2])]));
       continue;
     }
     // big: a capsule chain fitted to the real shape at this item's (possibly very non-uniform) scale
     const ry = it.sy / it.sx, rz = it.sz / it.sx, F = t.capsules(ry, rz, 6), cy = ry / F.fy, cz = rz / F.fz, kr = Math.max(1, cy, cz) * it.sx;
     const tc = (x, y, z) => { // normalised fit space -> global
-      const px = x * it.sx, py = y * cy * it.sx, pz = z * cz * it.sx;
+      const q = [x * it.sx, y * cy * it.sx, z * cz * it.sx];
+      if (D) lean(q);
+      const px = q[0], py = q[1], pz = q[2];
       return [R[0] * px + R[1] * py + R[2] * pz + it.x, R[3] * px + R[4] * py + R[5] * pz + it.y, ctx.s0 - (R[6] * px + R[7] * py + R[8] * pz + it.z)];
     };
-    for (const o of F.list) obs.push(keepOff(ctx, [o[6] * kr * 1.03 + 0.05, tc(o[0], o[1], o[2]), tc(o[3], o[4], o[5])]));
+    for (const o of F.list) obs.push(keepOff(ctx, [o[6] * kr * 1.03 * dk + 0.05, tc(o[0], o[1], o[2]), tc(o[3], o[4], o[5])]));
   }
 }
 

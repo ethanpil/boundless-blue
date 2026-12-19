@@ -3,7 +3,7 @@
 // gap audit and the label / obstacle registration understand, ceiling sampling and hanging, staged merging.
 import * as THREE from 'three';
 import { applyWater } from '../water.js';
-import { Batch, Inst, CHUNK, ceilSampler, releaseAfterUpload } from './core.js';
+import { Batch, Inst, CHUNK, ceilSampler, releaseAfterUpload, flexVerts } from './core.js';
 import { NBDBG, statWrap, basePts, surfGrid, registerNB, finishNB } from './nb_common.js';
 import { hangY, itemSpots } from './nb2_common.js';
 import { mulberry32 } from '../noise.js';
@@ -158,7 +158,8 @@ export function addStaged(terrain, name, layout, nBuild = 20, part = 4000) {
 const JOIN = 40000, STAGE_MS = 1.5;
 // Items [i0, i1) of batch b into the mesh buffers A at vertex offset vo / index offset io. The per-vertex transform is
 // core.js Batch.build's (keep the two in step): rotation and scale, renormalised normals for non-uniform scales,
-// draped patches following the floor, tint, aFx.x multiplier and the per-instance texture-key shift.
+// draped patches following the floor, per-placement deformation (it.df), tint, aFx.x multiplier and the
+// per-instance texture-key shift.
 function fillItems(b, i0, i1, A, vo, io) {
   const { pos, nor, col, fx, idx } = A;
   for (let q = i0; q < i1; q++) {
@@ -170,7 +171,10 @@ function fillItems(b, i0, i1, A, vo, io) {
     const uni = sx === sy && sy === sz;
     const isx = 1 / sx, isy = 1 / sy, isz = 1 / sz;
     const nv = t.vc, ob = vo * 3, dr = it.drape, minY = t.minY, ds0 = it.s0, dl = t.dLift - 0.012;
-    for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
+    if (it.df) { // per-placement lean, bend and lumps (core.flexVerts), then the tint
+      flexVerts(it, pos, nor, ob);
+      for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; }
+    } else for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
       const o = ob + k3;
       const px = P[k3] * sx, py = P[k3 + 1] * sy, pz = P[k3 + 2] * sz;
       pos[o] = r0 * px + r1 * py + r2 * pz + tx;
@@ -189,7 +193,10 @@ function fillItems(b, i0, i1, A, vo, io) {
       col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb;
     }
     const fo = vo * 2;
-    for (let i = 0, e = nv * 2; i < e; i += 2) {
+    if (it.dead) { // a dead colony: tissue modes become old skeleton under algal turf (as in Batch.build)
+      const dk = 6.05 + ((ko * 7.3) % 0.9);
+      for (let i = 0, e = nv * 2; i < e; i += 2) { const m = F[i + 1], live = (m > 0.55 && m < 2.5) || (m > 8.5 && m < 9.5) || m < 0.5; fx[fo + i] = live ? 0.55 : F[i] * fa; fx[fo + i + 1] = live ? dk : m; }
+    } else for (let i = 0, e = nv * 2; i < e; i += 2) {
       fx[fo + i] = F[i] * fa;
       const m = F[i + 1];
       fx[fo + i + 1] = ko && m > 5.5 && m < 6.99 ? 6.05 + ((m - 6.05 + ko) % 0.9) : ko && m > 0.55 && m < 1.45 ? 0.6 + ((m - 0.6 + ko * 0.8) % 0.8) : m;

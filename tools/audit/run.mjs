@@ -16,6 +16,7 @@ const { registerNewBiomeProps7 } = await import(SRC + 'props/newbiomes7.js'); //
 const { registerNewBiomeProps8 } = await import(SRC + 'props/newbiomes8.js'); // zone packs (src/zones/)
 const { registerFarField } = await import(SRC + 'props/farfield.js'); // far-field habitat (last)
 const NB = await import(SRC + 'props/nb_common.js');
+const CORE = await import(SRC + 'props/core.js');
 const { mulberry32 } = await import(SRC + 'noise.js');
 
 const { BIOME_KEYS } = await import(SRC + 'biomes.js');
@@ -157,7 +158,8 @@ for (const key of biomes) {
           if (e.mode !== 'floor' || !e.it.tpl || !e.it.tpl.pos || e.it.tpl.drape) continue; // drape patches conform to the floor vertex by vertex
           let B; try { B = NB.basePts(e.it.tpl); } catch { continue; }
           let gb = -1e9;
-          for (let i = 0; i < B.length; i += 3) { const w = worldPt(e.it, B[i], B[i + 1], B[i + 2]); gb = Math.max(gb, w[1] - e.gnd.h(w[0], e.s0 - w[2])); }
+          if (e.it.R[4] < 0.5) gb = CORE.auditGap(e); // lying / overturned (toppled table corals): the contact band in world orientation
+          else for (let i = 0; i < B.length; i += 3) { const w = worldPt(e.it, B[i], B[i + 1], B[i + 2]); gb = Math.max(gb, w[1] - e.gnd.h(w[0], e.s0 - w[2])); }
           R.oldItems = (R.oldItems || 0) + 1; if (gb > (R.oldMax ?? -1e9)) R.oldMax = gb;
           if (gb > 0.05) (R.oldFloat || (R.oldFloat = [])).push([e.it.tpl.label || '?', +gb.toFixed(3), seed, idx]);
         }
