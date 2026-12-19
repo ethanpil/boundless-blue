@@ -51,6 +51,12 @@ export const U = {
   uGradeLift: { value: new THREE.Vector3(0, 0, 0) },      // shadow tint (added, linear)
   uGradeGain: { value: new THREE.Vector3(1, 1, 1) },      // highlight tint (multiplied)
   uGrade2: { value: new THREE.Vector4(0, 0, 0, 0) },       // subject colour restoration, reserved
+  // Cenote set pieces (props/x_halocline.js writes them every frame, in render space; all zero = none):
+  uGas: { value: new THREE.Vector4(0, 0, 0, 1) },          // sulphide cloud: centre x, top y, centre z, radius
+  uGasP: { value: new THREE.Vector3(0, 1, 0) },            // density per metre (0 = none), depth of its soft top, billow height
+  uGasCol: { value: new THREE.Color(0.86, 0.85, 0.76) },     // its colour (times the light that reaches it)
+  uHalo: { value: new THREE.Vector4(0, 1, 0, 0) },         // halocline: plane normal and offset (read by the post composite)
+  uHaloK: { value: 0 },                                    // its strength (0 = none)
 };
 
 /**
@@ -214,10 +220,53 @@ vec3 finiteCol(vec3 c) {
   return ok ? clamp(c, 0.0, 256.0) : vec3(0.0);
 }
 
+// A gas cloud lying on a chamber floor (the cenote's hydrogen sulphide, props/x_halocline.js): everything below
+// uGas.y within uGas.w of (uGas.x, uGas.z). The part of the view ray inside it is found analytically, so the cloud
+// has no surface: it thins out where rock, branches or animals come up through it and at its billowing top
+// (uNoiseTex over 32 m and 16 m, drifting; both divide 1024). Lit by the water's glow, the skylight (sky map) and
+// the lamps. Costs nothing while uGasP.x is 0.
+uniform vec4 uGas;
+uniform vec3 uGasP;
+uniform vec3 uGasCol;
+uniform vec4 uHalo;    // the cenote's halocline (plane, render space), read by the post composite
+uniform float uHaloK;
+vec3 gasCloud(vec3 col, vec3 wp, vec3 toP, float d) {
+  float yc = cameraPosition.y, yp = wp.y, top = uGas.y;
+  if (min(yc, yp) > top + uGasP.z) return col;
+  vec3 E = cameraPosition + toP * (yc > top ? clamp((yc - top) / max(yc - yp, 1e-4), 0.0, 1.0) : 0.0);
+  float tt = uTime * 0.0078125;
+  float n1 = texture2D(uNoiseTex, E.xz * 0.03125 + vec2(tt, tt * 0.5)).r, n2 = texture2D(uNoiseTex, E.xz * 0.0625 - vec2(tt * 2.0, tt)).g;
+  top += uGasP.z * (n1 * 1.5 + n2 * 0.7 - 1.1);
+  float lo = min(yc, yp);
+  if (lo > top) return col;
+  float ta = yc > top ? clamp((yc - top) / max(yc - yp, 1e-4), 0.0, 1.0) : 0.0;
+  float tb = yp > top ? clamp((top - yc) / max(yp - yc, 1e-4), 0.0, 1.0) : 1.0;
+  vec3 M = cameraPosition + toP * (0.5 * (ta + tb));
+  float rad = 1.0 - smoothstep(uGas.w * 0.7, uGas.w, length(M.xz - uGas.xz));
+  float od = uGasP.x * max(0.0, tb - ta) * d * rad * clamp((top - lo) / (2.0 * uGasP.y), 0.0, 1.0) * (0.5 + 1.0 * n2);
+  float a = 1.0 - exp(-od);
+  if (a < 0.003) return col;
+  vec3 En = cameraPosition + toP * ta;
+  vec3 lit = mix(uWaterUp, vec3(dot(uWaterUp, vec3(0.3, 0.5, 0.2))), 0.7) * 0.5 + uSunColor * (skyVis(En) * 0.5) * exp(-uLightSigma * max(0.0, uSurfaceY - En.y));
+  // billows: puffs and hollows on its top (the same two reads), finer ones on medium and up
+  float puff = n1 * 0.62 + n2 * 0.38;
+#if WQ > 0
+  puff = puff * 0.8 + 0.2 * texture2D(uNoiseTex, En.xz * 0.25 + vec2(-tt, tt * 1.5) * 2.0).b;
+#endif
+  lit *= 0.5 + 1.0 * smoothstep(0.2, 0.8, puff);
+  if (uLamp > 0.001) {
+    float de = max(0.3, ta * d);
+    float cone = smoothstep(0.55, 0.95, dot(toP / max(d, 1e-4), -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])));
+    lit += vec3(1.0, 0.94, 0.85) * (uLamp * 0.8 * cone / (1.0 + 0.04 * de * de) * (de * de / (de * de + 5.0))) * exp(-uSigma * de);
+  }
+  return mix(col, uGasCol * lit, a);
+}
+
 vec3 waterFog(vec3 col, vec3 wp) {
   col = finiteCol(col);
   vec3 toP = wp - cameraPosition;
   float d = length(toP);
+  if (uGasP.x > 0.0) col = gasCloud(col, wp, toP, d);
   vec3 T = exp(-uSigma * d);
   return col * T + waterColor(toP / max(d, 1e-4)) * (1.0 - T);
 }

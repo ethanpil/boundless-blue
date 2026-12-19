@@ -166,14 +166,29 @@ export const BIOMES = {
     deep: C(0x05324a), up: C(0x3ca6c8), sun: 1.0, caustic: 0.7, shafts: 1.0, ambient: 0.55, glow: 0.15, snow: 0.5,
     sand: [0.78, 0.75, 0.66], rock: [0.62, 0.58, 0.5],
     floor(x, s, ad, g) {
-      const w = (8 + 5 * noise1(s / 50, 51)) * (0.8 + 0.5 * sv(g, 1));
-      return fbm2(x / 8, s / 8, 4, 52) * 1.5 + Math.max(0, noise2(x / 5, s / 5, 53)) * 2 * smoothstep(3, 7, ad)
-        + smoothstep(w, w + 9, ad) * 26;
+      let w = (8 + 5 * noise1(s / 50, 51)) * (0.8 + 0.5 * sv(g, 1));
+      let h = fbm2(x / 8, s / 8, 4, 52) * 1.5 + Math.max(0, noise2(x / 5, s / 5, 53)) * 2 * smoothstep(3, 7, ad);
+      // the sulphide chamber (cenoteOf): wider, its floor level and 1.1 m lower (the cloud lies on it), with the
+      // debris cone under its skylight standing out of the cloud
+      const cn = cenoteOf(g), p = cn ? cenoteRoom(cn, s) : 0;
+      if (p > 0) {
+        w += 8 * p;
+        const dk2 = (x - cn.kx) * (x - cn.kx) + (s - cn.cs) * (s - cn.cs);
+        h += (-1.1 + 0.3 * fbm2(x / 6, s / 6, 2, 58) - h) * p * (1 - smoothstep(w - 3, w + 2, ad));
+        h += 3.6 * p * Math.exp(-dk2 / 15) * (1 + 0.25 * noise2(x / 1.7, s / 1.7, 59));
+      }
+      return h + smoothstep(w, w + 9, ad) * 26;
     },
     ceil(x, s, ad, g) {
-      const w = (8 + 5 * noise1(s / 50, 51)) * (0.8 + 0.5 * sv(g, 1));
-      let c = 3.5 + 1.8 * fbm2(x / 10, s / 10, 4, 54) + Math.max(0, noise2(x / 3, s / 3, 55)) ** 3 * -2.5 * smoothstep(3, 6, ad);
+      let w = (8 + 5 * noise1(s / 50, 51)) * (0.8 + 0.5 * sv(g, 1));
+      const cn = cenoteOf(g), p = cn ? cenoteRoom(cn, s) : 0;
+      w += 8 * p;
+      let c = 3.5 + 2.2 * p + 1.8 * fbm2(x / 10, s / 10, 4, 54) + Math.max(0, noise2(x / 3, s / 3, 55)) ** 3 * -2.5 * smoothstep(3, 6, ad);
       c -= smoothstep(w, w + 8, ad) * 26;
+      if (p > 0) { // the chamber's own skylight over the debris cone (the same rim as the openings below)
+        const r = cn.kr - Math.hypot(x - cn.kx, s - cn.cs) + 1.3 * noise2(x / 6, s / 6, 57);
+        if (r > -1.5) c += Math.min(45, 2.1 * (r < 1.5 ? (r + 1.5) * (r + 1.5) / 6 : r)) * p;
+      }
       // Cenote openings to the sky where the noise o passes th. The rim follows the approximate distance to
       // that contour, (o - th) / |grad o|, wobbled by a finer noise so the outline wanders across the 1.5 m
       // mesh grid; the wall climbs at ~65 degrees from a rounded lip. (A step of (o - th) * 260 made near-vertical
@@ -254,15 +269,26 @@ export const BIOMES = {
     sigma: [0.13, 0.05, 0.045], lightSigma: [0.06, 0.022, 0.02],
     deep: C(0x0a3442), up: C(0x3a8794), sun: 0.75, caustic: 0.35, shafts: 1.0, ambient: 0.85, glow: 0, snow: 1.0,
     sand: [0.42, 0.42, 0.42], rock: [0.3, 0.3, 0.31],
-    floor(x, s) { return fbm2(x / 30, s / 30, 4, 111) * 8; },
+    floor(x, s, ad, g) {
+      let h = fbm2(x / 30, s / 30, 4, 111) * 8;
+      // the brinicle's shoal (brinicleOf): a bank that comes up to 2.6 m under the route, rocky on its slopes
+      const bn = brinicleOf(g), m = bn ? brBank(bn, x, s) : 0;
+      if (m > 0) h += (42.4 + 0.3 * fbm2(x / 5, s / 5, 2, 119) + 10 * m * (1 - m) * fbm2(x / 9, s / 9, 3, 120) - h) * m;
+      return h;
+    },
     ceil(x, s, ad, g) {
       let c = 7.6 + 0.6 * fbm2(x / 7, s / 7, 3, 112);
+      // over the brinicle's shoal: no keels (they would reach the bank), no open lead, and a thick old floe whose
+      // underside comes down to 3 m over the route's depth where the brinicle grows
+      const bn = brinicleOf(g), m = bn ? brBank(bn, x, s) : 0;
+      const bd = m > 0 ? Math.hypot(x - bn.x, s - bn.s) : 99;
       // pressure-ridge keels: long, rounded rubble ridges (a Gaussian across the ridge line, no sharp saw-tooth crests)
       const rn = noise2(x / 38 + 0.35 * fbm2(x / 70, s / 70, 2, 116), s / 38, 113);
       const keel = Math.exp(-((rn / 0.2) ** 2)) * (0.65 + 0.35 * fbm2(x / 9, s / 9, 2, 115));
-      c -= keel * 8 * (0.5 + sv(g, 1)) * smoothstep(5, 16, ad);
+      c -= keel * 8 * (0.5 + sv(g, 1)) * smoothstep(5, 16, ad) * (1 - smoothstep(0.25, 0.7, m));
       const lead = noise2(x / 45, s / 45, 114), th = 0.3 + 0.16 * sv(g, 2);
-      if (lead > th) c += (lead - th) * 120; // open leads between floes
+      if (lead > th) c += (lead - th) * 120 * smoothstep(16, 30, bd); // open leads between floes
+      if (bd < 20) c -= 4.6 * Math.exp(-bd * bd / 30);
       return c;
     },
   },
@@ -559,6 +585,45 @@ BIOMES.sunkenforest.floorTint = (x, s, nn, T) => { // silt with leaf litter
   const p = smoothstep(0.25, 0.7, fbm2(x / 4, s / 4, 2, 43)); T[0] -= 0.1 * p; T[1] -= 0.08 * p; T[2] -= 0.1 * p;
 };
 BIOMES.bluehole.floorTint = (x, s, nn, T) => { const p = smoothstep(0.2, 0.6, nn); T[3] -= 0.05 * p; T[4] += 0.03 * p; };
+
+// Cenote set pieces of a cave segment (props/x_halocline.js draws them): the halocline the route sinks through
+// round `hs`, and further on a wide chamber round `cs` whose level floor holds a hydrogen-sulphide cloud, with a
+// skylight (radius kr) and its debris cone at (kx, cs) to one side. null for a segment too short for both.
+export function cenoteOf(g) {
+  if (!g || g.key !== 'cave') return null;
+  if (g._cn !== undefined) return g._cn;
+  const s0 = g.camStart !== undefined && g.camStart > g.start ? g.camStart : g.start;
+  if (g.end - s0 < 340) return (g._cn = null);
+  const hs = s0 + 75 + 35 * sv(g, 60), cs = Math.min(g.end - 120, hs + 140 + 70 * sv(g, 61));
+  const side = sv(g, 62) < 0.5 ? -1 : 1, R = 15 + 3 * sv(g, 63);
+  return (g._cn = { hs, cs, side, R, kx: pathXAt(cs) + side * (8 + 1.5 * sv(g, 64)), kr: 6.5 });
+}
+// how much of the chamber there is at s: 1 inside, easing to 0 over its ends
+const cenoteRoom = (cn, s) => { const d = Math.abs(s - cn.cs); return d >= cn.R * 1.7 ? 0 : 1 - smoothstep(cn.R * 0.85, cn.R * 1.7, d); };
+
+// The brinicle of a polar segment (props/x_brinicle.js builds it): it stands at (x, s) on the outside of the
+// sharpest bend 120-300 m into the segment, 5.4-6.2 m off the route, on a shoal that polar.floor raises to 2.6 m
+// under the route (the plateau has radius R round (cx, s)) under a thick floe (polar.ceil). null: segment too short.
+export function brinicleOf(g) {
+  if (!g || g.key !== 'polar') return null;
+  if (g._bn !== undefined) return g._bn;
+  const s0 = g.camStart !== undefined && g.camStart > g.start ? g.camStart : g.start + 60;
+  if (g.end - s0 < 340) return (g._bn = null);
+  let bs = s0 + 150, bc = 0;
+  for (let s = s0 + 120, e = Math.min(g.end - 170, s0 + 300); s <= e; s += 6) {
+    const c = pathXAt(s + 20) - 2 * pathXAt(s) + pathXAt(s - 20); // + = bending toward +x
+    if (Math.abs(c) > Math.abs(bc)) { bc = c; bs = s; }
+  }
+  const side = bc > 0 ? -1 : 1, px = pathXAt(bs);
+  return (g._bn = { s: bs, side, x: px + side * (5.4 + 0.8 * sv(g, 71)), cx: px + side * 3.5, R: 11 + 3 * sv(g, 72) });
+}
+// how much of the shoal there is at (x, s): 1 on its plateau, easing to 0 over 52 m (slopes up to about 50 degrees)
+const brBank = (bn, x, s) => {
+  const ds = s - bn.s;
+  if (ds > 80 || ds < -80) return 0;
+  const d = Math.hypot(x - bn.cx, ds) * (1 + 0.16 * noise2(x / 21, s / 21, 117));
+  return d >= bn.R + 52 ? 0 : 1 - smoothstep(bn.R, bn.R + 52, d);
+};
 
 // ---------- Lost City (added 2026-11-13) ----------
 // The alkaline hydrothermal field near the summit of the Atlantis Massif (Mid-Atlantic Ridge), about 800 m down:

@@ -337,6 +337,26 @@ export class Post {
             col = texture2D(tSoft, uv).rgb;
             if (!(col.r < 1e4 && col.g < 1e4 && col.b < 1e4 && col.r >= 0.0 && col.g >= 0.0 && col.b >= 0.0)) col = vec3(0.0);
           }
+          // Halocline (props/x_halocline.js; uHalo = the layer's plane in render space, uHaloK its strength): whatever
+          // is seen through the layer shimmers and softens, more the nearer the lens is to it; with the lens in the
+          // mixing layer itself the whole frame swims. A faint line shows where the layer meets rock.
+          if (uHaloK > 0.001) {
+            float zh = texture2D(tDepth, uv).x * 2.0 - 1.0;
+            float vh = min(60.0, 2.0 * uNear * uFar / (uFar + uNear - zh * (uFar - uNear)));
+            float dc = dot(uCamWorld[3].xyz, uHalo.xyz) - uHalo.w;   // the lens above (+) or below (-) the layer
+            float dp = dc + dot(vRay, uHalo.xyz) * vh;               // and what this pixel shows
+            float k = uHaloK * max(1.0 - smoothstep(0.08, 0.5, abs(dc)), dc * dp < 0.0 ? 0.3 + 0.7 / (1.0 + 2.0 * abs(dc)) : 0.0);
+            if (k > 0.003) {
+              vec2 w = vec2(sin(uv.y * 46.0 + uTime * 2.3) + sin(uv.x * 31.0 + uv.y * 17.0 - uTime * 1.7), cos(uv.x * 39.0 + uTime * 1.9) + sin(uv.y * 67.0 + uTime * 3.1));
+#if WQ > 0
+              w += (texture2D(uNoiseTex, uv * vec2(uAspect, 1.0) * 1.7 + uTime * vec2(0.031, 0.047)).rg - 0.5) * 4.0;
+#endif
+              uv += w * (0.0058 * k);
+              vec3 c2 = texture2D(tScene, uv).rgb;
+              if (c2.r < 1e4 && c2.g < 1e4 && c2.b < 1e4 && c2.r >= 0.0 && c2.g >= 0.0 && c2.b >= 0.0) col = mix(c2, texture2D(tSoftA, uv).rgb, 0.8 * k);
+            }
+            col += uWaterUp * (0.1 * uHaloK * (1.0 - smoothstep(0.0, 0.05 + 0.02 * vh, abs(dp + 0.04 * sin(uv.x * 23.0 + uTime * 1.3)))) * (1.0 - smoothstep(3.0, 14.0, vh)));
+          }
           float zd = texture2D(tDepth, uv).x * 2.0 - 1.0;
           float vz = 2.0 * uNear * uFar / (uFar + uNear - zd * (uFar - uNear));
           float Tv = exp(-dot(uSigma, vec3(0.3333)) * min(vz, 400.0));   // how much of the subject survives the haze
