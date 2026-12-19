@@ -3190,7 +3190,8 @@ export class Encounter {
     const fx = F[0] + (H[3] - F[0]) * w, fy = F[1] + (H[4] - F[1]) * w, fz = F[2] + (H[5] - F[2]) * w, l = h3(fx, fy, fz) || 1;
     F[0] = fx / l; F[1] = fy / l; F[2] = fz / l;
     this.PSI[0] = Math.atan2(F[0], F[2]); this.YR[0] *= 1 - w; this.PR[0] *= 1 - w;
-    this.BEND[0] += (H[9] - this.BEND[0]) * w; this.BT[0] += (H[10] - this.BT[0]) * w; this.BV[0] *= 1 - w;
+    this.BEND[0] += (H[9] - this.BEND[0]) * w; this.BT[0] += (H[10] - this.BT[0]) * w;
+    if (H.length > 14) this.BV[0] += (H[14] - this.BV[0]) * w; else this.BV[0] *= 1 - w; // (scenes/animals.js poses the arch too)
     this.AMP[0] += (H[11] - this.AMP[0]) * w; this.BANK[0] += (H[12] - this.BANK[0]) * w;
   }
   _writeAll(dt) {
