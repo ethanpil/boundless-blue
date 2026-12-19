@@ -235,10 +235,12 @@ TABLES.whalefall = { cover: 1.4, target: 4, lat: 30, list: [['mahi', 2, 60], ['w
 Object.assign(POI_SPECIES, { whalefall: ['wfTiger', 'wfWhitetip', 'wfWhite', 'mahi', 'reefCrab', 'bottlenose'] });
 // zone packs (src/zones/): table = { cover, target, lat, list, night?, dusk? }; poiSpecies = { poiType: [keys] };
 // deep: a lamp-lit zone (no coastal fish blended in over it)
+const ZONE_PIECES = {}; // set pieces at zone-pack POI types (setPiece's default case)
 for (const z of ZONES) {
   if (z.table) TABLES[z.key] = z.table;
   if (z.poiSpecies) Object.assign(POI_SPECIES, z.poiSpecies);
   if (z.deep) DEEP_ZONES.add(z.key);
+  if (z.setPieces) Object.assign(ZONE_PIECES, z.setPieces); // { poiType: (director, poi, cam) => spawned? }
 }
 // species packs may add rows to existing zones' tables (PACK_TABLES, species.js). Night and dusk lists are shared
 // between zones (NIGHT_REEF, DUSK ...), so a zone gets its own copy before rows are added to it.
@@ -463,7 +465,8 @@ export class Director {
         this.wfCrowd.start(p, this.rng, k < 0.7 ? 0 : k < 1 ? 1 : k > 1 ? 3 : 2, !d.cam && r() < 0.18);
         return true;
       }
-      default: return eventPiece(this, p, c); // rare wildlife events at pinnacles and the octopus garden (events.js)
+      default: { const zp = ZONE_PIECES[p.type]; if (zp) return zp(this, p, c); } // zone packs' own set pieces
+        return eventPiece(this, p, c); // rare wildlife events at pinnacles and the octopus garden (events.js)
     }
   }
 
