@@ -13,7 +13,7 @@
 // so their moment is the 'worms' scene in react.js, which watches the wave from the route.
 // The viewer's own look (drag to look), a zone jump or an overshoot ends the moment at once.
 // Debug: ?event=macro (the next stage of any kind), macro-nudi, macro-mantis, macro-seahorse.
-import { camRequest, easeCam } from './index.js';
+import { camRequest, easeCam, camBusy } from './index.js';
 import { Obstacles } from '../../obstacles.js';
 
 const KINDS = { macro: '', 'macro-nudi': 'nudi', 'macro-mantis': 'mantis', 'macro-seahorse': 'seahorse' };
@@ -33,11 +33,7 @@ export default function scene(dir) {
 
   const end = () => { S.state = IDLE; cam.wT = 0; cam.k = 0; };
   // is anything else steering the camera? (the signature moments and the other scene modules)
-  const busy = () => {
-    if (dir.moments && dir.moments.cam.w > 0.01) return true;
-    for (const sc of dir.scenes || []) if (sc.cam && sc.cam !== cam && sc.cam.w > 0.01) return true;
-    return false;
-  };
+  const busy = () => camBusy(dir, cam);
   // Every point between the route line and the stand point is free of registered obstacles (lens radius 0.3 m) and
   // above the seabed: the lens moves inside this fan while the craft creeps past.
   const fanClear = (sx, sy, ss) => {

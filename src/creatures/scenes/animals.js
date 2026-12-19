@@ -15,7 +15,7 @@
 // The crowds (herring, sardines, the sharks of the wall) are ordinary groups whose slots the scene arranges.
 // One event at a time; each has its own zone-time counter and cooldown; nothing here looks up a position from before
 // a zone jump (reset() forgets the running event; the animals are removed by creatures.reset()).
-import { camRequest, easeCam } from './index.js';
+import { camRequest, easeCam, camBusy } from './index.js';
 import { FXK } from '../fx.js';
 
 const TAU = Math.PI * 2;
@@ -164,10 +164,7 @@ class Animals {
     return (az - 0.2 * Math.PI) / Math.PI < 0.45;
   }
   // another moment has the camera
-  _busy() {
-    const env = this.dir.sys.env, cd = env && env.camDirector, mo = cd && cd.moment;
-    return !!(mo && mo !== this.cam && mo.w > 0.05);
-  }
+  _busy() { return camBusy(this.dir, this.cam, 0.05); }
   _start(kind, c, force) {
     const ok = kind === 'bubblenet' ? this._startNet(c, force) : kind === 'sharkwall' ? this._startWall(c, force)
       : kind === 'mantaloop' ? this._startMantas(c, force) : this._startThresh(c, force);
@@ -221,7 +218,8 @@ class Animals {
     Object.assign(plan, { n, kind: 'bait', route: 'circle', zone: 'mid', s0: s, l0: x - sh.pathX(s), h0: y - sh.pathY(s), vs: 0, vl: 0, noSeek: true, fadeIn: true,
       latMax: 300, sleepy: false, altMul: 1, spacing, interest: 0.6, orbit: { x: x - 0.01, s, y, r: 0.01, w: 0, a0: 0, T: 1e9 } });
     const e = sys.spawn(sp, plan);
-    if (e) { e.visible = true; dir.seen.set(sp.key, dir.clock); }
+    // (hunted: the ball belongs to the scene, so the director's delight tick must not send its own hunters at it)
+    if (e) { e.visible = true; e.hunted = true; dir.seen.set(sp.key, dir.clock); }
     return e;
   }
   // scale a bait ball's rings (tightening inside the net, bursting apart when struck)

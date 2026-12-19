@@ -13,7 +13,7 @@
 // turns. The dolphins swim themselves: the scene only writes their stations into the 'bow' event every frame
 // (Encounter._slotTarget) and the 'bow' route keeps the group's leader on the craft. While they escort, the pod's lens
 // bubble (hardR) and camera-avoidance range (alertR) are made small, and put back when it ends.
-import { camRequest, easeCam } from './index.js';
+import { camRequest, easeCam, camBusy } from './index.js';
 import { TABLES, dielW } from '../director.js';
 
 const TAU = Math.PI * 2;
@@ -32,13 +32,14 @@ export default function scene(dir) {
   // the craft: position (global), velocity (differenced, smoothed), heading f and right r (horizontal)
   const K = { ok: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   const W = { on: false, x: 0, y: 0, s: 0, t: 0, scan: 0, next: 25, q: [] };
-  const L = { e: null, st: 0, t: 0, H: new Float32Array(14), side: 1, wp: 0, Dc: 2.5, burst: 0, next: 70, tick: 0,
+  const L = { e: null, st: 0, t: 0, H: new Float64Array(14), side: 1, // (doubles: the pose is global, and at a route distance of 6e5 m a float32 steps by 6 cm)
+    wp: 0, Dc: 2.5, burst: 0, next: 70, tick: 0,
     px: 0, py: 0, pf: 0, vx: 0, vy: 0, vf: 0, hx: 0, hy: 0, hf: -1, bank: 0 };
   const D = { e: null, t: 0, on: 0, dur: 20, shift: 0, shiftT: 0, marked: false, next: 90, tick: 0, bow: -1, alert: 0, hard: 0, r: null, q: new Float32Array(36) };
 
   const zone = (c) => sys.seq.weights(c.s)[0];
   const tableW = (z, key) => { const T = TABLES[z]; if (T && T.list) for (const e of T.list) if (e[0] === key) return e[1]; return 0; };
-  const others = () => { const cd = sys.env && sys.env.camDirector, m = cd && cd.moment; return !!(m && m !== cam && m.w > 0.05); };
+  const others = () => camBusy(dir, cam, 0.05); // a signature moment or another scene module has the camera
   const idle = () => !W.on && !L.e && !D.e;
   const lamps = () => sys.U && sys.U.uLamp ? sys.U.uLamp.value : 0;
   // craft frame <-> global (z global; an encounter's own z is relative to its anchorZ)
@@ -245,7 +246,7 @@ export default function scene(dir) {
     // bubble (about 3 m) keeps them off it
     if (D.r === e) D.r = null; else D.hard = e.hardR;
     D.alert = e.alertR; e.hardR = Math.min(e.hardR, ESC_R); e.alertR = 0.3 - (e.hardR + 1.6 + e.baseSize * 0.6);
-    e.event = { type: 'bow', t: 0, st: new Float32Array(e.n * 3), vx: K.vx, vz: K.vz };
+    e.event = { type: 'bow', t: 0, st: new Float64Array(e.n * 3), vx: K.vx, vz: K.vz }; // (global stations: doubles, as the pose above)
     D.q.fill(-1e9);
     stations(e, c, 0);
     (dir.dcool || (dir.dcool = {})).play = dir.clock + 60;

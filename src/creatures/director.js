@@ -579,10 +579,16 @@ export class Director {
       const prey = e.kind === 'bait' || (PREY.has(key) && HUNTERS[biome] && (e.kind === 'school' || e.kind === 'mill') && e.n >= 40 && !e.plan.sleepy);
       // (a school hunt is a crescendo: at most one every ~2.5 min, so it does not become the zone's routine)
       if (prey && !e.hunted && e.dist < 40 && ahead > -5 && ready('strike', 80) && (e.kind === 'bait' || ready('hunt', 150))) { // hunters strike the bait ball
+        // (hunters that are gone after dark do not strike; the pick is among those that are about, and with none
+        // left the ball is not used up and no cooldown starts)
+        const opts = HUNTERS[biome] || HUNTERS.reef, night = sys.U ? sys.U.uNight.value : 0;
+        let nOk = 0;
+        for (let k = 0; k < opts.length; k++) if (dielW(opts[k], night) > 0) nOk++;
+        if (!nOk) continue;
+        let pick = Math.floor(r() * nOk), hk = opts[0];
+        for (let k = 0; k < opts.length; k++) if (dielW(opts[k], night) > 0 && pick-- === 0) { hk = opts[k]; break; }
         e.hunted = true; cool.strike = now; if (e.kind !== 'bait') cool.hunt = now;
-        const opts = HUNTERS[biome] || HUNTERS.reef;
-        const sp = this.species(opts[Math.floor(r() * opts.length)]);
-        if (sp && dielW(sp.key, sys.U ? sys.U.uNight.value : 0) <= 0) continue; // (a hunter that is gone after dark: no strike)
+        const sp = this.species(hk);
         const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 40), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, false, false);
         if (!plan) continue;
         const ps = -(e.anchorZ + e.Cz);

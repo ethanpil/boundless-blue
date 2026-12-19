@@ -16,6 +16,14 @@ import macro from './macro.js';
 export const SCENES = [react, animals, macro];
 
 export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, kind: '' });
+// True while a signature moment or another scene module holds (or is still easing) a camera request. Ask this, not
+// CameraDirector.moment: the director writes the winning request there only after every scene has ticked, so during
+// a tick that field shows the signature moment alone.
+export function camBusy(dir, cam, min = 0.01) {
+  if (dir.moments && dir.moments.cam.w > min) return true;
+  for (const sc of dir.scenes || []) if (sc.cam && sc.cam !== cam && sc.cam.w > min) return true;
+  return false;
+}
 // about 2 s in and 3 s out, as the signature moments
 export function easeCam(cam, dt) {
   cam.w += (cam.wT - cam.w) * Math.min(1, dt * (cam.wT > cam.w ? 0.55 : 0.35));
