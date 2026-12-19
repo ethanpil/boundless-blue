@@ -21,17 +21,20 @@ import { rockJob, drain, tiered } from './rock_recipes.js';
 import { provide } from './rock_gen.js';
 import { IBatch, iput, rr, pick, chunkRng, L, once, segSeed, grips, pressOn, gridded, warmTpl, addStaged } from './nb4_common.js';
 import { mulberry32 } from '../noise.js';
-import { rrGutter, rrGrounds, rrBench, rrCommunity } from '../zones/rockyreef.js';
+import { rrGutter, rrGrounds, rrBench, rrCommunity, rrBankAt, BANK0 } from '../zones/rockyreef.js';
 
 const KEY = 'rockyreef';
-const Z = {}, CPTS = new Float32Array(18);
+const Z = {};
 // (dark: the sway material adds the glow of thin blades against the sun)
 const STIPE = [0.16, 0.1, 0.035], BLADE = [0.27, 0.15, 0.028];
-// facts: docs/SOURCES.md (Southern Reef)
-const F_KELP = 'Golden kelp is the dominant seaweed of the Great Southern Reef, some 8,000 km of temperate reef around southern Australia.';
-const F_JEWEL = 'Jewel anemones multiply by splitting in two, so they are found packed together in close groups.';
-const F_TULIP = 'A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it.';
-const F_GROUND = 'Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females.';
+// NOT on screen yet: these facts wait for a source check (their source pages could not be opened from the build
+// environment; docs/FACTS_PENDING.md lists the claimed sources). Until then every label here passes no fact.
+export const PENDING_FACT = {
+  kelp: 'Golden kelp is the dominant seaweed of the Great Southern Reef, some 8,000 km of temperate reef around southern Australia.',
+  jewel: 'Jewel anemones multiply by splitting in two, so they are found packed together in close groups.',
+  tulip: 'A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it.',
+  ground: 'Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females.',
+};
 
 // ---------------------------------------------------------------- templates
 // corrugated, twisted strap from p along d (unit), drooping by `droop` per segment (sway amplitude sw0 .. sw1)
@@ -61,11 +64,12 @@ function strap(b, rng, p, d, Lb, W, sw0, sw1, droop, col, segs) {
 }
 // Golden kelp (Ecklonia radiata): a small holdfast, a stiff stipe a third to half of the plant's height and a mop of
 // strap-like laterals either side of a central blade. About a metre tall; sways as kelp does (sway style 1).
-export function* goldenKelp(seed, { tier = 'high', H = 0.9 } = {}) {
-  const b = new Builder(), rng = mulberry32(seed * 6151 + 5), lo = tier === 'low';
+// far: the coarse plant for stands more than ~12 m from the route (5-6 broad laterals, about 40 triangles).
+export function* goldenKelp(seed, { tier = 'high', H = 0.9, far = false } = {}) {
+  const b = new Builder(), rng = mulberry32(seed * 6151 + 5), lo = tier === 'low' || far, med = tier === 'medium';
   const hue = [0.9 + rng() * 0.25, 0.88 + rng() * 0.22, 0.7 + rng() * 0.5], amp = 0.26 * H + 0.06, swAt = (y) => amp * Math.pow(sat(y / H), 1.4);
   const hs = H * (0.3 + rng() * 0.22), la = rng() * TAU, lean = 0.08 + rng() * 0.22;
-  if (!lo) b.lathe(6, 2, (v) => [0.05 * (1 - v * 0.75) + 0.008, v * 0.05], (a, v) => 1 + 0.3 * vn3(Math.cos(a) * 3, v * 3, Math.sin(a) * 3, seed),
+  if (!lo && !med) b.lathe(6, 2, (v) => [0.05 * (1 - v * 0.75) + 0.008, v * 0.05], (a, v) => 1 + 0.3 * vn3(Math.cos(a) * 3, v * 3, Math.sin(a) * 3, seed),
     (v, a, x, y, z, o) => { o[3] = STIPE[0] * 0.8; o[4] = STIPE[1] * 0.8; o[5] = STIPE[2] * 0.8; o[6] = 0; o[7] = 1; });
   const top = [Math.cos(la) * lean * hs, hs, Math.sin(la) * lean * hs], rs = (lo ? 0.02 : 0.014) * (0.85 + 0.4 * rng());
   b.tube([[0, 0.0, 0], [top[0] * 0.4, hs * 0.5, top[2] * 0.4], top], [rs * 1.2, rs, rs * 0.9], lo ? 3 : 4,
@@ -74,20 +78,20 @@ export function* goldenKelp(seed, { tier = 'high', H = 0.9 } = {}) {
   // the central blade carries on from the stipe; laterals leave it alternately left and right and droop into a mop
   const Lc = H - hs, dir = nrm([Math.cos(la) * (lean + 0.2), 1, Math.sin(la) * (lean + 0.2)]), sd = nrm([-dir[2], 0, dir[0]]);
   const colOf = () => { const hb = 0.82 + rng() * 0.36, gb = rng() * 0.18; return [BLADE[0] * hue[0] * hb * (1 - gb * 0.5), BLADE[1] * hue[1] * hb, BLADE[2] * hue[2] * hb * (1 + gb)]; };
-  strap(b, rng, top, dir, Lc * 1.05, (lo ? 0.1 : 0.07) * (0.8 + 0.4 * rng()), swAt(hs), swAt(H) + 0.06, 0.1 + rng() * 0.15, colOf(), lo ? 2 : 4);
-  const nLat = lo ? 9 + ((rng() * 3) | 0) : 12 + ((rng() * 6) | 0);
+  strap(b, rng, top, dir, Lc * 1.05, (far ? 0.13 : lo ? 0.1 : 0.07) * (0.8 + 0.4 * rng()), swAt(hs), swAt(H) + 0.06, 0.1 + rng() * 0.15, colOf(), lo ? 2 : med ? 3 : 4);
+  const nLat = far ? 5 + ((rng() * 2) | 0) : lo ? 8 + ((rng() * 3) | 0) : med ? 10 + ((rng() * 4) | 0) : 12 + ((rng() * 6) | 0);
   for (let k = 0; k < nLat; k++) {
     // (most of them from the lower half of the blade, the longest lowest: they hang round the stipe as a mop)
     const t = 0.03 + 0.62 * Math.pow((k + rng() * 0.8) / nLat, 1.3), q = [top[0] + dir[0] * Lc * t, top[1] + dir[1] * Lc * t, top[2] + dir[2] * Lc * t];
     const s = k % 2 ? 1 : -1, tw = (rng() - 0.5) * 2.2, up = 0.25 + rng() * 0.45;
     const d = nrm([sd[0] * s * Math.cos(tw) + dir[0] * 0.2 + Math.sin(tw) * sd[2], up, sd[2] * s * Math.cos(tw) + dir[2] * 0.2 - Math.sin(tw) * sd[0]]);
     const sw = swAt(Math.min(H, q[1]));
-    strap(b, rng, q, d, (0.55 + rng() * 0.35) * H * (1 - 0.4 * t), (lo ? 0.085 : 0.06) * (0.75 + 0.5 * rng()), sw, sw + 0.1 + rng() * 0.08, 0.3 + rng() * 0.22, colOf(), 3);
+    strap(b, rng, q, d, (0.55 + rng() * 0.35) * H * (1 - 0.4 * t), (far ? 0.125 : lo ? 0.085 : 0.06) * (0.75 + 0.5 * rng()), sw, sw + 0.1 + rng() * 0.08, 0.3 + rng() * 0.22, colOf(), far ? 2 : 3);
     if (k % 5 === 4) yield;
   }
   b.band = 0.03;
   const t = b.build();
-  lab(t, 'Golden kelp', F_KELP);
+  lab(t, 'Golden kelp', null);
   t.solid = false; t.nbH = H; t.nbR = 0.3 * H;
   return t;
 }
@@ -109,7 +113,7 @@ function seaTulips(seed, { n = 5, H = 0.4, lo = false } = {}) {
   }
   const t = b.build();
   t.solid = false; t.nbR = 0.12 * Math.sqrt(n);
-  return lab(t, 'Sea tulips', F_TULIP);
+  return lab(t, 'Sea tulips', null);
 }
 // Finger sponge: a clump of upright, blunt fingers, some forked (pore texture; the tint gives the colour)
 function fingerSponge(seed, { n = 5, H = 0.32, lo = false } = {}) {
@@ -168,16 +172,17 @@ function jewelPatch(seed, { n = 20, R = 0.16 } = {}) { // (about 44 triangles a 
   const t = b.build();
   setBase(t, base.length > 36 ? base.slice(0, 36) : base);
   t.nbR = R; t.solid = false;
-  return lab(t, 'Jewel anemones', F_JEWEL);
+  return lab(t, 'Jewel anemones', null);
 }
-// A clone patch of jewel anemones for a rock flank: a small, low dome (21 triangles) whose polyps the anemone
-// material draws (carpet part: aFx.y = 2 + radius). The tint is the clone's colour.
+// A clone patch of jewel anemones for a rock face: a low, lobed cushion (21-27 triangles) whose polyps the anemone
+// material draws (carpet part: aFx.y = 2 + radius). The tint is the clone's colour; the rim is darker and the lobes
+// differ a little in shade, so cushions laid side by side read as a lumpy carpet with soft, irregular seams.
 function jewelDome(seed, { r = 0.14, h = 0.02, segs = 7 } = {}) {
   const b = new Builder(), rng = mulberry32(seed * 1777 + 3), ph = rng() * TAU, base = [];
   b.v(0, h, 0, 0, 1, 0, 1.05, 1.05, 1.05, 0, 2);
   for (let j = 1; j <= 2; j++) for (let i = 0; i < segs; i++) {
     const a = (i / segs) * TAU, lobe = 0.78 + 0.2 * Math.sin(a * 2 + ph) + 0.16 * Math.sin(a * 3 + ph * 2.3), rad = r * lobe * (j === 1 ? 0.62 : 1);
-    const x = Math.cos(a) * rad, z = Math.sin(a) * rad, ny = j === 1 ? 0.92 : 0.6, nh = Math.sqrt(1 - ny * ny), c = (j === 1 ? 1 : 0.62) + 0.12 * Math.sin(a * 5 + ph * 3.1);
+    const x = Math.cos(a) * rad, z = Math.sin(a) * rad, ny = j === 1 ? 0.92 : 0.6, nh = Math.sqrt(1 - ny * ny), c = (j === 1 ? 1 : 0.7) + 0.16 * Math.sin(a * 5 + ph * 3.1);
     b.v(x, j === 1 ? h * 0.85 : -0.014, z, Math.cos(a) * nh, ny, Math.sin(a) * nh, c, c, c, 0, 2 + (j === 1 ? 0.6 : 0.98));
     if (j === 2) base.push(x * 0.8, -0.002, z * 0.8);
   }
@@ -189,7 +194,7 @@ function jewelDome(seed, { r = 0.14, h = 0.02, segs = 7 } = {}) {
   const t = b.build();
   setBase(t, base);
   t.solid = false; t.nbR = r;
-  return lab(t, 'Jewel anemones', F_JEWEL);
+  return lab(t, 'Jewel anemones', null);
 }
 // A cheap urchin for the lowest tier: a 20-triangle test and 12 spines (56 triangles; the size of shapes.urchin)
 function urchinLo(seed, body = [0.2, 0.05, 0.24]) {
@@ -249,6 +254,7 @@ export const recipeOf = (g) => recipe(g, 'rr', (g) => {
 function init(tier) {
   const lo = tier === 'low' || tier === 'medium'; // (the small growth's coarse templates on medium too: it is a third of the triangles)
   Z.kelp = [0.65, 0.9, 1.15].map((H, i) => drain(goldenKelp(5100 + i * 7, { tier, H })));
+  Z.kelpFar = [0.6, 0.8, 1.0, 1.2].map((H, i) => drain(goldenKelp(5140 + i * 7, { tier, H, far: true })));
   Z.rock = [0, 1].map((i) => drain(rockJob(tiered(GRANITE.rocks[i], tier), 5200 + i * 11)));
   Z.big = [drain(rockJob(tiered(GRANITE.big[0], tier), 5250))];
   Z.slab = [drain(rockJob(tiered(LIME.slab[0], tier), 5260))];
@@ -262,7 +268,7 @@ function init(tier) {
   Z.bryo = [0, 1, 2].map((i) => laceBryo(5340 + i, { R: 0.09 + i * 0.03, lo }));
   Z.fan = [0, 1, 2].map((i) => { const t = seaFan(5350 + i, { h: 0.45 + i * 0.16 }); t.solid = false; t.nbR = 0.3; return lab(t, 'Sea fan', null); });
   Z.jewel3 = [0, 1, 2].map((i) => jewelPatch(5360 + i, { n: lo ? 7 + i * 2 : 18 + i * 7, R: (lo ? 0.08 : 0.11) + i * (lo ? 0.03 : 0.045) }));
-  Z.jewel = [0, 1, 2, 3].map((i) => jewelDome(5370 + i, { r: 0.1 + i * 0.03, segs: lo ? 7 : 9 }));
+  Z.jewel = [0, 1, 2, 3].map((i) => jewelDome(5370 + i, { r: 0.1 + i * 0.03, h: 0.026 + (i % 2) * 0.012, segs: lo ? 7 : 9 }));
   Z.urchin = [0, 1].map((i) => lab(lo ? urchinLo(5380 + i) : urchin(5380 + i, { spines: 44 + i * 8, len: 0.8 + i * 0.25, body: [0.2, 0.05, 0.24] }), 'Purple sea urchin', null));
   Z.star = [0, 1, 2].map((i) => lab(seastar(5390 + i, { arms: 5, fat: 2.4 + i * 0.5, curl: 0.03, thin: 1, detail: lo ? 1 : 2 }), 'Biscuit star', null));
   Z.star11 = [lab(seastar(5395, { arms: 11, fat: 1.3, curl: 0.06, thin: 1.2, detail: lo ? 1 : 2 }), 'Eleven-armed sea star', null)];
@@ -279,8 +285,8 @@ function providers() {
   provide(KEY, 'rrBig', 3, (seg, k, tier) => gridded(rockJob(tiered(pickSpec(lithOf(seg).big, seg, k, 7), tier), segSeed(seg, k, 0x165667b1))), 2);
   provide(KEY, 'rrSlab', 3, (seg, k, tier) => gridded(rockJob(tiered(pickSpec(lithOf(seg).slab, seg, k, 9), tier), segSeed(seg, k, 0x61c88647)), SLAB_QY), 2);
   provide(KEY, 'rrCobble', 5, (seg, k, tier) => rockJob({ ...pickSpec(lithOf(seg).cobble, seg, k, 11), detail: tier === 'low' ? 1 : 2 }, segSeed(seg, k, 0x5bd1e995)), 2);
-  provide(KEY, 'rrTulip', 4, (seg, k, tier) => once(() => seaTulips(segSeed(seg, k, 0x9e3779b1) % 100000, { n: 2 + k * 2, H: 0.34 + k * 0.08, lo: tier === 'low' }))(), 3);
-  provide(KEY, 'rrFinger', 4, (seg, k, tier) => once(() => fingerSponge(segSeed(seg, k, 0x27d4eb2f) % 100000, { n: 3 + k * 2, H: 0.3 + k * 0.08, lo: tier === 'low' }))(), 3);
+  provide(KEY, 'rrTulip', 4, (seg, k, tier) => once(() => seaTulips(segSeed(seg, k, 0x9e3779b1) % 100000, { n: 2 + k * 2, H: 0.34 + k * 0.08, lo: tier === 'low' || tier === 'medium' }))(), 3);
+  provide(KEY, 'rrFinger', 4, (seg, k, tier) => once(() => fingerSponge(segSeed(seg, k, 0x27d4eb2f) % 100000, { n: 3 + k * 2, H: 0.3 + k * 0.08, lo: tier === 'low' || tier === 'medium' }))(), 3);
 }
 
 // ---------------------------------------------------------------- plan: the rocks
@@ -291,7 +297,7 @@ function groundsNear(ctx, pad) {
   return out;
 }
 const PL = planned(function* (ctx) {
-  const Y = slice(2.5), out = { rocks: [], sp: new Space(), grounds: [], near: [] };
+  const Y = slice(1.8), out = { rocks: [], sp: new Space(), grounds: [], near: [] };
   const g0 = segFor(ctx, ctx.s0 + 32, KEY);
   if (!g0) return out;
   const rng = chunkRng(ctx, 0x52e1), fs = nbFloor(ctx), pc = pathCache(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), rc0 = recipeOf(g0);
@@ -316,6 +322,21 @@ const PL = planned(function* (ctx) {
       fs.at(x, s);
       if (rock(tpl, x, s, sc, sc * (slab ? 0.4 + rng() * 0.3 : 0.7 + rng() * 0.4), 0.7, 0.14, { g, slab, rim: true })) n++;
     }
+  }
+  // the ledge banks beside the route (zones/rockyreef.js rrBankAt): blocks and boulders up the riser and slabs along
+  // its lip, standing out over the face, so the bank is broken, stepped rock with ledges and gaps and not a ramp
+  for (let s = ctx.s0 + 0.8 + rng() * 1.4; s < ctx.s0 + CHUNK - 0.8; s += 1.3 + rng() * 1.5) {
+    if (Y.over()) { yield; Y.reset(); }
+    const g = segFor(ctx, s, KEY);
+    if (!g || ctx.weightOf(s, KEY) < 0.5) continue;
+    const bank = rrBankAt(s), side = bank[0], Hb = bank[1];
+    if (Hb < 1.0) continue;
+    const lip = rng() < 0.32, f = lip ? 0.92 + rng() * 0.3 : 0.1 + rng() * 0.72, x = pc.x(s) + side * (BANK0 + f * 1.5 * Hb);
+    if (rrGutter(x, s) > 0.5 || onBench(x, s, 0.6)) continue;
+    const tpl = pick(rng, lip ? poolOf(g, 'rrSlab', Z.slab, 1) : poolOf(g, 'rrRock', Z.rock, 2)), sc = lip ? 1.0 + rng() * 1.0 : 0.75 + rng() * 0.95;
+    if (!out.sp.free(x, s, tpl.r * sc * 0.6, 0.02)) continue;
+    fs.at(x, s);
+    rock(tpl, x, s, sc, sc * (lip ? 0.4 + rng() * 0.25 : 0.8 + rng() * 0.55), lip ? 0.1 : 0.3, lip ? 0.08 : 0.2, { g, slab: lip, bank: true });
   }
   // outcrops: piles of big boulders (and limestone stacks), off the route: they stand dead ahead on bends
   const nBig = Math.floor((1.4 + rng() * 2.8) * rc0.rocks * bk);
@@ -376,12 +397,12 @@ const shuffle = (rng, a) => { for (let i = a.length - 1; i > 0; i--) { const j =
 
 // ---------------------------------------------------------------- chain A: rocks, golden kelp, POIs
 function* layoutA(ctx) {
-  const Y = slice(2.2);
+  const Y = slice(1.6);
   if (presence(ctx, KEY) <= 0) return null;
-  const P = plan(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), pc = pathCache(ctx), fs = nbFloor(ctx);
+  const P = plan(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), pc = pathCache(ctx), fs = nbFloor(ctx), low = ctx.tier === 'low';
   const rng = chunkRng(ctx, 0x52e2), g0 = segFor(ctx, ctx.s0 + 32, KEY), rc0 = recipeOf(g0);
   const st = new Batch(MAT.static, 64000 * bk);
-  const kb = new Batch(MAT.sway, (ctx.tier === 'low' ? 34000 : 90000) * bk); kb.soft = true; kb.lod = 'mid';
+  const kb = new Batch(MAT.sway, (low ? 30000 : 60000) * bk); kb.soft = true; kb.lod = 'mid';
   const labels = [], pois = [];
   for (const R0 of P.rocks) {
     if (Y.over()) { yield; Y.reset(); }
@@ -393,12 +414,13 @@ function* layoutA(ctx) {
   const sp = new Space(), spots = [];
   for (const R0 of P.rocks) if (!R0.cob) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.6);
   const kelpCol = (rc) => { const c = 0.85 + rng() * 0.3; return [c * rc.hue[0], c * rc.hue[1], c * rc.hue[2]]; };
-  const kd = (rc) => Math.max(0.75, Math.min(1.6, rc.cm.kelp)), nK = Math.round((ctx.tier === 'medium' ? 290 : 400) * kd(rc0) * bk * lk);
+  const kd = (rc) => Math.max(0.75, Math.min(1.6, rc.cm.kelp)), nK = Math.round((ctx.tier === 'high' || ctx.tier === 'ultra' ? 400 : 290) * kd(rc0) * bk * lk);
+  const farAt = low ? 10 : 13; // beyond this distance from the route the coarse plant stands in (a third of the triangles)
   const plant = (g, rc, x, s) => {
     if (rrGutter(x, s) > 0.3 || rrBench(g, x, s) > 0.45 || !sp.free(x, s, 0.13)) return false;
     const y0 = fs.at(x, s);
     if (fs.ny < 0.8 || y0 > ctx.surfaceY - 2.5) return false;
-    const tpl = pick(rng, poolOf(g, 'rrKelp', Z.kelp, 3)), sx = 0.9 + rng() * 0.5, sy = sx * (0.85 + rng() * 0.3), R = rotY(rng() * TAU), Pp = [x, y0, s];
+    const tpl = pick(rng, Math.abs(x - pc.x(s)) > farAt ? Z.kelpFar : poolOf(g, 'rrKelp', Z.kelp, 3)), sx = 0.9 + rng() * 0.5, sy = sx * (0.85 + rng() * 0.3), R = rotY(rng() * TAU), Pp = [x, y0, s];
     seat(fs, tpl, R, sx, sy, sx, Pp, null, 0.02);
     if (!clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.nbH * sy, tpl.nbR * sx, SOFT)) return false;
     if (!put(ctx, kb, tpl, Pp[0], Pp[1], Pp[2], R, sx, sy, sx, kelpCol(rc), 1, 'floor')) return false;
@@ -414,7 +436,8 @@ function* layoutA(ctx) {
     n++;
     // plants stand in clumps: neighbours an arm's length away
     for (let q = 0, m = (rng() * 3.2 * kf) | 0; q < m; q++) { const a = rng() * TAU, d = 0.35 + rng() * 0.5; if (plant(g, rc, x + Math.cos(a) * d, s + Math.sin(a) * d)) n++; }
-    if (kf > 0.8 && Math.abs(x - pc.x(s)) > 5 && Math.abs(x - pc.x(s)) < 13) spots.push([x, fs.at(x, s), s]);
+    // (a sea dragon's station: kelp 4-6.5 m from the route line)
+    if (kf > 0.5 && Math.abs(x - pc.x(s)) > 4 && Math.abs(x - pc.x(s)) < 6.5) spots.push([x, fs.at(x, s), s]);
   }
   // ... and gripping the tops of boulders and ledges
   for (const R0 of P.rocks) {
@@ -425,35 +448,47 @@ function* layoutA(ctx) {
       if (Y.over()) { yield; Y.reset(); }
       const p = up[(q * 7 + 3) % up.length];
       if (p.y > ctx.surfaceY - 2.5) continue;
-      const tpl = pick(rng, poolOf(g, 'rrKelp', Z.kelp, 3)), Rr = rotY(rng() * TAU), sx = 0.8 + rng() * 0.35, Pp = [p.x, p.y, p.s];
+      const tpl = pick(rng, Math.abs(p.x - pc.x(p.s)) > farAt ? Z.kelpFar : poolOf(g, 'rrKelp', Z.kelp, 3)), Rr = rotY(rng() * TAU), sx = 0.8 + rng() * 0.35, Pp = [p.x, p.y, p.s];
       if (!seatOnItem(R0.item, ctx.s0, tpl, Rr, sx, Pp, 0.03) || !grips(R0.item, ctx.s0, tpl, Rr, sx, sx, sx, Pp)) continue;
       if (!clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.nbH * sx, tpl.nbR * sx, SOFT)) continue;
       if (put(ctx, kb, tpl, Pp[0], Pp[1], Pp[2], Rr, sx, sx, sx, kelpCol(rc), 1, { item: R0.item })) n++;
     }
   }
-  // a sea dragon's station in the thickest kelp beside the route (at most one per chunk)
+  // a sea dragon's station in the kelp close beside the route (at most one per chunk): the highest of the spots, so
+  // on a ledge top where there is one, nearer the lens' own level
   if (spots.length) {
-    const p = spots[(rng() * spots.length) | 0];
-    pois.push({ type: 'seadragon', x: p[0], y: p[1] + 0.95, s: p[2], r: 2, data: { name: 'Seadragon in the kelp', kind: rng() < 0.42 ? 'leafy' : 'weedy' } });
+    let p = spots[0];
+    for (const q of spots) if (q[1] + rng() * 0.6 > p[1]) p = q;
+    pois.push({ type: 'seadragon', x: p[0], y: p[1] + 1.05, s: p[2], r: 1.5, data: { name: 'Seadragon in the kelp', kind: rng() < 0.42 ? 'leafy' : 'weedy' } });
   }
-  // the cuttlefish grounds: the bench, the spots where the big males display, a label
+  // Port Jackson sharks rest on the sand of a gutter 3-7 m beside the route (at most one such spot per chunk)
+  for (let k = 0; k < 14; k++) {
+    const s = ctx.s0 + 6 + rng() * (CHUNK - 12), x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * (3 + rng() * 4);
+    if (!segFor(ctx, s, KEY) || ctx.weightOf(s, KEY) < 0.6 || rrGutter(x, s) < 0.8 || rrGutter(x + 0.8, s) < 0.6 || rrGutter(x - 0.8, s) < 0.6 || !sp.free(x, s, 1.2)) continue;
+    const y = fs.at(x, s);
+    if (fs.ny < 0.96) continue;
+    pois.push({ type: 'pj-gutter', x, y: y + 0.2, s, r: 2, data: { name: 'Port Jackson sharks resting in a gutter' } });
+    break;
+  }
+  // the cuttlefish grounds: the bench, the spots where the big males display, a label. The POI is the gathering's
+  // middle, on the route's side of the bench (5-8 m from the route line); data.cx is the bench's own centre.
   for (const { G } of P.grounds) {
-    const y = fs.at(G.x, G.s), sp2 = [];
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * TAU + rng() * 0.5, d = G.R * (0.3 + 0.4 * rng()), x = G.x + Math.cos(a) * d, s = G.s + Math.sin(a) * d;
+    const gx = G.x - G.side * G.R * 0.3, y = fs.at(gx, G.s), sp2 = [];
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * TAU + rng() * 0.5, d = G.R * (0.25 + 0.5 * rng()), x = G.x + Math.cos(a) * d, s = G.s + Math.sin(a) * d * 1.2;
       sp2.push([x, fs.at(x, s), s]);
     }
     // nearest to the route first: the low tier shows only two or three pairs
     sp2.sort((a, b) => Math.abs(a[0] - pc.x(a[2])) - Math.abs(b[0] - pc.x(b[2])));
-    pois.push({ type: 'cuttle-ground', x: G.x, y: y + 0.45, s: G.s, r: G.R, data: { name: 'Cuttlefish ground', spots: sp2, side: G.side } });
-    labels.push(['Cuttlefish ground', G.x, y + 0.8, G.s, F_GROUND]);
+    pois.push({ type: 'cuttle-ground', x: gx, y: y + 0.3, s: G.s, r: 2.5, data: { name: 'Cuttlefish ground', spots: sp2.slice(0, 7), side: G.side, R: G.R, cx: G.x } });
+    labels.push(['Cuttlefish ground', gx, y + 0.8, G.s, null]);
   }
   return { batches: [st, kb], labels, pois };
 }
 
 // ---------------------------------------------------------------- chain B: the invertebrate cover
 function* layoutB(ctx) {
-  const Y = slice(2.2);
+  const Y = slice(1.6);
   if (presence(ctx, KEY) <= 0) return null;
   const P = plan(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), pc = pathCache(ctx), fs = nbFloor(ctx), low = ctx.tier === 'low', med = ctx.tier === 'medium';
   const rng = chunkRng(ctx, 0x52e3), g0 = segFor(ctx, ctx.s0 + 32, KEY), rc0 = recipeOf(g0);
@@ -492,17 +527,22 @@ function* layoutB(ctx) {
   for (const R0 of P.rocks) {
     if (!R0.item || R0.cob) continue;
     if (Y.over()) { yield; Y.reset(); }
-    const g = R0.g || g0, rc = recipeOf(g), cm = rc.cm, d = near(R0.x, R0.s), close = d < 8, far = d > 22;
-    const up = shuffle(rng, itemSpots(R0.item, ctx, 40, 0.6)), side = shuffle(rng, itemSpots(R0.item, ctx, d < 11 ? 80 : 48, -0.25, (q) => q.n[1] < 0.6));
+    const g = R0.g || g0, rc = recipeOf(g), cm = rc.cm, d = near(R0.x, R0.s), close = d < 8, far = d > (low ? 16 : 22);
+    const up = shuffle(rng, itemSpots(R0.item, ctx, far ? 16 : 40, 0.6));
+    if (Y.over()) { yield; Y.reset(); }
+    const side = shuffle(rng, itemSpots(R0.item, ctx, d < 12 ? 90 : far ? 24 : 48, -0.25, (q) => q.n[1] < 0.6));
     const big = R0.big ? 2.6 : R0.slab ? 1.2 : Math.min(1.8, 0.4 + R0.sc);
     let iu = 0, is = 0;
-    for (let k = 0, nJ = Math.round((3 + rng() * 6) * big * cm.anem * lk * (far ? 0.5 : d < 11 ? 2.6 : 1)); k < nJ && is < side.length; k++) {
+    // jewel-anemone carpets on the flanks: cushions side by side, most of all on the rocks beside the route (there
+    // they cover much of the face); each takes the colour of the clone at that place, a little lighter or darker
+    const nJ = Math.round((far ? (low ? 0 : 2 + rng() * 3) : d < 12 ? 11 + rng() * 11 : 4 + rng() * 6) * big * cm.anem * (low ? 0.6 : med ? 0.8 : 1));
+    for (let k = 0; k < nJ && is < side.length; k++) {
       if (Y.over()) { yield; Y.reset(); }
-      const p = side[is++], col = cloneAt(rc, p.x, p.y, p.s);
-      if (close && rng() < (med ? 0.07 : 0.2)) onFlank(R0, p, pick(rng, Z.jewel3), 0.8 + rng() * 0.7, an, col, 0, 0.02, true);
-      else onFlank(R0, p, pick(rng, Z.jewel), 0.9 + rng() * 1.2, an, col, 0, 0.004, false);
+      const p = side[is++], c0 = cloneAt(rc, p.x, p.y, p.s), kc = 0.84 + rng() * 0.32, col = [c0[0] * kc, c0[1] * kc, c0[2] * kc];
+      if (close && !low && !med && rng() < 0.2) onFlank(R0, p, pick(rng, Z.jewel3), 0.8 + rng() * 0.7, an, col, 0, 0.02, true);
+      else onFlank(R0, p, pick(rng, Z.jewel), (d < 12 ? 1.25 : 1.0) + rng() * 1.3, an, col, 0, 0.006, false);
     }
-    for (let k = 0, nOn = Math.round((2 + rng() * 4) * big * lk * (far ? 0.5 : 1)); k < nOn; k++) {
+    for (let k = 0, nOn = Math.round((2 + rng() * 4) * big * lk * (far ? 0.5 : d < 10 ? 1.5 : 1)); k < nOn; k++) {
       if (Y.over()) { yield; Y.reset(); }
       const u = rng();
       if (u < 0.24) { // encrusting sponge on a flank or the top
@@ -535,53 +575,60 @@ function* layoutB(ctx) {
     }
   }
   yield;
-  // ---- the terrain's own rock: a skin of colonies that follows the floor mesh (nb2_crust.js). Jewel-anemone clones
-  // cover the ledge faces and lie in patches on the tops (more beside the route, where they are seen), with sponge
-  // sheets, coralline crust and red turf between; broad faint veils first, under the colonies.
-  const crust = new Crust(), labels = [], lab0 = [0, 0, 0, 0];
-  // (red is gone from this water within 10-15 m: the colour only reads close by, so most of it lies beside the route)
-  const nClu = Math.round((low ? 95 : ctx.tier === 'medium' ? 150 : 200) * bk);
+  // ---- the terrain's own rock. Its faces (the risers of the ledge banks and other steep rock within reach of the
+  // lens) carry jewel-anemone carpets: cushions packed side by side in clusters, each the colour of the clone at
+  // that place. Never on the level tops or the sand: flat sheets of colour there read as spilled paint.
+  const sp = new Space(), labels = [];
+  for (const R0 of P.rocks) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.85);
+  const nCar = Math.round((low ? 26 : med ? 40 : 64) * bk * Math.min(1.3, rc0.cm.anem));
+  for (let k = 0, n = 0; k < nCar * 8 && n < nCar; k++) {
+    if (Y.over()) { yield; Y.reset(); }
+    const s = ctx.s0 + 2 + rng() * (CHUNK - 4), g = segFor(ctx, s, KEY);
+    if (!g || rng() > ctx.weightOf(s, KEY)) continue;
+    const bank = rrBankAt(s), side = bank[0], Hb = bank[1], onBank = Hb > 1 && rng() < 0.8;
+    const x = onBank ? pc.x(s) + side * (BANK0 + (0.08 + rng() * 0.86) * 1.5 * Hb) : pc.x(s) + (rng() < 0.5 ? -1 : 1) * (2 + rng() * 10);
+    if (rrGutter(x, s) > 0.35) continue;
+    fs.at(x, s);
+    if (fs.ny > 0.9) continue;
+    const rc = recipeOf(g);
+    n++;
+    for (let q = 0, m = 5 + ((rng() * 7) | 0); q < m; q++) {
+      // (clusters run along the face: the bank's face runs along the route)
+      const a = rng() * TAU, dd = q ? 0.2 + rng() * 0.7 : 0, px = x + Math.cos(a) * dd * 0.8, ps = s + Math.sin(a) * dd * 1.5, y0 = fs.at(px, ps);
+      if (fs.ny > 0.93 || rrGutter(px, ps) > 0.35 || !sp.free(px, ps, 0.05)) continue;
+      const pn = [fs.nx, fs.ny, fs.nz], tpl = pick(rng, Z.jewel), sc = 1.6 + rng() * 1.8, R2 = upTo(pn, rng() * TAU), Pp = [px, y0, ps];
+      seat(fs, tpl, R2, sc, sc, sc, Pp, pn, 0.012);
+      const c0 = cloneAt(rc, Pp[0], Pp[1], Pp[2]), kc = 0.84 + rng() * 0.32;
+      put(ctx, an, tpl, Pp[0], Pp[1], Pp[2], R2, sc, sc, sc, [c0[0] * kc, c0[1] * kc, c0[2] * kc], 0);
+    }
+  }
+  yield;
+  // ---- a thin skin on the rock between (nb2_crust.js, coplanar with the floor mesh): coralline crust and red algal
+  // turf only, in the rock's own muted colours (the bright sheets of sponge and polyps that lay here were the paint)
+  const crust = new Crust(), lab0 = [0, 0, 0, 0];
+  const nClu = Math.round((low ? 30 : med ? 46 : 80) * bk);
   for (let k = 0, n = 0; k < nClu * 6 && n < nClu; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + 4 + rng() * (CHUNK - 8), g = segFor(ctx, s, KEY);
     if (!g) continue;
-    const rc = recipeOf(g), cm = rc.cm, dx = Math.pow(rng(), 2.2) * 24, x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * dx;
+    const dx = Math.pow(rng(), 1.8) * 22, x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * dx;
     if (rrGutter(x, s) > 0.4 || rng() > ctx.weightOf(s, KEY)) continue;
-    fs.at(x, s);
-    const wall = fs.ny < 0.94, bench = rrBench(g, x, s) > 0.3;
-    // what grows here: polyps (1) on the faces, a mix on the tops; the benches keep to crust and turf (bare rock)
-    const wJ = bench ? 0 : (wall ? 1.5 : dx < 12 ? 0.8 : 0.35) * cm.anem, wS = bench ? 0 : (wall ? 0.45 : 0.5) * cm.sponge, wC = wall ? 0.2 : 0.4, wT = wall ? 0.1 : 0.35;
-    let u = rng() * (wJ + wS + wC + wT), kind, cols;
-    if ((u -= wJ) < 0) { kind = 1; cols = rc.skinJewel; } else if ((u -= wS) < 0) { kind = 0; cols = rc.skinSponge; } else if ((u -= wC) < 0) { kind = 3; cols = SKIN.coral; } else { kind = 2; cols = SKIN.turf; }
+    const kind = rng() < 0.5 ? 3 : 2, cols = kind === 3 ? SKIN.coral : SKIN.turf, a0 = (rng() * cols.length) | 0, R = 0.6 + rng() * 1.2, y0 = fs.at(x, s);
     n++;
-    // a carpet is several clones side by side, each its own colour (two to a patch, meeting along a seam)
-    const m = kind === 1 ? 3 + ((rng() * (wall ? 5 : 4)) | 0) : kind === 0 ? 1 + ((rng() * 3) | 0) : 1, a0 = (rng() * cols.length) | 0;
-    for (let q = 0; q < m; q++) {
-      if (Y.over()) { yield; Y.reset(); }
-      const a = rng() * TAU, d = q ? 0.45 + rng() * 0.9 : 0, px = x + Math.cos(a) * d, ps = Math.min(ctx.s0 + CHUNK - 3, Math.max(ctx.s0 + 3, s + Math.sin(a) * d));
-      if (q && rrGutter(px, ps) > 0.4) continue;
-      const R = kind === 1 ? 0.5 + Math.pow(rng(), 1.3) * 0.95 : kind === 0 ? 0.4 + Math.pow(rng(), 1.5) * 0.9 : 0.6 + rng() * 1.3, y0 = fs.at(px, ps);
-      const np = crustPatch(crust, fs, ctx, rng, px, ps, { R, ell: 0.6 + rng() * 0.4, colA: cols[(a0 + q) % cols.length], colB: cols[(a0 + q + 1 + ((rng() * (cols.length - 1)) | 0)) % cols.length], kind, pts: CPTS, maxPts: 3 });
-      if (R > 0.8 && lab0[kind]++ < 1 && dx < 14) labels.push(kind === 1 ? ['Jewel anemones', px, y0 + 0.3, ps, F_JEWEL] : [kind === 0 ? 'Encrusting sponge' : kind === 3 ? 'Coralline algae' : 'Red algal turf', px, y0 + 0.3, ps, null]);
-      // modelled polyps standing out of a clone beside the route (not on the lowest tier)
-      if (kind === 1 && !low && dx < (med ? 5 : 9)) for (let w = 0, nw = med ? Math.min(np, 1) : np; w < nw; w++) {
-        const o = w * 6, pn = [CPTS[o + 3], CPTS[o + 4], CPTS[o + 5]], tpl = pick(rng, Z.jewel3), sc = 0.7 + rng() * 0.6, R2 = upTo(pn, rng() * TAU), Pp = [CPTS[o], CPTS[o + 1], CPTS[o + 2]];
-        if (!clearBox(pc, Pp[0], Pp[2], Pp[1] - 0.3, Pp[1] + 0.2, tpl.nbR * sc, SOFT)) continue;
-        seat(fs, tpl, R2, sc, sc, sc, Pp, pn, 0.015);
-        put(ctx, an, tpl, Pp[0], Pp[1], Pp[2], R2, sc, sc, sc, cloneAt(rc, Pp[0], Pp[1], Pp[2]), 0);
-      }
-    }
+    crustPatch(crust, fs, ctx, rng, x, s, { R, ell: 0.6 + rng() * 0.4, colA: cols[a0], colB: cols[(a0 + 1 + ((rng() * (cols.length - 1)) | 0)) % cols.length], kind });
+    if (R > 0.8 && lab0[kind]++ < 1 && dx < 14) labels.push([kind === 3 ? 'Coralline algae' : 'Red algal turf', x, y0 + 0.3, s, null]);
   }
   yield;
-  // ---- sponge gardens on the ledges: clumps of sponges, tulips, fans and bryozoans standing on the terrain's rock
-  const sp = new Space(); let garden = null;
-  for (const R0 of P.rocks) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.85);
+  // ---- sponge gardens on the ledges: clumps of sponges, tulips, fans and bryozoans standing on the terrain's rock,
+  // half of them on the ledge banks' faces and lips; within 9 m of the route they are the big old colonies
+  let garden = null;
   const nG = Math.round(56 * rc0.cm.sponge * bk * lk);
   for (let k = 0, n = 0; k < nG * 4 && n < nG; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
     if (!g) continue;
-    const rc = recipeOf(g), cm = rc.cm, x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * (0.5 + Math.pow(rng(), 1.9) * 24);
+    const bank = rrBankAt(s), bSide = bank[0], Hb = bank[1], onBank = Hb > 1 && rng() < 0.5;
+    const rc = recipeOf(g), cm = rc.cm, x = onBank ? pc.x(s) + bSide * (BANK0 + rng() * 2.1 * Hb) : pc.x(s) + (rng() < 0.5 ? -1 : 1) * (0.5 + Math.pow(rng(), 1.9) * 24);
     const gf = sstep(-0.1, 0.4, vn3(x / 11, 2.5, s / 11, 927));
     if (rrGutter(x, s) > 0.2 || rrBench(g, x, s) > 0.5 || rng() > ctx.weightOf(s, KEY) * (0.25 + 0.75 * gf)) continue;
     n++;
@@ -590,11 +637,11 @@ function* layoutB(ctx) {
       const a = rng() * TAU, dd = q ? 0.25 + rng() * 1.1 : 0, px = x + Math.cos(a) * dd, ps = s + Math.sin(a) * dd;
       if (rrGutter(px, ps) > 0.2) continue;
       const y0 = fs.at(px, ps), nn = [fs.nx, fs.ny, fs.nz], u = rng();
-      const e = u < 0.34 ? { t: poolOf(g, 'rrFinger', Z.finger, 2), sc: [0.8, 1.5], b: st, col: rc.sponge, fa: 0 } : u < 0.46 ? { t: Z.vase, sc: [0.8, 1.4], b: st, col: [SPONGE[1], bright(0xf5dc68, 1.1), bright(0xf0a828, 1.3)], fa: 0 }
-        : u < 0.46 + 0.22 * cm.tulips ? { t: poolOf(g, 'rrTulip', Z.tulip, 2), sc: [0.8, 1.4], b: sw, col: rc.tulip, fa: 1, sway: true }
-          : u < 0.82 ? { t: Z.crust, sc: [0.8, 1.6], b: st, col: rc.sponge, fa: 0 } : u < 0.82 + 0.1 * cm.fans ? { t: Z.fan, sc: [0.6, 1.2], b: sw, col: rc.fan, fa: 1, sway: true }
-            : { t: Z.bryo, sc: [0.8, 1.6], b: sw, col: BRYO, fa: 1, sway: true };
-      const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]), r = (tpl.nbR || tpl.r) * sc;
+      const e = u < 0.34 ? { t: poolOf(g, 'rrFinger', Z.finger, 2), sc: [0.8, 1.5], b: st, col: rc.sponge, fa: 0, grow: 1.7 } : u < 0.46 ? { t: Z.vase, sc: [0.8, 1.4], b: st, col: [SPONGE[1], bright(0xf5dc68, 1.1), bright(0xf0a828, 1.3)], fa: 0, grow: 1.6 }
+        : u < 0.46 + 0.22 * cm.tulips ? { t: poolOf(g, 'rrTulip', Z.tulip, 2), sc: [0.8, 1.4], b: sw, col: rc.tulip, fa: 1, sway: true, grow: 1.5 }
+          : u < 0.82 ? { t: Z.crust, sc: [0.8, 1.6], b: st, col: rc.sponge, fa: 0, grow: 1.3 } : u < 0.82 + 0.1 * cm.fans ? { t: Z.fan, sc: [0.6, 1.2], b: sw, col: rc.fan, fa: 1, sway: true, grow: 1.4 }
+            : { t: Z.bryo, sc: [0.8, 1.6], b: sw, col: BRYO, fa: 1, sway: true, grow: 1.3 };
+      const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]) * (near(px, ps) < 9 ? e.grow : 1), r = (tpl.nbR || tpl.r) * sc;
       if (!sp.free(px, ps, r * 0.6, 0.02)) continue;
       const R = upTo(mix3([0, 1, 0], nn, 0.85), rng() * TAU), Pp = [px, y0, ps];
       seat(fs, tpl, R, sc, sc, sc, Pp, null, 0.015);
@@ -625,7 +672,7 @@ function* layoutB(ctx) {
       : u < 0.9 ? { t: rng() < 0.3 ? Z.star11 : Z.star, sc: [0.1, 0.17], b: st, col: STAR, fa: 1 } : null)
       : bench ? (u < 0.5 ? { t: Z.alga, sc: [0.9, 1.6], b: sw, col: ALGA, fa: 0.6, sway: true } : null)
         : u < 0.58 ? { t: Z.alga, sc: low ? [1.3, 2.6] : [0.9, 2.2], b: sw, col: ALGA, fa: 0.6, sway: true } : u < 0.76 ? { t: Z.crust, sc: [0.8, 1.7], b: st, col: rc.sponge, fa: 0 }
-          : u < 0.92 ? { t: rng() < 0.3 ? Z.star11 : Z.star, sc: [0.09, 0.16], b: st, col: STAR, fa: 1 } : low && near(x, s) > 6 ? null : { t: Z.feather, sc: [0.8, 1.3], b: sw, col: FEATHER, fa: 1, sway: true };
+          : u < 0.92 ? { t: rng() < 0.3 ? Z.star11 : Z.star, sc: [0.09, 0.16], b: st, col: STAR, fa: 1 } : (low || med) && near(x, s) > 6 ? null : { t: Z.feather, sc: [0.8, 1.3], b: sw, col: FEATHER, fa: 1, sway: true };
     if (!e) continue;
     const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]), r = (tpl.nbR || tpl.r) * sc;
     if (!sp.free(x, s, r * 0.7, 0.03)) continue;

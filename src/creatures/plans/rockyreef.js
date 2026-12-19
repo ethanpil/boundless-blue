@@ -122,35 +122,41 @@ function buildDragon(sp, lod = 0) {
 registerPlan('seadragon', buildDragon);
 
 // ---------- giant cuttlefish ----------
-// A broad flattened mantle with a skirt fin all round, big eyes and eight arms held forward. sp.squid.display (the
-// big males): the arms flare apart and the lower pairs are broad flat blades, as in the display to a rival.
+// A broad, flattened oval mantle with a skirt fin all round it (the two halves meet behind), a wide head with big
+// bulging eyes and eight thick arms. At rest the arms are held together in a drooping cone; sp.squid.display (the big
+// males) flares them: the upper pairs lift and part, the side pair below them are broad flat blades held out wide.
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function buildCuttle(sp, lod = 0) {
   const gb = new GB(), S = sp.squid, lv = levelOf(sp, lod), [, , eLat, eLon] = DET[lv];
-  const nL = [9, 12, 18, 26, 36][lv], nA = [6, 8, 10, 14, 20][lv], fu = [2, 3, 5, 8, 10][lv];
+  const nL = [10, 14, 20, 28, 38][lv], nA = [6, 8, 12, 16, 20][lv], fu = [3, 4, 6, 9, 12][lv];
   const prof = bodyProfile(sp.body), o = {};
   loft(gb, prof, nL, nA);
   prof(S.eyeT, o);
-  for (const side of [1, -1]) sphere(gb, side * o.wid * 0.84, o.yc + o.top * 0.3, 0.5 - S.eyeT, S.eyeR, eLat, eLon, PART.EYE, [side, 0.25, 0.1]);
-  // skirt fin
+  for (const side of [1, -1]) sphere(gb, side * o.wid * 0.87, o.yc + o.top * 0.3, 0.5 - S.eyeT, S.eyeR, eLat, eLon, PART.EYE, [side, 0.3, 0.06]);
+  // skirt fin (w = 0 at the root: the cephalopod motion mode sends a ripple along it)
   const f = S.skirt;
   for (const side of [1, -1]) fin(gb, {
     nU: fu * 3, nW: lv > 1 ? 2 : 1, pn: [0, 1, 0], part: PART.MEDIAN, vN: 0, thick: 0.02,
-    root: (u) => { const t = f.t0 + (f.t1 - f.t0) * u; prof(t, o); return [side * o.wid * 0.96, o.yc - o.bot * 0.1, 0.5 - t]; },
-    dir: () => [side, -0.08, 0],
-    H: (u) => f.h * (0.45 + 0.55 * Math.sin(PI * Math.min(1, u * 1.05))),
+    root: (u) => { const t = f.t0 + (f.t1 - f.t0) * u; prof(t, o); return [side * o.wid * 0.95, o.yc - o.bot * 0.08, 0.5 - t]; },
+    dir: (u) => { const a = sm(0.7, 1, u) * 1.3; return [side * Math.cos(a), -0.05, -Math.sin(a)]; },
+    H: (u) => f.h * (0.5 + 0.5 * sm(0, 0.14, u)),
   });
-  // arms: four pairs round the mouth, the upper ones slimmer; in display they splay and the two lower pairs flatten
-  prof(0.03, o);
-  const r0 = Math.max(o.wid, o.top) * 0.6, disp = S.display ? 1 : 0, n = lv > 1 ? 8 : 5, sides = lv > 1 ? 5 : 4;
+  // arms
+  prof(0.035, o);
+  const r0 = Math.max(o.wid, o.top) * 0.6, disp = S.display ? 1 : 0, n = lv > 1 ? 7 : lv > 0 ? 5 : 4, sides = lv > 1 ? 6 : 4;
   for (let k = 0; k < 8; k++) {
-    const a = ((k + 0.5) / 8) * PI * 2, ca = Math.cos(a), sa = Math.sin(a), low = sa < 0 ? 1 : 0, wide = disp && low;
-    const L = S.armLen * (wide ? 1.25 : sa > 0.5 ? 0.8 : 1), sp0 = (S.spread ?? 0.2) * (wide ? 1.7 : 1), pts = [], rad = [];
+    const a = ((k + 0.5) / 8) * PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    // pairs: top (sa 0.92), upper side (0.38), lower side (-0.38: the blades in display), bottom (-0.92)
+    const blade = disp && sa < 0 && sa > -0.6, top = sa > 0.6, bottom = sa < -0.6;
+    const L = S.armLen * (blade ? 1.3 : top ? 0.85 : 1), th = disp ? (blade ? 1.0 : top ? 0.5 : bottom ? 0.3 : 0.75) : 0;
+    const pts = [], rad = [];
     for (let i = 0; i <= n; i++) {
-      const u = i / n, out = r0 * (1 + sp0 * Math.sin(u * PI * 0.62) * 2.2);
-      pts.push([ca * out, o.yc + sa * out * 0.7 - u * u * L * (disp ? 0.25 * low : 0.22), 0.5 + u * L]);
-      rad.push(i === n ? 0 : S.armR * (wide ? 0.6 + 0.9 * Math.sin(u * PI * 0.7) : 1 - 0.8 * u));
+      const u = i / n, out = disp ? r0 + L * Math.sin(th) * u * (0.55 + 0.45 * u) : r0 * (1 - 0.86 * u);
+      const lift = disp ? (top ? 0.3 : bottom ? -0.28 : blade ? -0.1 : 0.12) * u * u * L : -0.2 * u * u * L;
+      pts.push([ca * out, o.yc + sa * out * (disp ? 0.55 : 0.8) + lift, 0.5 + L * u * (disp ? Math.cos(th * 0.8) : 1)]);
+      rad.push(i === n ? 0 : S.armR * (blade ? 0.55 + 0.75 * Math.sin(Math.min(1, u * 1.15) * PI * 0.8) : 1 - 0.82 * u));
     }
-    tube(gb, pts, rad, sides, (i) => [PART.ARM, 0, k, (i / n) * L], wide ? 2.8 : 1);
+    tube(gb, pts, rad, sides, (i) => [PART.ARM, 0, k, (i / n) * L], blade ? 3.2 : 1);
   }
   return gb.finish();
 }
