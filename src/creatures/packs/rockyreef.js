@@ -1,18 +1,20 @@
 // Southern Reef cast (zones/rockyreef.js): the temperate rocky reefs of southern Australia.
-// Plans 'seadragon' and 'giantcuttle' are in plans/rockyreef.js. Facts: docs/SOURCES.md.
+// Plans 'seadragon' and 'giantcuttle' are in plans/rockyreef.js. Facts: parked (pendingFacts), no source recorded yet.
 export default function pack(kit) {
   const { merge, fish, C, ST, SHARK, SHOAL, SCHOOL, SOLO, HOVER, S } = kit;
   const species = {
     // ---- giant Australian cuttlefish (Sepia apama): the cryptic animals (females, small males) and the displaying males
     giantCuttle: fish({
       plan: 'giantcuttle', det: 1,
-      body: ST([0, 0.05, 0.11, 0.17, 0.26, 0.45, 0.66, 0.82, 0.94, 1.0],
-        [0, 0.045, 0.062, 0.058, 0.07, 0.085, 0.08, 0.062, 0.035, 0],
-        [0, 0.035, 0.05, 0.05, 0.06, 0.07, 0.066, 0.052, 0.03, 0],
-        [0, 0.055, 0.085, 0.08, 0.125, 0.155, 0.145, 0.11, 0.06, 0]),
-      squid: { eyeT: 0.11, eyeR: 0.026, armLen: 0.22, armR: 0.016, spread: 0.1, skirt: { t0: 0.2, t1: 0.985, h: 0.04 } },
-      col: C(0x9a6a48, 0xe6d6ba, 0x452a1c, 0xb89474, 0xf0e2c8, 0xb47a52), pat: [30, 5, 1], pat2: [3, 9, 0.2], cs: [-0.3, 0.2], iris: 0.9,
-      mot: { mode: 5, amp: 0.5, beat: 0.6, idle: 0.6 }, sheen: 0.25,
+      // (head 0-0.24, a slight neck, then the broad oval mantle: twice as wide as it is deep, blunt behind)
+      body: ST([0, 0.03, 0.08, 0.14, 0.2, 0.26, 0.36, 0.5, 0.66, 0.8, 0.9, 0.96, 1.0],
+        [0, 0.04, 0.062, 0.078, 0.074, 0.096, 0.122, 0.134, 0.127, 0.105, 0.074, 0.045, 0],
+        [0, 0.032, 0.05, 0.06, 0.056, 0.066, 0.076, 0.08, 0.076, 0.062, 0.045, 0.028, 0],
+        [0, 0.052, 0.084, 0.108, 0.098, 0.132, 0.176, 0.2, 0.194, 0.164, 0.12, 0.076, 0]),
+      squid: { eyeT: 0.13, eyeR: 0.034, armLen: 0.25, armR: 0.03, skirt: { t0: 0.27, t1: 0.995, h: 0.062 } },
+      // cryptic: mottled rust and ochre with pale blotches, the mottle drifting slowly (30), a pale fin edge
+      col: C(0xd09464, 0xf0e0c2, 0x8a4c2c, 0xd8aa7a, 0xf4ead2, 0xf0e6d4), pat: [30, 4, 0.6], pat2: [3, 7, 0.24], cs: [-0.3, 0.2], iris: 0.9, finEdge: 0.6,
+      mot: { mode: 5, amp: 0.5, beat: 0.6, idle: 0.6 }, sheen: 0.2,
       beh: { kind: 'hover', n: [1, 3], speed: [0.05, 0.25], zone: 'floor', alt: [0.3, 1.2], spread: 3 }, size: [0.5, 0.75], interest: 0.75,
     }),
     // ---- reef fishes
@@ -83,7 +85,7 @@ export default function pack(kit) {
       body: { depth: 0.36, width: 0.55, tm: 0.33, nose: 0.5, tail: 1.3, ped: 0.17, bumps: [['t', 0.1, 0.06, 0.15]] },
       fins: { dorsal: [{ t0: 0.27, t1: 0.76, h: 0.07, shape: 'long' }], anal: [{ t0: 0.52, t1: 0.76, h: 0.06, shape: 'long' }], caudal: { shape: 'truncate', size: 0.17 }, pect: { h: 0.15 } },
       col: C(0x2a58b4, 0x4c7cca, 0x1c3c84, 0x2852aa, 0, 0xf0d040), pat: [6, 5, 0.62], sheen: 0.15, eye: { r: 0.022 },
-      mot: { amp: 0.045, beat: 0.8 }, beh: { ...SOLO, speed: [0.3, 0.6], alt: [0.8, 3], dist: [3, 12], routes: { hold: 2, oncoming: 2, along: 1 } }, size: [0.9, 1.4], interest: 0.75,
+      mot: { amp: 0.045, beat: 0.8 }, beh: { ...SOLO, speed: [0.3, 0.6], alt: [0.8, 2.6], dist: [2.5, 6], routes: { hold: 1, oncoming: 3, along: 2 } }, size: [0.9, 1.4], interest: 0.85,
     }),
     // rough bullseye (Pempheris klunzingeri): coppery, big-eyed, packed under ledges by day
     bullseye: fish({
@@ -105,14 +107,14 @@ export default function pack(kit) {
       beh: { kind: 'rest', n: [2, 5], spread: 4, lift: [4, 6], speed: [0.3, 0.6] }, size: [0.9, 1.35], interest: 0.75,
     }),
   };
-  // the displaying male: larger and flatter, arms flared, dark bands passing along a pale body (pattern 14)
+  // the displaying male: larger and flatter, arms flared, dark zebra bands passing along a pale body (pattern 14)
   species.giantCuttleMale = merge(species.giantCuttle, {
-    body: ST([0, 0.05, 0.11, 0.17, 0.26, 0.45, 0.66, 0.82, 0.94, 1.0],
-      [0, 0.042, 0.058, 0.054, 0.064, 0.076, 0.072, 0.056, 0.032, 0],
-      [0, 0.032, 0.046, 0.046, 0.054, 0.062, 0.058, 0.046, 0.027, 0],
-      [0, 0.06, 0.092, 0.086, 0.14, 0.175, 0.165, 0.125, 0.066, 0]),
-    squid: { display: true, armLen: 0.26, armR: 0.02, spread: 0.42, skirt: { h: 0.05 } },
-    col: C(0xc0b6dc, 0xeeeaf6, 0x2c1a36, 0xd0c8f0, 0x8a68b0, 0xa890e0), pat: [14, 5.5, 0.75], pat2: [3, 14, 0.12], finEdge: 0.85,
+    body: ST([0, 0.03, 0.08, 0.14, 0.2, 0.26, 0.36, 0.5, 0.66, 0.8, 0.9, 0.96, 1.0],
+      [0, 0.038, 0.058, 0.072, 0.068, 0.086, 0.106, 0.116, 0.11, 0.092, 0.066, 0.04, 0],
+      [0, 0.03, 0.046, 0.055, 0.051, 0.058, 0.066, 0.069, 0.065, 0.054, 0.04, 0.025, 0],
+      [0, 0.056, 0.09, 0.116, 0.104, 0.146, 0.196, 0.222, 0.215, 0.182, 0.134, 0.084, 0]),
+    squid: { display: true, armLen: 0.34, armR: 0.034, skirt: { h: 0.08 } },
+    col: C(0xdcd4f2, 0xf2eefa, 0x35204a, 0xe2dcf6, 0x8a68b0, 0xf4f0ff), pat: [14, 9, 0.55], pat2: [3, 14, 0.12], finEdge: 0.9,
     beh: { n: [2, 3], spread: 1.2, alt: [0.3, 0.7] }, size: [0.8, 1.0], interest: 0.95,
   });
   // ---- sea dragons (plan 'seadragon'; stiff body, swaying leaves: motion mode 7)
@@ -150,7 +152,9 @@ export default function pack(kit) {
       leatherjacket: 'Horseshoe leatherjacket', senatorWrasse: 'Senator wrasse', bullseye: 'Rough bullseye', rockLobster: 'Southern rock lobster',
       ausSeaLion: 'Australian sea lion', smoothRay: 'Smooth stingray', calamari: 'Southern calamari', maoriOcto: 'Maori octopus', pilchard: 'Australian sardine',
     },
-    facts: {
+    // NOT on screen yet: these facts wait for a source check. No source page for them has been opened and read (the
+    // build environment could not reach any), and none is recorded yet. The species hook ignores `pendingFacts`.
+    pendingFacts: {
       giantCuttle: 'Each winter, giant Australian cuttlefish gather in their tens of thousands to breed on reefs near Point Lowly, South Australia.',
       giantCuttleMale: 'Small male giant cuttlefish can pass as females to slip past a big male guarding his mate.',
       leafyDragon: 'The leafy seadragon lives only in southern Australian waters, and is South Australia\'s marine emblem.',
