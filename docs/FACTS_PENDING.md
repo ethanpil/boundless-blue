@@ -1,0 +1,25 @@
+# Facts waiting for a source check
+
+On-screen facts must come from a page that was opened and read (see `CLAUDE.md`, "Facts need sources"). The facts below were
+written from search-result text while the source pages could not be reached, so they are **not shown**: each sits under
+`pendingFacts` (species packs) or `PENDING_FACT` (props) next to its species or object, which the app ignores.
+
+To release one: open the page, check the wording against it (prefer the conservative reading), move the entry to `facts` /
+`FACT`, and add the source to `docs/SOURCES.md`. Delete it from this file.
+
+## Animal groups (`src/creatures/packs/groups.js`)
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `ochreStar`, `ochreStarOrange` | In a 1966 experiment, removing ochre sea stars from a rocky shore let mussels crowd out other species. The term "keystone species" came from that work. | pubs.usgs.gov/publication/70175674 |
+| `sunflowerStar` | Sunflower sea stars grow to about a metre across. A wasting disease that began in 2013 killed about nine in ten of them. | fisheries.noaa.gov/species/sunflower-sea-star; an Oregon State University news story on its critically endangered listing |
+| `featherStar`, `featherStarBlack` | Feather stars are relatives of sea stars. They catch drifting food with their feathery arms and cling on with small hooked legs called cirri. | libguides.nova.edu/crinoids/ecology; en.wikipedia.org/wiki/Crinoid |
+| `featherStarRed`, `featherStarBanded` | Feather stars can crawl, and many can swim with their arms, but most stay put. | libguides.nova.edu/crinoids/ecology; en.wikipedia.org/wiki/Crinoid |
+| `bandedKrait` | Banded sea kraits hunt in the sea but return to land to rest, digest their food and lay their eggs. | animaldiversity.org/accounts/Laticauda_colubrina |
+| `oliveSeaSnake` | Olive sea snakes give birth to live young at sea, and must come up to the surface to breathe. | ecologyasia.com/verts/snakes/olive-sea-snake.htm |
+| `giantFrogfish`, `wartyFrogfish` | A frogfish sits still and twitches a lure on a rod-like spine. Its strike can take as little as 6 thousandths of a second. | en.wikipedia.org/wiki/Frogfish |
+| `paintedFrogfish` | When a frogfish strikes, its mouth opens to as much as 12 times its volume and sucks the prey in with the water. | en.wikipedia.org/wiki/Frogfish; floridamuseum.ufl.edu (striated frogfish profile) |
+| `nautilus` | A nautilus has about 90 tentacles with no suckers. Its shell is divided into chambers, which it uses to adjust its buoyancy. | en.wikipedia.org/wiki/Chambered_nautilus |
+| `bigfinSquid` | The bigfin squid has eight arms and two tentacles that bend like elbows. It has been seen alive only a couple of dozen times. | oceanexplorer.noaa.gov/okeanos/explorations/ex2107/features/bigfin-squid/bigfin-squid.html |
+| `yetiCrab` | The yeti crab was discovered in 2005 at hydrothermal vents south of Easter Island. The hairs on its arms are covered with bacteria. | mbari.org/discovery-of-yeti-crab |
+| `baskingShark` | The basking shark is the second-largest fish, after the whale shark. It filters plankton from the water it swims through. | en.wikipedia.org/wiki/Basking_shark |

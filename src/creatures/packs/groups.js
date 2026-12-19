@@ -151,7 +151,10 @@ export default function pack(kit) {
     },
     // Wordings follow the pages listed for this pack (to be entered in docs/SOURCES.md); blueStar and chipStar have
     // no fact because no source was read for them.
-    facts: {
+    // NOT on screen yet: these facts were written from search results, and their source pages could not be opened
+    // from the build environment (docs/FACTS_PENDING.md lists the claimed sources). Once a page has been opened and
+    // read, move the entry to `facts` and list it in docs/SOURCES.md. The species hook ignores `pendingFacts`.
+    pendingFacts: {
       ochreStar: 'In a 1966 experiment, removing ochre sea stars from a rocky shore let mussels crowd out other species. The term "keystone species" came from that work.',
       ochreStarOrange: 'In a 1966 experiment, removing ochre sea stars from a rocky shore let mussels crowd out other species. The term "keystone species" came from that work.',
       sunflowerStar: 'Sunflower sea stars grow to about a metre across. A wasting disease that began in 2013 killed about nine in ten of them.',
