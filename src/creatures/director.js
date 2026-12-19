@@ -581,6 +581,7 @@ export class Director {
         e.hunted = true; cool.strike = now; if (e.kind !== 'bait') cool.hunt = now;
         const opts = HUNTERS[biome] || HUNTERS.reef;
         const sp = this.species(opts[Math.floor(r() * opts.length)]);
+        if (sp && dielW(sp.key, sys.U ? sys.U.uNight.value : 0) <= 0) continue; // (a hunter that is gone after dark: no strike)
         const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 40), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, false, false);
         if (!plan) continue;
         const ps = -(e.anchorZ + e.Cz);

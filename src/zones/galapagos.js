@@ -31,7 +31,7 @@ export function galOf(g) {
     if (i > 0) { const s0 = s; for (let t = s0 + 5; t <= s0 + 20; t += 5) { const bt = pathBend(t); if (Math.abs(bt) > Math.abs(b)) { b = bt; s = t; } } }
     const out = Math.abs(b) > 0.25 ? -Math.sign(b) : h(i, 1) < 0.7 ? shore : -shore; // the outside of the bend
     if (i >= archSlot && (i - archSlot) % 6 === 0) { // an arch at the first such slot, then every sixth
-      const a = { x: pathXAt(s) + out * (12.5 + 3 * h(i, 2)), s, side: out, yaw: 0, seed: (g.seed + i * 613) | 0, span: 6.4 + 2.2 * h(i, 3), top: 4.6 + 1.4 * h(i, 4) };
+      const a = { x: pathXAt(s) + out * (9.8 + 2 * h(i, 2)), s, side: out, yaw: 0, seed: (g.seed + i * 613) | 0, span: 6.4 + 2.2 * h(i, 3), top: 4.6 + 1.4 * h(i, 4) };
       // the opening faces the camera's approach: the span runs across the route's direction, turned a little outward
       const tx = pathXAt(s + 4) - pathXAt(s - 4), tl = Math.hypot(tx, 8);
       a.yaw = Math.atan2(tx / tl, 8 / tl) + out * (0.25 + 0.3 * h(i, 5)); // heading of the passage (0: along +s)
@@ -196,10 +196,10 @@ export const zone = {
   // open water above it: this shore is too shallow, so hammerheads are table rows here.)
   // (a narrow band beside the route and short cooldowns for the sea lions, penguins and schools: something big or
   // numerous should be within a few metres of the lens most of the time)
-  table: { cover: 4.5, target: 21, lat: 30, list: [
+  table: { cover: 6.5, target: 25, lat: 30, list: [
     ['galSalema', 5, 30], ['galSalemaRun', 5, 28], ['galSurgeon', 7, 18], ['galKingAngel', 4.5, 30], ['galHogfish', 3.5, 40], ['galParrot', 4, 35],
-    ['galDamsel', 3.5, 35], ['moorish', 2.5, 55], ['puffer', 1.2, 110], ['galSeaLion', 7.5, 20], ['galPenguin', 4.5, 32], ['iguanaSwim', 2.6, 55],
-    ['greenTurtle', 3, 55], ['galShark', 2, 80], ['hammerhead', 1.4, 120], ['hammerheadSchool', 1.1, 170], ['galCowray', 1.6, 110],
+    ['galDamsel', 3.5, 35], ['moorish', 2.5, 55], ['puffer', 1.2, 110], ['galSeaLion', 8, 12], ['galPenguin', 4.5, 28], ['iguanaSwim', 2.6, 55],
+    ['greenTurtle', 3.5, 45], ['galShark', 2.5, 60], ['hammerhead', 1.4, 120], ['hammerheadSchool', 1.1, 170], ['galCowray', 1.6, 110],
     ['eagleRay', 0.8, 160], ['jack', 1.4, 130], ['mola', 0.35, 420], ['whaleShark', 0.3, 600], ['proc:galapagos', 6, 10],
   ], night: [
     ['whitetipNight', 2, 70], ['galShark', 2, 80], ['hammerhead', 1.5, 110], ['turtleRest', 2.5, 60], ['octopus', 2.5, 60],

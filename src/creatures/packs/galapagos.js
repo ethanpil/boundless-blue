@@ -15,7 +15,7 @@ export default function pack(kit) {
     // grazing on a rock: clinging with all four feet, the head working at the algae, the tail swinging in the surge
     marineIguana: { ...IGUANA, iguana: { crest: 1.3, limb: 1.35, pale: 1 },
       mot: { mode: 10, amp: 0.8, waves: 0, c0: 0, beat: 3, idle: 1.5 },
-      beh: { kind: 'walk', n: [5, 9], spread: 2.6, speed: [0.03, 0.07], walk: 'wander' }, size: [0.95, 1.5] },
+      beh: { kind: 'walk', n: [5, 9], spread: 2.6, speed: [0.03, 0.07], walk: 'wander' }, size: [1.05, 1.5] },
     // swimming: legs trailing along the flanks, driven by the flattened tail, between the surface and the rocks
     iguanaSwim: { ...IGUANA, iguana: { swim: true, crest: 1.3, limb: 1.35 },
       mot: { mode: 0, amp: 0.1, waves: 1.15, c0: 0.04, beat: 1.25, idle: 0.5 },
@@ -24,13 +24,13 @@ export default function pack(kit) {
     // and a dark band along the flank; flies through the water in small fast groups
     galPenguin: merge(S.emperorPenguin, {
       col: C(0x15181c, 0xf2f2ee, 0xf2f2ee, 0x15181c, 0x15181c, 0x3a3230), pat: [8, 0.135, 0.012], pat2: [12, -0.42, 0.07], cs: [0.0, 0.9],
-      mot: { beat: 1.9 }, hemi: null, size: [0.46, 0.53],
+      mot: { beat: 1.9 }, hemi: null, size: [0.46, 0.53], swarm: 2,
       beh: { kind: 'pod', n: [4, 9], speed: [2.2, 3.6], zone: 'surface', alt: [1, 4], dist: [3, 12], dart: 1, routes: { cross: 2, oncoming: 1, escort: 1 } },
     }),
     // Galápagos sea lion: built like the California sea lion, a little smaller
     // (in twos to fours, passing close: across the bow, head-on, and coming up alongside from behind)
-    galSeaLion: merge(S.seaLion, { col: C(0x664832, 0x8a6c4c, 0, 0x473220), size: [1.4, 2.0], hemi: null, interest: 0.9,
-      beh: { n: [2, 4], speed: [1.3, 2.4], dist: [3, 12], routes: { cross: 2, oncoming: 2, escort: 2, overtake: 1 } } }),
+    galSeaLion: merge(S.seaLion, { col: C(0x664832, 0x8a6c4c, 0, 0x473220), size: [1.4, 2.0], hemi: null, interest: 0.9, swarm: 2, // (two pods at once)
+      beh: { n: [2, 4], speed: [1.3, 2.4], dist: [3, 12], routes: { cross: 3, oncoming: 3, escort: 1, overtake: 2 } } }),
     // black-striped salema: a slender silvery grunt with dark stripes along the back and flanks, in dense schools
     galSalema: merge(S.sardine, {
       body: { depth: 0.23, width: 0.5, tm: 0.36, nose: 0.85 },
