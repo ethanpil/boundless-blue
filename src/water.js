@@ -34,6 +34,7 @@ export const U = {
   uGlow: { value: 0 },          // 0..1 bioluminescence emphasis (deep / night)
   uLamp: { value: 0 },          // camera-mounted ROV lamps (deep / caves / night)
   uFill: { value: 0 },          // near-field white "video light" (set by post.js each frame)
+  uCrGrade: { value: 0 },       // creature colour grade for sunlit water, 0..1 (main.js; 0 under the lamps and at night)
   uNight: { value: 0 },         // 0 = day, 1 = full night (moonlight); creatures/props may react
   uRain: { value: 0 },          // 0..1 rain falling on the surface (rings seen from below)
   uSurge: { value: 0 },         // 0..1 heavy swell (rougher surface, more sway)

@@ -33,7 +33,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(0.3, 1, 
 scene.add(new THREE.HemisphereLight(0x88ccff, 0x0a2030, 1.1));
 const world = new THREE.Group(); scene.add(world);
 const flat = { pathX: () => 0, pathY: () => -10, floorAt: () => -60, ceilingAt: () => 60, floorNormal: () => ({ x: 0, y: 1, z: 0 }), hasCeiling: () => false };
-const sys = { cache: new GeoCache(64), mats: makeMaterials(), world, shape: flat };
+const sys = { cache: new GeoCache(64), mats: makeMaterials(), world, shape: flat, enc: [] }; // (enc: static kinds space themselves from other groups)
 const cw = 1.5, ch = 1.1, view = qs.get('view') || 'side';
 const bends = (qs.get('bend') || '').split(',').map(Number);
 const encs = [];
