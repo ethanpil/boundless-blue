@@ -2455,8 +2455,10 @@ export class Encounter {
       let nx = P[i3] + (hx * thrust + this.curX) * dt, ny = P[i3 + 1] + hy * thrust * dt, nz = P[i3 + 2] + (hz * thrust + this.curZ) * dt;
       if (CEI[i] > FLO[i]) ny = clamp(ny, FLO[i] - 0.5, CEI[i] + 0.3);
       // camera bubble (jellies drift slowly, so push them gently aside; the lake's small golden jellies may come close)
-      const ex = nx - cx, ey = ny - cy, ez = nz - cz, ed = h3(ex, ey, ez), hr = this.hardR + (this.IFD ? 0.3 : 1);
-      if (ed < hr + 2 && ed > 1e-4) { const pu = (hr + 2 - ed) * dt * 0.8; nx += ex / ed * pu; ny += ey / ed * pu * 0.5; nz += ez / ed * pu; }
+      // --- blackwater --- (beh.near: small drifters of the lamp-lit open water may pass this close to the lens, m)
+      const nr = this.sp.beh.near, sf = nr ? 0.6 : 2;
+      const ex = nx - cx, ey = ny - cy, ez = nz - cz, ed = h3(ex, ey, ez), hr = nr ?? this.hardR + (this.IFD ? 0.3 : 1);
+      if (ed < hr + sf && ed > 1e-4) { const pu = (hr + sf - ed) * dt * 0.8; nx += ex / ed * pu; ny += ey / ed * pu * 0.5; nz += ez / ed * pu; }
       if (ed < hr && ed > 1e-4) { nx = cx + ex / ed * hr; ny = cy + ey / ed * hr; nz = cz + ez / ed * hr; }
       const ox = P[i3], oy = P[i3 + 1], oz = P[i3 + 2];
       P[i3] = nx; P[i3 + 1] = ny; P[i3 + 2] = nz;
@@ -2485,13 +2487,17 @@ export class Encounter {
     for (let i = 0; i < n; i++) if (IFD[i] < 1) IFD[i] = Math.min(1, IFD[i] + dt * 0.45);
     if (!this.recOn) return;
     const off = c.x - sh.pathX(c.s);
+    // --- blackwater --- (beh.band: open water with no roof above: members stay within this many metres of the camera's
+    // depth instead of filling the column up to the surface; beh.lat: how far off the camera's line they are re-placed, m;
+    // beh.near: nearer the camera and its line)
+    const bd = this.sp.beh.band || 0, nr = this.sp.beh.near, l0 = nr ? 0.3 : 1.2, lw = this.sp.beh.lat || 10, s0 = nr ? 9 : 12, s1 = nr ? 13 : 18;
     for (let j = 0, K = Math.ceil(n / 8); j < K; j++) { // a few per frame: they drift slowly
       const i = this.recI = (this.recI + 1) % n, i3 = i * 3, ahead = -(P[i3 + 2] + az) - c.s;
-      if (ahead > -4 && ahead < 34 && Math.abs(P[i3] - c.x) < 13) continue;
+      if (ahead > -4 && ahead < 34 && Math.abs(P[i3] - c.x) < 13 && (bd === 0 || Math.abs(P[i3 + 1] - c.y) < bd + 3)) continue;
       for (let k = 0; k < 3; k++) { // lateral offsets crowd toward the camera's line (they are seen up close only there)
-        const r = rng(), s = c.s + 12 + rng() * 18, l = (rng() < 0.5 - this.recSide ? -1 : 1) * (1.2 + 10 * r * r), x = sh.pathX(s) + off + l;
+        const r = rng(), s = c.s + s0 + rng() * s1, l = (rng() < 0.5 - this.recSide ? -1 : 1) * (l0 + lw * r * r), x = sh.pathX(s) + off + l;
         const fl = sh.floorAt(x, s), ce = Math.min(sh.ceilingAt(x, s), 0);
-        const lo = fl + this.mFloor, hi = Math.min(ce - this.mCeil, this.surfY), yLo = Math.max(lo, Math.min(c.y - 2.2, hi - 0.5));
+        const lo = fl + this.mFloor, hi = bd > 0 ? Math.min(ce - this.mCeil, this.surfY, c.y + bd) : Math.min(ce - this.mCeil, this.surfY), yLo = Math.max(lo, Math.min(c.y - (bd || 2.2), hi - 0.5));
         if (hi - yLo < 0.5) continue;
         P[i3] = x; P[i3 + 1] = yLo + (hi - yLo) * rng(); P[i3 + 2] = -s - az;
         F[i3] = (rng() - 0.5) * 0.6; F[i3 + 1] = 1; F[i3 + 2] = (rng() - 0.5) * 0.6;

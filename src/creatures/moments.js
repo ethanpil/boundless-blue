@@ -20,6 +20,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const BAY_RGB = [0.22, 0.78, 1.0]; // as Creatures._bayGlow
 const LAMP_ZONES = new Set(['abyss', 'deepplain', 'vents']); // (not the hadal trench: none of its cast glows)
+LAMP_ZONES.add('blackwater'); // --- blackwater --- (pyrosomes, salp chains and photophores carry the frame with the lamps off)
 const CURTAIN_POI = { cave: ['cave-opening'], sunkenforest: ['light-shaft', 'drowned-tree'] };
 export const MOMENT_KINDS = new Set(['bayhunt', 'curtain', 'lampsoff', 'jellyarc', 'cathedral', 'strike']);
 // a species whose own light reads with the lamps off (photophores, glowing bells, lures)
