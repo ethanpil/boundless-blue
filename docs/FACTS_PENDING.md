@@ -62,3 +62,30 @@ Props (`PENDING_FACT` in `z_galapagos.js`):
 | `cups` (Orange cup coral) | Orange cup corals carry no symbiotic algae, so they can grow on shaded rock and in caverns. | en.wikipedia.org/wiki/Orange_cup_coral |
 | `turf` (Algal turf) | Sea urchins, fishes and marine iguanas are the important grazers of the shallow rocks here. | frontiersin.org/journals/marine-science/articles/10.3389/fmars.2018.00279/full |
 | `lettuce` (Sea lettuce) | Sea lettuce is by far the most abundant seaweed of the shallow Galápagos shore, and grazers find it very palatable. | frontiersin.org/journals/marine-science/articles/10.3389/fmars.2018.00279/full |
+
+## Southern Reef (`src/creatures/packs/rockyreef.js`, `src/props/z_rockyreef.js`)
+
+No source is recorded for any of these: find one for each before use.
+
+Species (`pendingFacts` in the pack):
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `giantCuttle` | Each winter, giant Australian cuttlefish gather in their tens of thousands to breed on reefs near Point Lowly, South Australia. | none recorded |
+| `giantCuttleMale` | Small male giant cuttlefish can pass as females to slip past a big male guarding his mate. | none recorded |
+| `leafyDragon` | The leafy seadragon lives only in southern Australian waters, and is South Australia's marine emblem. | none recorded |
+| `weedyDragon` | Seadragons have no pouch: the male carries the eggs fixed to the underside of his tail. | none recorded |
+| `portJackson` | A female Port Jackson shark wedges her spiral egg case into a rock crevice with her mouth. | none recorded |
+| `blueGroper` | All western blue groper begin life as females; some later become males, turning from green to blue. | none recorded |
+| `oldWife` | The old wife is the only species in its family. | none recorded |
+| `smoothRay` | The smooth stingray is the largest of the Australian stingrays, growing to about 2 m across. | none recorded |
+| `ausSeaLion` | The Australian sea lion is the only seal or sea lion found nowhere but Australia. | none recorded |
+
+Props (`PENDING_FACT` in `z_rockyreef.js`):
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `kelp` (Golden kelp) | Golden kelp is the dominant seaweed of the Great Southern Reef, some 8,000 km of temperate reef around southern Australia. | none recorded |
+| `jewel` (Jewel anemones) | Jewel anemones multiply by splitting in two, so they are found packed together in close groups. | none recorded |
+| `tulip` (Sea tulip) | A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it. | none recorded |
+| `ground` (Cuttlefish ground) | Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females. | none recorded |
