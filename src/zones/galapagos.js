@@ -38,10 +38,11 @@ export function galOf(g) {
       if (!arch) arch = a;
       knolls.push({ x: a.x, s, r: 9.5, f: 1.0 + 0.5 * h(i, 6), side: out, seed: a.seed, i, arch: a });
     } else {
-      const r = 4.6 + 2.2 * h(i, 3), d = 5.4 + 0.58 * r + 2.2 * h(i, 2);
-      // the top 1.9-2.7 m below the route's height: the camera looks down on the grazers from 6-9 m
+      // (the plateau's near edge comes to 3-4 m from the path line: its top is 1.9-2.7 m below the route's height,
+      // so it may lie that close, and the camera looks down on the grazers from 4-7 m)
+      const r = 4.6 + 2.2 * h(i, 3), d = 2.9 + 0.6 * r + 1.0 * h(i, 2);
       knolls.push({ x: pathXAt(s) + out * d, s, r, f: CLEAR - 1.9 - 0.8 * h(i, 4), side: out, seed: (g.seed + i * 613) | 0, i, arch: null });
-      if (i % 3 === 1) coves.push({ x: pathXAt(s + 30) - shore * (9 + 5 * h(i, 7)), s: s + 30, side: -shore });
+      if (i % 2 === 1) coves.push({ x: pathXAt(s + 30) - shore * (6.5 + 4 * h(i, 7)), s: s + 30, side: -shore });
     }
     s += 58 + 30 * h(i, 5);
   }
@@ -111,13 +112,24 @@ function floorTint(x, s, nn, T, g) {
   T[0] *= 1 - gr; T[1] *= 1 - gr * 0.95; T[2] *= 1 - gr * 0.85;
   if (m <= 0) return;
   const ru = smoothstep(0.02, 0.4, fbm2(x / 8, s / 8, 2, 849));
-  let r = 0.03 + 0.055 * ru, gg = 0.029 + 0.015 * ru, b = 0.031 - 0.008 * ru;
+  // near-black basalt, rust-brown where iron has weathered out
+  let r = 0.017 + 0.085 * ru * ru, gg = 0.016 + 0.022 * ru * ru, b = 0.019 - 0.006 * ru;
   const sh = Math.max(smoothstep(8, 30, u) * 0.85, smoothstep(0.8, 1, kn.w)), a = fbm2(x / 5.5, s / 5.5, 2, 848) * 3;
   if (sh > 0) {
-    const gt = sh * smoothstep(-0.1, 0.55, a) * 0.8, rt = sh * smoothstep(0.25, 0.8, -a) * 0.65, pk = sh * smoothstep(0.3, 0.6, nn) * 0.3;
-    r += (0.09 - r) * gt; gg += (0.21 - gg) * gt; b += (0.055 - b) * gt;
-    r += (0.22 - r) * rt; gg += (0.065 - gg) * rt; b += (0.07 - b) * rt;
-    r += (0.3 - r) * pk; gg += (0.15 - gg) * pk; b += (0.18 - b) * pk;
+    const gt = sh * smoothstep(-0.1, 0.55, a) * 0.85, rt = sh * smoothstep(0.2, 0.7, -a) * 0.8, pk = sh * smoothstep(0.3, 0.6, nn) * 0.3;
+    r += (0.07 - r) * gt; gg += (0.26 - gg) * gt; b += (0.04 - b) * gt;
+    r += (0.3 - r) * rt; gg += (0.045 - gg) * rt; b += (0.06 - b) * rt;
+    r += (0.36 - r) * pk; gg += (0.13 - gg) * pk; b += (0.2 - b) * pk;
+  }
+  // pink coralline crust in patches on any lava below the turf line, and smaller rusty-orange patches (cup corals, sponge)
+  {
+    const cp = m * (1 - sh) * smoothstep(0.0, 0.6, fbm2(x / 6.4, s / 6.4, 2, 852)) * 0.4, oc = m * smoothstep(0.35, 0.7, nn) * smoothstep(0.0, 0.5, fbm2(x / 5.1, s / 5.1, 2, 853)) * 0.4;
+    // (and turf below the shore slope too, thinner: the sunlit lava beside the route is green and wine-red in broad patches)
+    const tf = fbm2(x / 7.3, s / 7.3, 2, 854), gt = m * (1 - sh) * smoothstep(0.08, 0.5, tf) * 0.6, rt = m * (1 - sh) * smoothstep(0.12, 0.5, -tf) * 0.5;
+    r += (0.36 - r) * cp; gg += (0.12 - gg) * cp; b += (0.2 - b) * cp;
+    r += (0.06 - r) * gt; gg += (0.22 - gg) * gt; b += (0.035 - b) * gt;
+    r += (0.28 - r) * rt; gg += (0.04 - gg) * rt; b += (0.055 - b) * rt;
+    r += (0.7 - r) * oc; gg += (0.22 - gg) * oc; b += (0.03 - b) * oc;
   }
   T[3] = r; T[4] = gg; T[5] = b; T[7] = 0.92 * m; T[6] = 1 - m;
 }
@@ -131,12 +143,12 @@ const setPieces = {
   'iguana-rock': (dir, p) => {
     const r = dir.rng, sys = dir.sys;
     if (sys.U && sys.U.uNight.value > 0.5) return false; // they feed by day
+    // (on the part of the plateau nearest the route, 3.5-5 m from the path line; interest > 1: the camera holds on them)
     const rad = p.r || 2.5, tw = Math.sign(sys.shape.pathX(p.s) - p.x) || 1;
-    const g = dir.spawnAt('marineIguana', { ...p, x: p.x + tw * rad * 0.55 }, { n: 3 + Math.floor(r() * 4), interest: 0.95 });
-    if (r() < 0.65) {
-      dir.spawnAt('iguanaSwim', p, { kind: 'pod', route: 'circle', zone: 'surface', n: 1 + (r() < 0.4 ? 1 : 0), spacing: 0.6, interest: 0.9,
-        orbit: { x: p.x, s: p.s, y: Math.min(p.y + 2.4 + r() * 1.6, -1.8), r: rad + 1.5 + r() * 2, w: (0.09 + r() * 0.04) * (r() < 0.5 ? 1 : -1), a0: r() * TAU, T: 50 + r() * 30 } });
-    }
+    const g = dir.spawnAt('marineIguana', { ...p, x: p.x + tw * rad * 0.9 }, { n: 5 + Math.floor(r() * 5), interest: 1.05 });
+    // one or two more on their way between the rock and the surface, circling over the grazers
+    dir.spawnAt('iguanaSwim', p, { kind: 'pod', route: 'circle', zone: 'surface', n: 1 + (r() < 0.55 ? 1 : 0), spacing: 0.6, interest: 0.95,
+      orbit: { x: p.x + tw * rad * 0.4, s: p.s, y: Math.min(p.y + 1.7 + r() * 1.3, -1.6), r: rad + 0.8 + r() * 1.4, w: (0.1 + r() * 0.05) * (r() < 0.5 ? 1 : -1), a0: r() * TAU, T: 50 + r() * 30 } });
     return !!g;
   },
   // fish holding in the lava arch: surgeonfish picking at its walls, or a school turning round it
@@ -148,6 +160,7 @@ const setPieces = {
   // sea lions looping over a sand cove
   'gal-cove': (dir, p) => {
     const r = dir.rng;
+    if (dir.sys.U && dir.sys.U.uNight.value > 0.5) return false; // by night they are hauled out ashore
     return !!dir.spawnAt('galSeaLion', p, { kind: 'pod', route: 'circle', zone: 'mid', n: 2 + Math.floor(r() * 3), spacing: 0.5,
       orbit: { x: p.x, s: p.s, y: Math.min(p.y, -2), r: Math.max(4 + r() * 2, dir.extentAt(p, 6) + 2), w: 0.35 + r() * 0.15, a0: r() * TAU, T: 40 + r() * 20 } });
   },
@@ -181,18 +194,20 @@ export const zone = {
   // schools and shore fishes over the lava, sea lions and penguins near the surface, sharks and rays on the seaward
   // side; the grazing iguanas come with their rocks (setPieces). (The hammerhead-school event needs a pinnacle with
   // open water above it: this shore is too shallow, so hammerheads are table rows here.)
-  table: { cover: 3, target: 16, lat: 40, list: [
-    ['galSalema', 4, 45], ['galSalemaRun', 3.5, 45], ['galSurgeon', 5, 30], ['galKingAngel', 3.5, 45], ['galHogfish', 3, 50], ['galParrot', 3, 50],
-    ['galDamsel', 3.5, 40], ['moorish', 2.5, 60], ['puffer', 1.2, 110], ['galSeaLion', 3.2, 60], ['galPenguin', 2.6, 70], ['iguanaSwim', 2.2, 70],
-    ['greenTurtle', 2.6, 70], ['galShark', 1.5, 110], ['hammerhead', 1.2, 140], ['hammerheadSchool', 0.9, 200], ['galCowray', 1.3, 130],
-    ['eagleRay', 0.8, 160], ['jack', 1.2, 150], ['mola', 0.35, 420], ['whaleShark', 0.3, 600], ['proc:galapagos', 5, 12],
+  // (a narrow band beside the route and short cooldowns for the sea lions, penguins and schools: something big or
+  // numerous should be within a few metres of the lens most of the time)
+  table: { cover: 4.5, target: 21, lat: 30, list: [
+    ['galSalema', 5, 30], ['galSalemaRun', 5, 28], ['galSurgeon', 7, 18], ['galKingAngel', 4.5, 30], ['galHogfish', 3.5, 40], ['galParrot', 4, 35],
+    ['galDamsel', 3.5, 35], ['moorish', 2.5, 55], ['puffer', 1.2, 110], ['galSeaLion', 7.5, 20], ['galPenguin', 4.5, 32], ['iguanaSwim', 2.6, 55],
+    ['greenTurtle', 3, 55], ['galShark', 2, 80], ['hammerhead', 1.4, 120], ['hammerheadSchool', 1.1, 170], ['galCowray', 1.6, 110],
+    ['eagleRay', 0.8, 160], ['jack', 1.4, 130], ['mola', 0.35, 420], ['whaleShark', 0.3, 600], ['proc:galapagos', 6, 10],
   ], night: [
-    ['whitetipNight', 2, 70], ['galShark', 2, 80], ['hammerhead', 1.5, 110], ['galSeaLion', 2, 80], ['turtleRest', 2.5, 60], ['octopus', 2.5, 60],
+    ['whitetipNight', 2, 70], ['galShark', 2, 80], ['hammerhead', 1.5, 110], ['turtleRest', 2.5, 60], ['octopus', 2.5, 60],
     ['combJelly', 1.5, 90], ['lanternfish', 1, 110],
   ], dusk: [['jack', 2.5, 60], ['galSalema', 2.5, 70], ['galSeaLion', 2, 80]] },
   poiSpecies: { 'iguana-rock': ['marineIguana', 'iguanaSwim'], 'gal-arch': ['galSurgeon', 'jack', 'galSalemaRun'], 'gal-cove': ['galSeaLion'],
     'gal-rest': ['turtleRest'], 'gal-shore': ['galCrab', 'galPenguin'] },
-  poiInterest: { 'iguana-rock': 0.9, 'gal-arch': 0.8, 'gal-cove': 0.5, 'gal-rest': 0.5, 'gal-shore': 0.4 },
+  poiInterest: { 'iguana-rock': 1.0, 'gal-arch': 0.85, 'gal-cove': 0.6, 'gal-rest': 0.5, 'gal-shore': 0.45 },
   hunters: ['galPenguin', 'galSeaLion', 'galShark'], // strike the salema bait balls
   playful: ['galSeaLion'],
   setPieces,
