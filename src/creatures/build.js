@@ -99,6 +99,7 @@ const CAUDAL = {
   seal: { H: [0.8, 1, 0.45, 1, 0.8], a0: -0.55, a1: 0.55, root: 1 },
   lyre: { H: [1.3, 0.6, 0.4, 0.6, 1.3], a0: -0.55, a1: 0.55, root: 0.8 },
   paddle: { H: [0.7, 0.95, 1, 0.95, 0.7], a0: -0.9, a1: 0.9, root: 0.6 },
+  thresher: { H: [0.15, 0.11, 0.1, 0.34, 1], a0: -0.95, a1: 0.3, root: 0.8 }, // (packs/events.js: a scythe as long as the body)
 };
 
 // ---------- body profile ----------
