@@ -23,3 +23,13 @@ To release one: open the page, check the wording against it (prefer the conserva
 | `bigfinSquid` | The bigfin squid has eight arms and two tentacles that bend like elbows. It has been seen alive only a couple of dozen times. | oceanexplorer.noaa.gov/okeanos/explorations/ex2107/features/bigfin-squid/bigfin-squid.html |
 | `yetiCrab` | The yeti crab was discovered in 2005 at hydrothermal vents south of Easter Island. The hairs on its arms are covered with bacteria. | mbari.org/discovery-of-yeti-crab |
 | `baskingShark` | The basking shark is the second-largest fish, after the whale shark. It filters plankton from the water it swims through. | en.wikipedia.org/wiki/Basking_shark |
+
+## Animal events (`src/creatures/scenes/animals.js`, `src/creatures/packs/events.js`)
+
+These were removed from the pack by their author; the wordings are kept here.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `thresher` | Pelagic threshers hunt sardines with overhead slaps of the tail, hard enough to stun or kill several fish at once. | ncbi.nlm.nih.gov/pmc/articles/PMC3707734/ |
+| `reefSharkWall` | By day, hundreds of grey reef sharks rest together in the current of a reef pass at Fakarava; at night they hunt. | nationalgeographic.com/animals/article/world-highest-concentration-gray-reef-sharks |
+| `mantaLamp` | At night, lights draw in plankton, and mantas come to feed on it. | en.wikipedia.org/wiki/Manta_ray_night_dive |
