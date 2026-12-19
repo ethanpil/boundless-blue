@@ -247,7 +247,7 @@ export const recipeOf = (g) => recipe(g, 'rr', (g) => {
   };
 });
 function init(tier) {
-  const lo = tier === 'low';
+  const lo = tier === 'low' || tier === 'medium'; // (the small growth's coarse templates on medium too: it is a third of the triangles)
   Z.kelp = [0.65, 0.9, 1.15].map((H, i) => drain(goldenKelp(5100 + i * 7, { tier, H })));
   Z.rock = [0, 1].map((i) => drain(rockJob(tiered(GRANITE.rocks[i], tier), 5200 + i * 11)));
   Z.big = [drain(rockJob(tiered(GRANITE.big[0], tier), 5250))];
@@ -257,7 +257,7 @@ function init(tier) {
   for (const t of Z.slab) warmTpl(t, SLAB_QY);
   Z.tulip = [0, 1, 2].map((i) => seaTulips(5300 + i, { n: 3 + i * 2, H: 0.36 + i * 0.1, lo }));
   Z.finger = [0, 1, 2].map((i) => fingerSponge(5310 + i, { n: 3 + i * 2, H: 0.32 + i * 0.1, lo }));
-  Z.vase = [0, 1, 2].map((i) => { const t = tubeSponges(5320 + i, { n: 1 + (i % 2), h: 0.32 + i * 0.09, r: 0.1 + i * 0.025, rings: lo ? 3 : 5 }); t.solid = false; t.nbR = 0.2; return lab(t, 'Vase sponge', null); });
+  Z.vase = [0, 1, 2].map((i) => { const t = tubeSponges(5320 + i, { n: 2 + (i % 2), h: 0.24 + i * 0.05, r: 0.06 + i * 0.012, rings: lo ? 3 : 5 }); t.solid = false; t.nbR = 0.2; return lab(t, 'Vase sponge', null); });
   Z.crust = [0, 1, 2, 3].map((i) => { const t = encrust(5330 + i, { r: 0.16 + i * 0.06, h: 0.025 + (i % 2) * 0.02, lobes: 0.6, detail: lo ? 1 : 2, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, 'Encrusting sponge', null); });
   Z.bryo = [0, 1, 2].map((i) => laceBryo(5340 + i, { R: 0.09 + i * 0.03, lo }));
   Z.fan = [0, 1, 2].map((i) => { const t = seaFan(5350 + i, { h: 0.45 + i * 0.16 }); t.solid = false; t.nbR = 0.3; return lab(t, 'Sea fan', null); });
@@ -393,7 +393,7 @@ function* layoutA(ctx) {
   const sp = new Space(), spots = [];
   for (const R0 of P.rocks) if (!R0.cob) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.6);
   const kelpCol = (rc) => { const c = 0.85 + rng() * 0.3; return [c * rc.hue[0], c * rc.hue[1], c * rc.hue[2]]; };
-  const kd = (rc) => Math.max(0.75, Math.min(1.6, rc.cm.kelp)), nK = Math.round(400 * kd(rc0) * bk * lk);
+  const kd = (rc) => Math.max(0.75, Math.min(1.6, rc.cm.kelp)), nK = Math.round((ctx.tier === 'medium' ? 290 : 400) * kd(rc0) * bk * lk);
   const plant = (g, rc, x, s) => {
     if (rrGutter(x, s) > 0.3 || rrBench(g, x, s) > 0.45 || !sp.free(x, s, 0.13)) return false;
     const y0 = fs.at(x, s);
@@ -455,13 +455,13 @@ function* layoutA(ctx) {
 function* layoutB(ctx) {
   const Y = slice(2.2);
   if (presence(ctx, KEY) <= 0) return null;
-  const P = plan(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), pc = pathCache(ctx), fs = nbFloor(ctx), low = ctx.tier === 'low';
+  const P = plan(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), pc = pathCache(ctx), fs = nbFloor(ctx), low = ctx.tier === 'low', med = ctx.tier === 'medium';
   const rng = chunkRng(ctx, 0x52e3), g0 = segFor(ctx, ctx.s0 + 32, KEY), rc0 = recipeOf(g0);
   // (all of it small: nothing here reads beyond the near LOD distance in this water)
   const st = new Batch(MAT.static, 60000 * bk * lk); st.lod = 'near';                    // sponges, crusts, stars (and the urchins on the lowest tier)
-  const an = new Batch(NB3.mat.anem, 40000 * bk * lk); an.lod = 'near'; an.soft = true; // jewel anemones on the rocks
+  const an = new Batch(NB3.mat.anem, (med ? 18000 : 40000) * bk * lk); an.lod = 'near'; an.soft = true; // jewel anemones on the rocks
   const sw = new Batch(MAT.sway, 46000 * bk * lk); sw.lod = 'near'; sw.soft = true;      // tulips, fans, bryozoans, algae, seagrass
-  const ub = low ? null : new IBatch(Z.urchin[Math.abs((ctx.s0 / 64) | 0) % Z.urchin.length], MAT.static, 260, 'near');
+  const ub = low ? null : new IBatch(Z.urchin[Math.abs((ctx.s0 / 64) | 0) % Z.urchin.length], MAT.static, ctx.tier === 'medium' ? 120 : 260, 'near');
   const URCH = [[0.95, 0.75, 1.05], [0.8, 0.55, 1.0], [1.05, 0.65, 0.95], [0.6, 0.5, 0.75]], STAR = [bright(0xf5802e, 1.4), bright(0xe85030, 1.5), bright(0xf5b848, 1.2), bright(0xd04060, 1.4)], STAR11 = [L(0x8a9ab0), L(0xa08a9a), L(0xb0a080)];
   const ALGA = [[0.9, 0.32, 0.36], [0.75, 0.25, 0.42], [0.95, 0.45, 0.4], [0.6, 0.2, 0.3]], BRYO = [bright(0xf5b8a8, 1.2), bright(0xf0a078, 1.3), bright(0xd8a8d8, 1.2), L(0xf0e0d0)], FEATHER = [bright(0xf5c838, 1.2), bright(0xd84030, 1.5), L(0x2a2a2a), bright(0xf59030, 1.4)];
   const pois = [];
@@ -493,14 +493,14 @@ function* layoutB(ctx) {
     if (!R0.item || R0.cob) continue;
     if (Y.over()) { yield; Y.reset(); }
     const g = R0.g || g0, rc = recipeOf(g), cm = rc.cm, d = near(R0.x, R0.s), close = d < 8, far = d > 22;
-    const up = shuffle(rng, itemSpots(R0.item, ctx, 40, 0.6)), side = shuffle(rng, itemSpots(R0.item, ctx, 48, -0.25, (q) => q.n[1] < 0.6));
+    const up = shuffle(rng, itemSpots(R0.item, ctx, 40, 0.6)), side = shuffle(rng, itemSpots(R0.item, ctx, d < 11 ? 80 : 48, -0.25, (q) => q.n[1] < 0.6));
     const big = R0.big ? 2.6 : R0.slab ? 1.2 : Math.min(1.8, 0.4 + R0.sc);
     let iu = 0, is = 0;
-    for (let k = 0, nJ = Math.round((3 + rng() * 6) * big * cm.anem * lk * (far ? 0.5 : 1)); k < nJ && is < side.length; k++) {
+    for (let k = 0, nJ = Math.round((3 + rng() * 6) * big * cm.anem * lk * (far ? 0.5 : d < 11 ? 2.6 : 1)); k < nJ && is < side.length; k++) {
       if (Y.over()) { yield; Y.reset(); }
       const p = side[is++], col = cloneAt(rc, p.x, p.y, p.s);
-      if (close && rng() < 0.2) onFlank(R0, p, pick(rng, Z.jewel3), 0.8 + rng() * 0.7, an, col, 0, 0.02, true);
-      else onFlank(R0, p, pick(rng, Z.jewel), 0.8 + rng() * 0.9, an, col, 0, 0.004, false);
+      if (close && rng() < (med ? 0.07 : 0.2)) onFlank(R0, p, pick(rng, Z.jewel3), 0.8 + rng() * 0.7, an, col, 0, 0.02, true);
+      else onFlank(R0, p, pick(rng, Z.jewel), 0.9 + rng() * 1.2, an, col, 0, 0.004, false);
     }
     for (let k = 0, nOn = Math.round((2 + rng() * 4) * big * lk * (far ? 0.5 : 1)); k < nOn; k++) {
       if (Y.over()) { yield; Y.reset(); }
@@ -539,13 +539,14 @@ function* layoutB(ctx) {
   // cover the ledge faces and lie in patches on the tops (more beside the route, where they are seen), with sponge
   // sheets, coralline crust and red turf between; broad faint veils first, under the colonies.
   const crust = new Crust(), labels = [], lab0 = [0, 0, 0, 0];
-  const nClu = Math.round((low ? 130 : ctx.tier === 'medium' ? 180 : 230) * bk);
+  // (red is gone from this water within 10-15 m: the colour only reads close by, so most of it lies beside the route)
+  const nClu = Math.round((low ? 95 : ctx.tier === 'medium' ? 150 : 200) * bk);
   for (let k = 0, n = 0; k < nClu * 6 && n < nClu; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + 4 + rng() * (CHUNK - 8), g = segFor(ctx, s, KEY);
     if (!g) continue;
-    const rc = recipeOf(g), cm = rc.cm, dx = Math.pow(rng(), 1.8) * 28, x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * dx;
-    if (rrGutter(x, s) > 0.22 || rng() > ctx.weightOf(s, KEY)) continue;
+    const rc = recipeOf(g), cm = rc.cm, dx = Math.pow(rng(), 2.2) * 24, x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * dx;
+    if (rrGutter(x, s) > 0.4 || rng() > ctx.weightOf(s, KEY)) continue;
     fs.at(x, s);
     const wall = fs.ny < 0.94, bench = rrBench(g, x, s) > 0.3;
     // what grows here: polyps (1) on the faces, a mix on the tops; the benches keep to crust and turf (bare rock)
@@ -558,12 +559,12 @@ function* layoutB(ctx) {
     for (let q = 0; q < m; q++) {
       if (Y.over()) { yield; Y.reset(); }
       const a = rng() * TAU, d = q ? 0.45 + rng() * 0.9 : 0, px = x + Math.cos(a) * d, ps = Math.min(ctx.s0 + CHUNK - 3, Math.max(ctx.s0 + 3, s + Math.sin(a) * d));
-      if (q && rrGutter(px, ps) > 0.22) continue;
+      if (q && rrGutter(px, ps) > 0.4) continue;
       const R = kind === 1 ? 0.5 + Math.pow(rng(), 1.3) * 0.95 : kind === 0 ? 0.4 + Math.pow(rng(), 1.5) * 0.9 : 0.6 + rng() * 1.3, y0 = fs.at(px, ps);
       const np = crustPatch(crust, fs, ctx, rng, px, ps, { R, ell: 0.6 + rng() * 0.4, colA: cols[(a0 + q) % cols.length], colB: cols[(a0 + q + 1 + ((rng() * (cols.length - 1)) | 0)) % cols.length], kind, pts: CPTS, maxPts: 3 });
       if (R > 0.8 && lab0[kind]++ < 1 && dx < 14) labels.push(kind === 1 ? ['Jewel anemones', px, y0 + 0.3, ps, F_JEWEL] : [kind === 0 ? 'Encrusting sponge' : kind === 3 ? 'Coralline algae' : 'Red algal turf', px, y0 + 0.3, ps, null]);
       // modelled polyps standing out of a clone beside the route (not on the lowest tier)
-      if (kind === 1 && !low && dx < 9) for (let w = 0; w < np; w++) {
+      if (kind === 1 && !low && dx < (med ? 5 : 9)) for (let w = 0, nw = med ? Math.min(np, 1) : np; w < nw; w++) {
         const o = w * 6, pn = [CPTS[o + 3], CPTS[o + 4], CPTS[o + 5]], tpl = pick(rng, Z.jewel3), sc = 0.7 + rng() * 0.6, R2 = upTo(pn, rng() * TAU), Pp = [CPTS[o], CPTS[o + 1], CPTS[o + 2]];
         if (!clearBox(pc, Pp[0], Pp[2], Pp[1] - 0.3, Pp[1] + 0.2, tpl.nbR * sc, SOFT)) continue;
         seat(fs, tpl, R2, sc, sc, sc, Pp, pn, 0.015);

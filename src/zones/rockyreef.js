@@ -74,7 +74,7 @@ export const zone = {
     label: 'Southern Reef', camY: -12, clearance: 4, len: [650, 1000], weight: 1.0,
     // green-blue, clearer than the kelp forest: the colour of the walls should carry 15-20 m
     // (red a little less absorbed than in the kelp forest, or the anemones' pinks and oranges go brown within metres)
-    sigma: [0.112, 0.044, 0.05], lightSigma: [0.046, 0.02, 0.025],
+    sigma: [0.088, 0.044, 0.05], lightSigma: [0.037, 0.02, 0.025],
     deep: C(0x1d6a70), up: C(0x8ed0c6), sun: 1.3, caustic: 0.95, shafts: 1.35, ambient: 1.12, glow: 0, snow: 0.9,
     sand: [0.74, 0.69, 0.56], rock: [0.58, 0.53, 0.49],
     // Stepped ledges and boulder slopes cut by sand gutters; the reef climbs in terraces to either side of the route.
@@ -116,7 +116,7 @@ export const zone = {
   // and the whole seabed read as a dark slab; the props' skin carries the colour instead)
   life: [0.5, 0.36],
   hud: 'reefs',
-  table: { cover: 3, target: 15, lat: 40, list: [
+  table: { cover: 3, target: 16, lat: 24, list: [
     ['oldWife', 5, 30], ['seaSweep', 5, 30], ['zebraFish', 4, 40], ['magpiePerch', 3.5, 45], ['senatorWrasse', 4, 40], ['leatherjacket', 3.5, 45],
     ['blueGroper', 2.6, 80], ['harlequinFish', 2, 80], ['blueDevil', 2.5, 60], ['boarfish', 2, 80], ['bullseye', 3, 50],
     ['giantCuttle', 2.5, 70], ['portJackson', 2.2, 80], ['weedyDragon', 1.6, 90], ['leafyDragon', 1.4, 110], ['smoothRay', 1.4, 120],
@@ -161,12 +161,13 @@ export const zone = {
   audio: { fam: 'forest', profile: { kelp: 0.45, shrimp: 0.55, wash: 1.2, chorus: 0.3 } },
   // far field: kelp-topped rock, sponge-crowned bommies and bare outcrops out to the visibility
   far(kit) {
-    const { K, rock: r, coral: c, cold: cc, kelp: kp, rockTint } = kit;
-    return { capK: 0.8, swayLow: true, in: [5, 15], cell: 5, dens: 2.3, floor: 0.3, maxSlope: 0.5, loD: 10,
+    const { K, rock: r, coral: c, kelp: kp, rockTint } = kit;
+    // (coarse twins at the default 20 m: this water is clear enough near the lens that boxes and planks showed at 10 m)
+    return { capK: 0.8, swayLow: true, in: [9, 18], cell: 5, dens: 2.3, floor: 0.3, maxSlope: 0.5,
       far: [K(3, r.pile, [1.1, 2.0], { tint: rockTint(KEY, 1.1), big: 2.2 }), K(2, r.outcrop, [1.0, 1.7], { tint: rockTint(KEY, 1.1) }), K(1.5, c.softRock, [1.0, 1.6])],
       kinds: [
         K(3, kp.turfRock, [0.8, 1.7], { n: [1, 3] }), K(2.5, c.softRock, [0.8, 1.5], { n: [1, 3] }), K(2, r.pile, [0.8, 1.7], { tint: rockTint(KEY, 1.1), big: 2.2 }),
-        K(2, r.rock, [0.7, 1.8], { tint: rockTint(KEY, 1.1) }), K(1.5, cc.sponge, [0.8, 1.5], { n: [2, 4] }), K(2, kp.under, [0.8, 1.3], { sway: true, n: [2, 5], lowSkip: true }),
+        K(2, r.rock, [0.7, 1.8], { tint: rockTint(KEY, 1.1) }),
         K(1.2, c.fan, [0.8, 1.4], { sway: true, lowSkip: true, n: [1, 3] }), K(1, r.outcrop, [0.8, 1.4], { tint: rockTint(KEY, 1.1) }),
       ] };
   },

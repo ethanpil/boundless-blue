@@ -11,9 +11,9 @@ export default function pack(kit) {
         [0, 0.035, 0.05, 0.05, 0.06, 0.07, 0.066, 0.052, 0.03, 0],
         [0, 0.055, 0.085, 0.08, 0.125, 0.155, 0.145, 0.11, 0.06, 0]),
       squid: { eyeT: 0.11, eyeR: 0.026, armLen: 0.22, armR: 0.016, spread: 0.1, skirt: { t0: 0.2, t1: 0.985, h: 0.04 } },
-      col: C(0x7c5e48, 0xdccbb2, 0x33221a, 0x9c826a, 0xeadcc4, 0x40c890), pat: [30, 5, 1], pat2: [3, 9, 0.2], cs: [-0.3, 0.2], iris: 0.9,
+      col: C(0x9a6a48, 0xe6d6ba, 0x452a1c, 0xb89474, 0xf0e2c8, 0xb47a52), pat: [30, 5, 1], pat2: [3, 9, 0.2], cs: [-0.3, 0.2], iris: 0.9,
       mot: { mode: 5, amp: 0.5, beat: 0.6, idle: 0.6 }, sheen: 0.25,
-      beh: { kind: 'hover', n: [1, 3], speed: [0.05, 0.25], zone: 'floor', alt: [0.3, 1.2], spread: 3 }, size: [0.4, 0.6], interest: 0.75,
+      beh: { kind: 'hover', n: [1, 3], speed: [0.05, 0.25], zone: 'floor', alt: [0.3, 1.2], spread: 3 }, size: [0.5, 0.75], interest: 0.75,
     }),
     // ---- reef fishes
     // old wife (Enoplosus armatus): deep silver body, bold black bars, two tall dorsal fins
@@ -112,8 +112,8 @@ export default function pack(kit) {
       [0, 0.032, 0.046, 0.046, 0.054, 0.062, 0.058, 0.046, 0.027, 0],
       [0, 0.06, 0.092, 0.086, 0.14, 0.175, 0.165, 0.125, 0.066, 0]),
     squid: { display: true, armLen: 0.26, armR: 0.02, spread: 0.42, skirt: { h: 0.05 } },
-    col: C(0xb6aed0, 0xe8e4f0, 0x24142c, 0xc6beea, 0x7a5aa0, 0x60d8ff), pat: [14, 5.5, 0.75], pat2: [3, 14, 0.12], finEdge: 0.85,
-    beh: { n: [2, 3], spread: 1.2, alt: [0.3, 0.7] }, size: [0.62, 0.85], interest: 0.95,
+    col: C(0xc0b6dc, 0xeeeaf6, 0x2c1a36, 0xd0c8f0, 0x8a68b0, 0xa890e0), pat: [14, 5.5, 0.75], pat2: [3, 14, 0.12], finEdge: 0.85,
+    beh: { n: [2, 3], spread: 1.2, alt: [0.3, 0.7] }, size: [0.8, 1.0], interest: 0.95,
   });
   // ---- sea dragons (plan 'seadragon'; stiff body, swaying leaves: motion mode 7)
   const DRAGON = { plan: 'seadragon', det: 1, finEdge: 0.4, finRays: 0.7, iris: 0.6, glowMode: 0, glow: 0, sheen: 0.12, rough: 0.5,
