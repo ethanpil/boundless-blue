@@ -598,7 +598,7 @@ function* seahorseStage(form) {
       setC(o, mixC(F.horse, fin, v)); o[6] = wG; o[7] = v;
     }));
   }
-  return S.done({ kind: 'seahorse', tgt: [gx + 0.006, GRIP_Y + 0.017, zf], top: FAN_TOP + 0.02 });
+  return S.done({ kind: 'seahorse', tgt: [gx + 0.006, GRIP_Y - 0.014, zf], top: FAN_TOP + 0.02 });
 }
 
 const TPL = new Map();
