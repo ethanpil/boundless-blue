@@ -521,7 +521,7 @@ function* layoutB(ctx) {
     const x = pc.x(s) + (rng() - 0.5) * 2 * Math.pow(rng(), 1.1) * 34, r = 1.5 + rng() * 3.5;
     if (galLava(g, x, s) < 0.6) continue;
     const tf = galTurf(g, x, s);
-    decalDisc(dec, fs, ctx, x, s, r, r * (0.5 + rng() * 0.5), rng() * TAU, tf > 0.15 ? pick(rng, [[0.1, 0.24, 0.07], [0.14, 0.28, 0.08]]) : tf < -0.15 ? [0.3, 0.09, 0.1] : pick(rng, [[0.42, 0.18, 0.26], [0.36, 0.14, 0.24]]), 3, 0.5, 5, 18);
+    decalDisc(dec, fs, ctx, x, s, r, r * (0.5 + rng() * 0.5), rng() * TAU, tf > 0.15 ? pick(rng, [[0.1, 0.24, 0.07], [0.14, 0.28, 0.08]]) : tf < -0.15 ? [0.3, 0.09, 0.1] : pick(rng, [[0.27, 0.14, 0.2], [0.23, 0.12, 0.19]]), 3, 0.5, 5, 18); // (a dull mauve: as a bright pink these films read as plastic sheets)
   }
   const extra = [], dm = dec.vc ? builderMesh(dec, NBMAT.decal, null, 'mid') : null;
   if (dm) { dm.renderOrder = 1; extra.push(dm); }
