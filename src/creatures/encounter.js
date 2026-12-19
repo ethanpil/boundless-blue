@@ -3,7 +3,7 @@
 // stay precise no matter how far the journey has gone.
 import * as THREE from 'three';
 import { mulberry32 } from '../noise.js';
-import { buildSpecies, hasSpeck, levelOf } from './build.js';
+import { buildSpecies, hasSpeck, hasCard, levelOf } from './build.js';
 import './plans/index.js'; // body plans added by modules (registerPlan)
 import { interestOf } from './species.js';
 import { Obstacles } from '../obstacles.js';
@@ -58,6 +58,9 @@ const packBend = (b, t, v) => (Math.round(clamp(b * 40.4254, -127, 127)) + 127) 
 
 // ---------- LRU geometry cache (CPU arrays persist; GPU buffers freed when unused) ----------
 const geoKey = (sp, lod) => (lod ? sp.key + '|' + lod : sp.key);
+// The card (LOD -4, build.js buildCard) takes over from the speck where a body is shorter than 1/CARD_* of its distance:
+// about 8 px long at 720p on low, 5 px on medium; in the background on high and ultra, 3-5 px.
+const CARD_LOW = 80, CARD_MED = 140, CARD_HIGH = 200;
 export class GeoCache {
   constructor(cap = 40) { this.map = new Map(); this.cap = cap; }
   has(sp, lod = 0) { return this.map.has(geoKey(sp, lod)); }
@@ -118,6 +121,8 @@ export class GeoCache {
     if (this.map.size <= this.cap) return;
     // unused coarse / twin levels go first: a species' level 0 also carries its triangle count for the director's group
     // sizes (background life builds many coarse levels; evicting level 0 for them shrank the near schools)
+    // (cards before the other coarse levels: 20 triangles, rebuilt in microseconds where an encounter wants one)
+    for (const [k, e] of this.map) { if (this.map.size <= this.cap) return; if (e.refs === 0 && k.endsWith('|-4')) this.map.delete(k); }
     for (const [k, e] of this.map) { if (this.map.size <= this.cap) return; if (e.refs === 0 && k.includes('|')) this.map.delete(k); }
     for (const [k, e] of this.map) { if (this.map.size <= this.cap) break; if (e.refs === 0) this.map.delete(k); }
   }
@@ -189,7 +194,7 @@ export class Encounter {
     const aCol = mk('aCol'), aCol2 = mk('aCol2'), aPat = mk('aPat'), aPat2 = mk('aPat2'), aMot = mk('aMot');
     const aVar = mk('aVar'), aVar2 = mk('aVar2');
     this.aAnim = mk('aAnim'); this.aAnim.setUsage(THREE.DynamicDrawUsage);
-    this.geo = geo; this.lod = 0; this.lodGeo = [null, null, null, geo]; this.lodEntry = [null, null, null, this.entry]; // LOD -3..0
+    this.geo = geo; this.lod = 0; this.lodGeo = [null, null, null, null, geo]; this.lodEntry = [null, null, null, null, this.entry]; // LOD -4..0
     this.instAttrs = [aCol, aCol2, aPat, aPat2, aMot, aVar, aVar2];
     this.tris = this.entry.tris * n;
     const mat = sp.translucent ? sys.mats.jelly : sys.mats.opaque;
@@ -2732,8 +2737,9 @@ export class Encounter {
     // Low tier: by apparent size (length / distance of the group's nearest point): LOD -1 below 1/10 rad (31 px long at
     // 360p; 1/6 rad for detail-2 species, whose level -1 is still ~1k triangles; at most 48 m), -2 (fish-like plans with
     // a coarser level) below 1/24 rad. Low and medium: the speck mesh (LOD -3, fish-like plans) below 1/48 rad (low) or
-    // 1/80 rad (medium), a few pixels long. Finer levels come back at 0.85 of their distance (medium keeps the 8 m band
-    // of level 0). High and ultra: level 0 within 48 m, as before.
+    // 1/80 rad (medium), a few pixels long; the card (LOD -4, 20 triangles: buildCard) below 1/80 rad (low) or 1/140 rad
+    // (medium). Finer levels come back at 0.85 of their distance (medium keeps the 8 m band of level 0). High and
+    // ultra: level 0 within 48 m, as before.
     const ts = this.sys.tierScale, L = this.baseSize, cur = this.lod;
     let want, d = this.dist, twin0 = 0;
     if (ts >= 1) want = d > 48 ? -1 : d < 40 ? 0 : cur;
@@ -2744,16 +2750,22 @@ export class Encounter {
       // members in view that want level 0 are drawn at level 0 by the twin mesh, and the rest of the group takes its
       // level from its nearest other member in view (the group's nearest point kept 300 sardines at level 0)
       if (low && this.n >= 3) { twin0 = t0; this._nearTick(c, t0); d = this.lodD; }
-      const t2 = fish ? L * (low ? 48 : 80) : 1e9;
-      const lv = d > t2 ? -3 : d > t1 ? -2 : d > t0 ? -1 : 0;
-      want = lv <= cur ? lv : d < (cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : low ? t0 * 0.85 : t0 - 8) ? lv : cur;
+      const t2 = fish ? L * (low ? 48 : 80) : 1e9, t3 = fish && hasCard(sp) ? L * (low ? CARD_LOW : CARD_MED) : 1e9;
+      const lv = d > t3 ? -4 : d > t2 ? -3 : d > t1 ? -2 : d > t0 ? -1 : 0;
+      want = lv <= cur ? lv : d < (cur === -4 ? t3 * 0.85 : cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : low ? t0 * 0.85 : t0 - 8) ? lv : cur;
     }
-    if (want !== this.lod && !this._lodSet(want)) this.sys.wantLod(sp, want);
+    if (want !== this.lod && !this._lodSet(want)) {
+      // cards and specks build in well under 0.1 ms: on the spot, no idle queue. A finer level that is not built yet
+      // is queued, and a group leaving the card shows the speck meanwhile: never a card at close range (a group round
+      // the camera with no member in view sits at the card; a turn of the view brings members in at a few metres)
+      if (want <= -3) { this.sys.cache.prebuild(sp, want); this._lodSet(want); }
+      else { this.sys.wantLod(sp, want); if (this.lod === -4) { this.sys.cache.prebuild(sp, -3); this._lodSet(-3); } }
+    }
     if (!twin0) this._nearTick(c, 0);
   }
   // switch the main mesh to level `want` if its geometry is built (false: not built yet)
   _lodSet(want) {
-    const sp = this.sp, cache = this.sys.cache, k = want + 3;
+    const sp = this.sp, cache = this.sys.cache, k = want + 4;
     if (!this.lodGeo[k] && cache.has(sp, want)) { this.lodEntry[k] = cache.acquire(sp, want); this.lodGeo[k] = this._makeGeo(this.lodEntry[k]); }
     if (!this.lodGeo[k]) return false;
     this.mesh.geometry = this.lodGeo[k];
@@ -3332,19 +3344,22 @@ export class Encounter {
     const t0 = low ? Math.min(48, L * ((sp.det ?? 1) >= 2 ? 6 : 10)) : 48;
     const t1 = low && fish && levelOf(sp, -2) < levelOf(sp, -1) ? L * 24 : 1e9;
     const t2 = fish ? L * (low ? 48 : ts < 1 ? 80 : 120) : 1e9; // (high / ultra: the speck where it is a few pixels long)
-    const lv = d > t2 ? -3 : d > t1 ? -2 : d > t0 ? -1 : 0;
-    const want = lv <= cur ? lv : d < (cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : t0 * 0.85) ? lv : cur;
+    const t3 = fish && hasCard(sp) ? L * (low ? CARD_LOW : ts < 1 ? CARD_MED : CARD_HIGH) : 1e9; // (and the card below that)
+    const lv = d > t3 ? -4 : d > t2 ? -3 : d > t1 ? -2 : d > t0 ? -1 : 0;
+    const want = lv <= cur ? lv : d < (cur === -4 ? t3 * 0.85 : cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : t0 * 0.85) ? lv : cur;
     if (want === cur || this._lodSet(want)) return;
+    if (want <= -3) { this.sys.cache.prebuild(sp, want); if (this._lodSet(want)) return; } // (cards and specks: under 0.1 ms)
     // (one coarse level a frame may be built on the spot: a ray swimming nearer stayed a speck until idle time came)
     if (want < 0 && this.sys.bgBuild > 0) { this.sys.bgBuild--; this.sys.cache.prebuild(sp, want); if (this._lodSet(want)) return; }
     this.sys.wantLod(sp, want);
-    if (want < cur) for (let l = want - 1; l >= (fish ? -3 : -1); l--) if (this._lodSet(l)) return;
+    if (cur === -4 && want > -3) { this.sys.cache.prebuild(sp, -3); this._lodSet(-3); return; } // (never a card at close range)
+    if (want < cur) for (let l = want - 1; l >= (t3 < 1e9 ? -4 : fish ? -3 : -1); l--) if (this._lodSet(l)) return;
   }
 
   dispose() {
     const sys = this.sys;
     sys.world.remove(this.mesh);
-    for (let k = 0; k < 4; k++) if (this.lodGeo[k]) sys.cache.release(this.lodEntry[k], this.lodGeo[k]);
+    for (let k = 0; k < 5; k++) if (this.lodGeo[k]) sys.cache.release(this.lodEntry[k], this.lodGeo[k]);
     this.mesh.dispose();
     if (this.nearMesh) {
       if (this.nearCount) sys.nearActive--;

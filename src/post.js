@@ -26,7 +26,7 @@ function rt(w, h, opts = {}) {
 export class Post {
   constructor(renderer, scene, camera, opts = {}) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
-    this.opts = Object.assign({ msaa: 4, shaftDiv: 2, shaftSteps: 24, ao: false, fxaa: false, aoSamples: 12, bloomStart: 0 }, opts);
+    this.opts = Object.assign({ msaa: 4, shaftDiv: 2, shaftSteps: 24, ao: false, fxaa: false, aoSamples: 12, bloomStart: 0, sharpen: 1 }, opts);
     this.params = { shafts: 1, depth: 10, exposure: 1, softStart: 12, softEnd: 70, focus: 12, aperture: 1.8, night: 0 };
     this.bloomStart = this.opts.bloomStart;
     this.aoTarget = this.opts.ao ? 1 : 0; this.aoAmt = this.aoTarget;
@@ -255,7 +255,7 @@ export class Post {
         tSoftA: { value: null }, tAO: { value: null }, uFocus: { value: 12 }, uAperture: { value: 1.8 }, uNight: { value: 0 },
         uTexel: { value: new THREE.Vector2() }, uAOTexel: { value: new THREE.Vector2() },
         uShaftTexel: { value: new THREE.Vector2() }, uExposure: { value: 1 }, uTime: { value: 0 }, uAspect: { value: 1 },
-        uFxaa: { value: this.opts.fxaa ? 1 : 0 }, uAOAmt: { value: 0 },
+        uFxaa: { value: this.opts.fxaa ? 1 : 0 }, uAOAmt: { value: 0 }, uSharp: { value: 0 },
         uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
         uWbNear: { value: new THREE.Vector3(1, 1, 1) }, uWbFar: { value: new THREE.Vector3(1, 1, 1) },
       }),
@@ -289,6 +289,26 @@ export class Post {
           return c + uSunColor * uSunScatter * 0.05 * s2 * s2 * s;
         }
         float luma(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return l / (1.0 + l); }
+        // Sharpen on upscale (uSharp > 0 only while the canvas has fewer pixels than the screen shows, see setSize):
+        // robust contrast-adaptive sharpening as in FidelityFX FSR 1 (RCAS), five taps: the pixel and its four
+        // neighbours. The lobe is limited so nothing overshoots, which also keeps it weak on hard edges and noise-free
+        // in flat water. The HDR scene is compressed by its brightest channel for the filter and expanded after.
+        uniform float uSharp;
+        vec3 shIn(vec3 c) { c = max(c, 0.0); return c / (1.0 + max(c.r, max(c.g, c.b))); }
+        vec3 rcas(vec3 e, vec3 b, vec3 d, vec3 f, vec3 h) {
+          e = shIn(e); b = shIn(b); d = shIn(d); f = shIn(f); h = shIn(h);
+          vec3 mn4 = min(min(b, d), min(f, h)), mx4 = max(max(b, d), max(f, h));
+          vec3 lo = max(-min(mn4, e) / (4.0 * mx4 + 1e-4), (1.0 - max(mx4, e)) / (4.0 * mn4 - 4.0));
+          float lobe = max(-0.1875, min(max(lo.r, max(lo.g, lo.b)), 0.0)) * uSharp;
+          // (RCAS's noise guard: a pixel that stands alone against all four neighbours, a snow flake or a glint, gets half)
+          vec3 kL = vec3(0.5, 1.0, 0.5);
+          float bL = dot(b, kL), dL = dot(d, kL), eL = dot(e, kL), fL = dot(f, kL), hL = dot(h, kL);
+          float nz = 0.25 * (bL + dL + fL + hL) - eL;
+          nz = clamp(abs(nz) / (max(max(max(bL, dL), eL), max(fL, hL)) - min(min(min(bL, dL), eL), min(fL, hL)) + 1e-5), 0.0, 1.0);
+          lobe *= 1.0 - 0.5 * nz;
+          vec3 o = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+          return o / max(1.0 - max(o.r, max(o.g, o.b)), 1e-3);
+        }
         float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
         vec3 aces(vec3 x) {
           const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
@@ -312,8 +332,9 @@ export class Post {
             // FXAA-lite on the HDR scene (no MSAA): blend along the local edge direction
             vec3 rgbM = texture2D(tScene, uv).rgb;
             float lM = luma(rgbM);
-            float lN = luma(texture2D(tScene, uv + vec2(0.0, uTexel.y)).rgb), lS = luma(texture2D(tScene, uv - vec2(0.0, uTexel.y)).rgb);
-            float lE = luma(texture2D(tScene, uv + vec2(uTexel.x, 0.0)).rgb), lW = luma(texture2D(tScene, uv - vec2(uTexel.x, 0.0)).rgb);
+            vec3 rgbN = texture2D(tScene, uv + vec2(0.0, uTexel.y)).rgb, rgbS = texture2D(tScene, uv - vec2(0.0, uTexel.y)).rgb;
+            vec3 rgbE = texture2D(tScene, uv + vec2(uTexel.x, 0.0)).rgb, rgbW = texture2D(tScene, uv - vec2(uTexel.x, 0.0)).rgb;
+            float lN = luma(rgbN), lS = luma(rgbS), lE = luma(rgbE), lW = luma(rgbW);
             float lMin = min(lM, min(min(lN, lS), min(lE, lW))), lMax = max(lM, max(max(lN, lS), max(lE, lW)));
             col = rgbM;
             if (lMax - lMin > max(0.03, lMax * 0.12)) {
@@ -325,12 +346,20 @@ export class Post {
               float lB = luma(Bc);
               col = (lB < lMin || lB > lMax) ? A : Bc;
             }
+            if (uSharp > 0.001) col = rcas(col, rgbN, rgbW, rgbE, rgbS); // (the same four taps: no extra reads)
           } else {
             // subtle radial chromatic aberration (housing port)
             vec2 ca = cc * r2 * 0.012;
+            vec3 mid = texture2D(tScene, uv).rgb;
             col.r = texture2D(tScene, uv - ca).r;
-            col.g = texture2D(tScene, uv).g;
+            col.g = mid.g;
             col.b = texture2D(tScene, uv + ca).b;
+            if (uSharp > 0.001) {
+              // (the filter runs on the unshifted taps; its change is added to the aberrated colour)
+              vec3 sN = texture2D(tScene, uv + vec2(0.0, uTexel.y)).rgb, sS = texture2D(tScene, uv - vec2(0.0, uTexel.y)).rgb;
+              vec3 sE = texture2D(tScene, uv + vec2(uTexel.x, 0.0)).rgb, sW = texture2D(tScene, uv - vec2(uTexel.x, 0.0)).rgb;
+              col = max(col + rcas(mid, sN, sW, sE, sS) - mid, 0.0);
+            }
           }
           // a NaN/Inf scene pixel (phone GPUs) would show as a black block: use the blurred surroundings instead
           if (!(col.r < 1e4 && col.g < 1e4 && col.b < 1e4 && col.r >= 0.0 && col.g >= 0.0 && col.b >= 0.0)) {
@@ -496,6 +525,14 @@ export class Post {
     for (let i = 0; i < 6; i++) { mw = Math.max(1, Math.ceil(mw / 2)); mh = Math.max(1, Math.ceil(mh / 2)); this.mips.push(rt(mw, mh)); }
     this.w = w; this.h = h;
     this.compMat.uniforms.uAspect.value = w / h;
+    // Sharpen on upscale: the canvas is stretched to the screen by the browser (bilinear) whenever its pixel ratio is
+    // below the screen's (a tier's DPR cap, or the adaptive resolution stepping down). The composite then sharpens
+    // (rcas above): off at 1:1, growing with the deficit, at its most from half the screen's linear resolution down.
+    // opts.sharpen (0..1, ?sharpen=0 turns it off) scales it.
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const deficit = 1 - this.renderer.getPixelRatio() / dpr;
+    this.sharp = Math.max(0, Math.min(0.9, (deficit - 0.02) * 1.9)) * Math.max(0, Math.min(1, this.opts.sharpen ?? 1));
+    this.compMat.uniforms.uSharp.value = this.sharp;
   }
 
   // White-balance gains against the water's colour cast (luminance kept), for near subjects and for the open water.
