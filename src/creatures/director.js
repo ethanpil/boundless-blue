@@ -375,7 +375,8 @@ export class Director {
       this.poiDone.set(key, p.s);
       if (sys.enc.length > sys.maxEnc - 4) continue;
       const cd = this.poiCool || (this.poiCool = {}); // the same kind of set piece at most every ~35 s
-      if ((cd[p.type] ?? -1e9) > this.clock - (p.type === 'brine-pool' || p.type === 'ledge' ? 45 : p.type === 'anemone' ? 5 : 25)) continue;
+      // --- brinepool --- a POI may set its own gap to the last set piece of its type (data.cd, seconds)
+      if ((cd[p.type] ?? -1e9) > this.clock - (p.data && p.data.cd !== undefined ? p.data.cd : p.type === 'brine-pool' || p.type === 'ledge' ? 45 : p.type === 'anemone' ? 5 : 25)) continue;
       if (this.setPiece(p, c)) { cd[p.type] = this.clock; return true; } // at most one set piece per tick
     }
     return false;
