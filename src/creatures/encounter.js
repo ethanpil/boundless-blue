@@ -634,7 +634,12 @@ export class Encounter {
       const spread = beh.spread ?? 4;
       for (let i = 0; i < n; i++) {
         const [x, z] = this._spaced(i, () => { const a = rng() * TAU, r = Math.sqrt(rng()) * spread; return [x0 + Math.cos(a) * r, z0 + Math.sin(a) * r * 1.3]; }, this.SZ[i] * 0.45, this.SZ[i] * 1.08 + 0.02, P, 3);
-        P[i * 3] = x; P[i * 3 + 1] = sh.floorAt(x, -(z + this.anchorZ)) + 0.006 * this.SZ[i]; P[i * 3 + 2] = z;
+        let bx = x, bz = z, by = this._bedY(i, x, z);
+        if (beh.high) for (let t = 0; t < 6; t++) { // feather stars: the highest of a few spots (a coral head, a rock)
+          const a = rng() * TAU, r = Math.sqrt(rng()) * spread, cx = x0 + Math.cos(a) * r, cz = z0 + Math.sin(a) * r * 1.3, cy = this._bedY(i, cx, cz);
+          if (cy > by) { bx = cx; bz = cz; by = cy; }
+        }
+        P[i * 3] = bx; P[i * 3 + 1] = by; P[i * 3 + 2] = bz;
         const h = rng() * TAU; F[i * 3] = Math.sin(h); F[i * 3 + 2] = Math.cos(h);
       }
     } else if (kind === 'attach') {
@@ -697,7 +702,7 @@ export class Encounter {
         if (worst >= 0.03) continue;
         let l = h2(wx, wz); if (l < 1e-4) { wx = Math.cos(i * 2.4); wz = Math.sin(i * 2.4); l = 1; }
         const k = (0.05 - worst) / l, dx = wx * k, dz = wz * k, o = i * 4, i3 = i * 3;
-        if (this.kind === 'bed') { P[i3] += dx; P[i3 + 2] += dz; P[i3 + 1] = sh.floorAt(P[i3], -(P[i3 + 2] + az)) + 0.006 * this.SZ[i]; }
+        if (this.kind === 'bed') { P[i3] += dx; P[i3 + 2] += dz; P[i3 + 1] = this._bedY(i, P[i3], P[i3 + 2]); }
         else { SL[o] += dx; SL[o + 2] += dz; SL[o + 1] = sh.floorAt(SL[o], -(SL[o + 2] + az)) - (this.kind === 'colony' ? 0.02 : 0); }
         moved = true;
       }
@@ -1105,6 +1110,11 @@ export class Encounter {
     else if (zone === 'surface') y = this.sp.beh.skim ? -0.2 - this.baseSize * 0.035 + wh * 0.1 : -1.0 - this.baseSize * 0.3 + wh * 0.5;
     else if (zone === 'ceiling') y = ce - this.alt + wh;
     else y = sh.pathY(s) + this.lh + wh;
+    const air = this.sp.beh.air;
+    if (air && ce >= 0) { // air breathers (sea snakes): once every `air` seconds up to the surface at 0.45 m/s, a breath, and back down
+      const D = this.surfY - y, tu = Math.min(D / 0.45, air * 0.3), t = (this.age + this.uid * 17) % air; // (a fixed period: the phase never jumps)
+      if (D > 0 && t < 2 * tu + 4) y += D * Math.min(1, t / tu, (2 * tu + 4 - t) / tu);
+    }
     const lo = fl + this.mFloor + this.R0(), hi = Math.min(ce - this.mCeil, this.surfY) - this.R0() * 0.5;
     a[0] = hi > lo ? clamp(y, lo, hi) : (lo + hi) * 0.5;
   }
@@ -2399,6 +2409,21 @@ export class Encounter {
     for (let j = 0; j < this.n; j++) if (j !== i && h2(SL[j * 4] - x, SL[j * 4 + 2] - z) < gap) return true;
     return false;
   }
+  // Seat of a bed animal at (x, z): the floor, or with beh.high (feather stars) the top of a rock or coral head
+  // standing there (fixed obstacles only, up to 3 m above the floor: see _obsTop).
+  _bedY(i, x, z) {
+    const s = -(z + this.anchorZ), reg = this.sys.env && this.sys.env.obstacles;
+    let y = this.sys.shape.floorAt(x, s);
+    if (this.sp.beh.high && reg && reg.count) {
+      reg.query(x, s, 1, _q);
+      let m = 0;
+      for (let j = 0; j < _q.length; j++) if (!_q[j].sur) _q[m++] = _q[j];
+      _q.length = m;
+      const top = this._obsTop(x, y + 0.6, z, 0, _q); // (+0.6: a table or ledge whose underside is that far up still counts)
+      if (top > y) y = top + Math.min(0.06, 0.04 * (top - y)); // (the fitted capsule lies a little inside the mesh)
+    }
+    return y + 0.006 * this.SZ[i];
+  }
   // Garden eels / morays: keep burrow bases out of any obstacle (re-run when the registry changes).
   _revalidateBases() {
     const reg = this.sys.env.obstacles, sh = this.sys.shape, SL = this.SL;
@@ -2407,6 +2432,11 @@ export class Encounter {
       const P = this.P;
       for (let i = 0; i < this.n; i++) {
         const x = P[i * 3], z = P[i * 3 + 2], s = -(z + this.anchorZ);
+        if (this.sp.beh.high) { // perched: stays where it is, on top of whatever is there now
+          const y = this._bedY(i, x, z);
+          if (Math.abs(y - P[i * 3 + 1]) > 0.005) { P[i * 3 + 1] = y; this.matrixDirty = true; }
+          continue;
+        }
         reg.query(x, s, 3, _q);
         let inside = false;
         for (const ob of _q) if (Obstacles.dist(ob, x, P[i * 3 + 1], s, null) < this.rbU * this.SZ[i] + 0.02) { inside = true; break; }
