@@ -92,9 +92,12 @@ export default function pack(kit) {
     galHogfish: 'Mexican hogfish', galParrot: 'Bluechin parrotfish', galDamsel: 'Giant damselfish', galShark: 'Galapagos shark',
     galCowray: 'Golden cownose ray', galCrab: 'Sally Lightfoot crab',
   };
-  // every fact: see the Galápagos entries in docs/SOURCES.md (a species without a source has no fact)
+  // NOT on screen yet: these facts were written from search results, and their source pages could not be opened
+  // from the build environment (docs/FACTS_PENDING.md lists the claimed sources). Once a page has been opened and
+  // read, move the entry to a `facts` object returned below and list it in docs/SOURCES.md. The species hook
+  // ignores `pendingFacts`.
   const SALEMA = 'Black-striped salema live only around the Galápagos, where they gather in large schools by day.';
-  const facts = {
+  const pendingFacts = {
     marineIguana: 'Marine iguanas are the only lizards known to forage in the sea; they live off the algae that grow there.',
     iguanaSwim: 'A marine iguana\'s feeding dive usually lasts 5 to 10 minutes; afterwards it warms up again in the sun on the rocks.',
     galPenguin: 'The Galápagos penguin is the most northerly penguin: its range lies on the equator.',
@@ -111,7 +114,7 @@ export default function pack(kit) {
   const diel = { marineIguana: 'sun', iguanaSwim: 'sun', galPenguin: 'sun', galSeaLion: 'sun', galSalema: 'day', galSalemaRun: 'day', galSurgeon: 'day',
     galKingAngel: 'day', galHogfish: 'day', galParrot: 'day', galDamsel: 'day' };
   return {
-    species, names, facts, diel,
+    species, names, pendingFacts, diel,
     families: { galapagos: ['Wrasse', 'Damselfish', 'Grunt', 'Hawkfish', 'Blenny', 'Snapper', 'Chub', 'Goby'] },
     turn: [['galSeaLion', [2.4, 2.2, 1.8, 0.8]], ['galPenguin', [2.2, 0.6, 0.5, 0.7]], ['galShark', [1.5, 2.0, 0.3, 0.4]],
       ['galCowray', [1.2, 0.3, 0.1, 0.75]], ['iguanaSwim', [2.0, 2.2, 0.3, 0.2]]],

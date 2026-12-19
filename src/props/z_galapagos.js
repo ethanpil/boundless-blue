@@ -135,8 +135,11 @@ function initGal(tier) {
   G.grit = [0, 1].map((i) => { const t = pebblePatch(8970 + i, { n: 16, r: 0.5, size: 0.05 + i * 0.02, flat: 0.5, col: [0.16, 0.15, 0.15], growth: 0.3, mode: 6.2 + i * 0.3 }); t.solid = false; return t; });
   return G;
 }
-// Facts shown on screen: each from a page that was opened and read (docs/SOURCES.md); null = name only.
-const FACT = {
+// Facts shown on screen (FACT): none yet. The drafted ones below were written from search results, and their
+// source pages could not be opened from the build environment (docs/FACTS_PENDING.md lists the claimed sources).
+// Once a page has been opened and read, move the entry into FACT and list it in docs/SOURCES.md.
+const FACT = {};
+const PENDING_FACT = {
   pencil: 'This pencil urchin lives around the Galápagos, Cocos and Clipperton; it was once counted as the same species as its mainland relative.',
   green: null,
   star: 'The chocolate chip star of the eastern Pacific is the only species in its genus.',
@@ -147,7 +150,7 @@ const FACT = {
   lettuce: 'Sea lettuce is by far the most abundant seaweed of the shallow Galápagos shore, and grazers find it very palatable.',
   fan: null, crust: null, arch: null, surge: null, rock: null,
 };
-export const GAL_FACTS = FACT;
+export const GAL_FACTS = FACT, GAL_PENDING_FACTS = PENDING_FACT;
 
 function providers(provide) {
   provide(KEY, 'galRock', 8, (seg, k, tier) => gridded(rockJob(tiered(ROCKS[(k + (seg.seed >>> 5)) % ROCKS.length], tier), segSeed(seg, k, 0x7feb352d))), 2);

@@ -33,3 +33,32 @@ These were removed from the pack by their author; the wordings are kept here.
 | `thresher` | Pelagic threshers hunt sardines with overhead slaps of the tail, hard enough to stun or kill several fish at once. | ncbi.nlm.nih.gov/pmc/articles/PMC3707734/ |
 | `reefSharkWall` | By day, hundreds of grey reef sharks rest together in the current of a reef pass at Fakarava; at night they hunt. | nationalgeographic.com/animals/article/world-highest-concentration-gray-reef-sharks |
 | `mantaLamp` | At night, lights draw in plankton, and mantas come to feed on it. | en.wikipedia.org/wiki/Manta_ray_night_dive |
+
+## Galápagos (`src/creatures/packs/galapagos.js`, `src/props/z_galapagos.js`)
+
+Species (`pendingFacts` in the pack):
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `marineIguana` | Marine iguanas are the only lizards known to forage in the sea; they live off the algae that grow there. | nhm.ac.uk/discover/shrinking-galapagos-marine-iguanas.html |
+| `iguanaSwim` | A marine iguana's feeding dive usually lasts 5 to 10 minutes; afterwards it warms up again in the sun on the rocks. | whoi.edu/ocean-learning-hub/multimedia/gobble-gobble/ |
+| `galPenguin` | The Galápagos penguin is the most northerly penguin: its range lies on the equator. | en.wikipedia.org/wiki/Galapagos_penguin |
+| `galSeaLion` | Galápagos sea lions feed mostly on sardines, and sometimes travel 10 to 15 km from the coast to hunt. | en.wikipedia.org/wiki/Gal%C3%A1pagos_sea_lion |
+| `galSalema`, `galSalemaRun` | Black-striped salema live only around the Galápagos, where they gather in large schools by day. | reeflifesurvey.com/species/xenocys-jessiae |
+| `galSurgeon` | The razor surgeonfish was first described from the Galápagos, in 1846; it forms large schools on shallow reefs. | en.wikipedia.org/wiki/Prionurus_laticlavius |
+| `galKingAngel` | Adult king angelfish have been seen cleaning parasites off sharks. | uncertain (Wikipedia or FishBase): find a source before use |
+| `galHogfish` | A Mexican hogfish starts life as a female and later becomes a male; large males grow a hump between the eyes. | en.wikipedia.org/wiki/Mexican_hogfish |
+| `galShark` | Galapagos sharks keep mostly to oceanic islands, where they are often the most abundant shark in shallow water. | floridamuseum.ufl.edu/discover-fish/species-profiles/galapagos-shark/ |
+| `galCowray` | Golden cownose rays are often found in schools. | uncertain: find a source before use |
+| `galCrab` | Sally Lightfoot crabs have been seen picking ticks off marine iguanas. | en.wikipedia.org/wiki/Grapsus_grapsus |
+
+Props (`PENDING_FACT` in `z_galapagos.js`):
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `pencil` (Pencil urchin) | This pencil urchin lives around the Galápagos, Cocos and Clipperton; it was once counted as the same species as its mainland relative. | en.wikipedia.org/wiki/Eucidaris_galapagensis |
+| `star` (Chocolate chip sea star) | The chocolate chip star of the eastern Pacific is the only species in its genus. | en.wikipedia.org/wiki/Nidorellia |
+| `cushion` (Panamic cushion star) | The Panamic cushion star lives on shallow rocky bottoms from the Gulf of California to northern Peru. | en.wikipedia.org/wiki/Pentaceraster_cumingi |
+| `cups` (Orange cup coral) | Orange cup corals carry no symbiotic algae, so they can grow on shaded rock and in caverns. | en.wikipedia.org/wiki/Orange_cup_coral |
+| `turf` (Algal turf) | Sea urchins, fishes and marine iguanas are the important grazers of the shallow rocks here. | frontiersin.org/journals/marine-science/articles/10.3389/fmars.2018.00279/full |
+| `lettuce` (Sea lettuce) | Sea lettuce is by far the most abundant seaweed of the shallow Galápagos shore, and grazers find it very palatable. | frontiersin.org/journals/marine-science/articles/10.3389/fmars.2018.00279/full |
