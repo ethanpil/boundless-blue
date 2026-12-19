@@ -2,21 +2,21 @@
 // (See index.js for what a scene module provides.)
 //
 // The subjects are the small stages that props/x_macro.js puts beside the route in reef-like zones ('macro' POIs:
-// a pair of nudibranchs on a sponge mound, a mantis shrimp at its burrow, a pygmy seahorse on a sea fan) and, where
-// there are any, Christmas tree worms on a coral head ('xmas-worms' POIs, props/x_worms.js). Every few minutes, when
-// nothing else has the camera and the craft is not hurrying, the next stage ahead is visited:
+// a pair of nudibranchs on a sponge mound, a mantis shrimp at its burrow, a pygmy seahorse on a sea fan). Every few
+// minutes, when nothing else has the camera and the craft is not hurrying, the next stage ahead is visited:
 //   approach  the craft slows from ~7 m out while the gaze goes to the subject and the lens leaves the route line for
 //             the stage's stand point (CameraDirector.mac: position, a longer lens, a smaller aperture)
 //   hold      8-13 s at the stand point, 0.5-0.8 m from the subject (timed so a mantis shrimp's strike falls in it)
 //   leave     back up to the route; the next visit is 2.5-4.5 min later
-// A 'macro' POI carries its own stand point, which x_macro.js has checked against the props around it; for worms the
-// stand point is worked out here, 1 m back so they stay out, and checked against the obstacle registry.
+// A 'macro' POI carries its own stand point, which x_macro.js has checked against the props around it.
+// Christmas tree worms are not a stage: they pull in when the craft is this close (props/materials.js, sway style 5),
+// so their moment is the 'worms' scene in react.js, which watches the wave from the route.
 // The viewer's own look (drag to look), a zone jump or an overshoot ends the moment at once.
-// Debug: ?event=macro (the next stage of any kind), macro-nudi, macro-mantis, macro-seahorse, macro-worms.
+// Debug: ?event=macro (the next stage of any kind), macro-nudi, macro-mantis, macro-seahorse.
 import { camRequest, easeCam } from './index.js';
 import { Obstacles } from '../../obstacles.js';
 
-const KINDS = { macro: '', 'macro-nudi': 'nudi', 'macro-mantis': 'mantis', 'macro-seahorse': 'seahorse', 'macro-worms': 'worms' };
+const KINDS = { macro: '', 'macro-nudi': 'nudi', 'macro-mantis': 'mantis', 'macro-seahorse': 'seahorse' };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const IDLE = 0, APPROACH = 1, HOLD = 2, LEAVE = 3;
@@ -52,16 +52,6 @@ export default function scene(dir) {
     }
     return true;
   };
-  // a stand point for a subject that brings none of its own (Christmas tree worms): `back` m from it, toward the route
-  // and behind it along the route, a little above
-  const standFor = (p, back) => {
-    const sh = sys.shape, rs = p.s - 0.75 * back, rx = sh.pathX(rs), ry = sh.pathY(rs) - 0.6;
-    let dx = rx - p.x, dy = Math.max(0.3 * back, Math.min(ry - p.y, 0.6 * back)), ds = rs - p.s;
-    const hl = Math.hypot(dx, ds) || 1, hk = Math.sqrt(Math.max(0.01, back * back - dy * dy)) / hl;
-    dx *= hk; ds *= hk;
-    return { sx: p.x + dx, sy: p.y + dy, ss: p.s + ds };
-  };
-
   // the next visitable stage ahead, or null
   const find = (c, want) => {
     const sh = sys.shape, cd = cdOf(), v = cd ? Math.max(0.5, cd.craft.v) : 2, lead = Math.max(6, v * 3);
@@ -69,21 +59,12 @@ export default function scene(dir) {
     sys.env.pois.query(c.s + lead, c.s + lead + 10, q);
     let best = null;
     for (const p of q) {
-      const worms = p.type === 'xmas-worms';
-      if (!worms && p.type !== 'macro') continue;
-      const kind = worms ? 'worms' : p.data && p.data.kind;
-      if (want && kind !== want) continue;
+      if (p.type !== 'macro') continue;
+      const d = p.data, kind = d && d.kind;
+      if (!d || (want && kind !== want)) continue;
       const id = p.type + ':' + Math.round(p.x * 2) + ':' + Math.round(p.s * 2);
       if (done.has(id) || (best && p.s >= best.p.s)) continue;
-      let st;
-      if (worms) {
-        if (Math.abs(p.x - sh.pathX(p.s)) > REACH + 0.9 || p.y > sh.pathY(p.s) - 1.2) continue;
-        st = standFor(p, 1.0);
-        st.tx = p.x; st.ty = p.y; st.ts = p.s; st.fov = FOV; st.period = 0;
-      } else {
-        const d = p.data;
-        st = { sx: d.sx, sy: d.sy, ss: d.ss, tx: d.tx, ty: d.ty, ts: d.ts, fov: d.fov || FOV, period: d.period || 0, at: d.at || 0, ph: d.ph || 0, orb: d.orb || null };
-      }
+      const st = { sx: d.sx, sy: d.sy, ss: d.ss, tx: d.tx, ty: d.ty, ts: d.ts, fov: d.fov || FOV, period: d.period || 0, at: d.at || 0, ph: d.ph || 0, orb: d.orb || null };
       if (Math.abs(st.sx - sh.pathX(st.ss)) > REACH || st.ss < c.s + lead - 1) continue;
       if (!fanClear(st.sx, st.sy, st.ss)) { done.set(id, dir.clock); continue; }
       best = { p, id, st };
