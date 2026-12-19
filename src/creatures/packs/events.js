@@ -40,11 +40,7 @@ export default function pack(kit) {
       mantaLamp: merge(S.manta, { beh: { n: [1, 1], speed: [0.9, 1.3] }, size: [1.45, 1.8], hl: false, interest: 1.2 }),
     },
     names: { thresher: 'Pelagic thresher shark', reefSharkWall: 'Grey reef shark', herring: 'Pacific herring', mantaLamp: 'Reef manta ray' },
-    facts: {
-      thresher: 'Pelagic threshers hunt sardines with overhead slaps of the tail, hard enough to stun or kill several fish at once.',
-      reefSharkWall: "By day, hundreds of grey reef sharks rest together in the current of a reef pass at Fakarava; at night they hunt.",
-      mantaLamp: 'At night, lights draw in plankton, and mantas come to feed on it.',
-    },
+    facts: {}, // (none yet: an on-screen fact needs a source page that was opened and read)
     diel: { reefSharkWall: 'day' },
     turn: [
       ['thresher', [1.6, 2.0, 1.2, 0.4]],

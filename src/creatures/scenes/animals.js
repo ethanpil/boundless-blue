@@ -639,7 +639,7 @@ class Animals {
     let side = 0;
     for (const k of sh.floorAt(px + 9, s) < sh.floorAt(px - 9, s) ? [1, -1] : [-1, 1]) {
       let ok = true;
-      for (let q = 0; q <= 8 && ok; q++) { // room along the way the ball will travel
+      for (let q = 0; q <= 4 && ok; q++) { // room along the way the ball will travel (40 m; it ends early if that closes)
         const sq = s + q * 10, w = sys.seq.weights(sq)[0];
         if (!force && (w.key !== z.key || w.w < 0.7)) ok = false;
         else if (!this._room(sh.pathX(sq) + k * 5, Math.min(sh.pathY(sq) + 1, -6.5), sq, 6, 6, 4.5)) ok = false;
