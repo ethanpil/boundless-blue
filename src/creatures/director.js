@@ -476,7 +476,10 @@ export class Director {
         this.wfCrowd.start(p, this.rng, k < 0.7 ? 0 : k < 1 ? 1 : k > 1 ? 3 : 2, !d.cam && r() < 0.18);
         return true;
       }
-      default: return eventPiece(this, p, c); // rare wildlife events at pinnacles and the octopus garden (events.js)
+      default:
+        // --- brinepool --- a POI may carry its own cast: data.cast = [[species key, plan overrides, chance], ...]
+        if (p.data && p.data.cast) { let any = false; for (const [k, over, ch] of p.data.cast) if (ch === undefined || r() < ch) any = !!this.spawnAt(k, p, over) || any; return any; }
+        return eventPiece(this, p, c); // rare wildlife events at pinnacles and the octopus garden (events.js)
     }
   }
 
