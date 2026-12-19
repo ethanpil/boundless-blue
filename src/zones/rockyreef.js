@@ -87,12 +87,16 @@ const terr = (h, step) => { const q = h / step, i = Math.floor(q), f = q - i; re
 export const zone = {
   key: KEY,
   biome: {
-    label: 'Southern Reef', camY: -12, clearance: 4, len: [650, 1000], weight: 1.0,
+    // (the lens rides 3.5 m over the route's floor: the small animals that are the point of this reef need it close)
+    label: 'Southern Reef', camY: -12, clearance: 3.5, len: [650, 1000], weight: 1.0,
     // green-blue, clearer than the kelp forest: the colour of the walls should carry 15-20 m
     // (red a little less absorbed than in the kelp forest, or the anemones' pinks and oranges go brown within metres)
-    sigma: [0.088, 0.044, 0.05], lightSigma: [0.037, 0.02, 0.025],
-    deep: C(0x1d6a70), up: C(0x8ed0c6), sun: 1.3, caustic: 0.95, shafts: 1.35, ambient: 1.12, glow: 0, snow: 0.9,
-    sand: [0.74, 0.69, 0.56], rock: [0.58, 0.53, 0.49],
+    // (blue-green, not the kelp forest's green: against green murk the pinks and purples went grey)
+    sigma: [0.086, 0.041, 0.041], lightSigma: [0.037, 0.02, 0.022],
+    deep: C(0x1b6884), up: C(0x8ecfd6), sun: 1.3, caustic: 0.95, shafts: 1.35, ambient: 1.12, glow: 0, snow: 0.9,
+    // (the rock is dark and warm, as under coralline crust and turf: pale rock read as one sand slope with the
+    // gutters, and the bright animals need the dark ground to stand out from)
+    sand: [0.76, 0.71, 0.58], rock: [0.4, 0.32, 0.29],
     // Stepped ledges and boulder slopes cut by sand gutters; the reef climbs in terraces to either side of the route.
     floor(x, s, ad, g, dx) {
       const near = 0.55 + 0.45 * smoothstep(2, 11, ad);
@@ -113,17 +117,19 @@ export const zone = {
     // rock everywhere but the gutters (ledge tops are flat: slope alone would paint them as sand); coralline pink and
     // sponge orange in the rock's own colour; pale shelly sand in the gutters, rippled only there
     floorTint(x, s, nn, T, g) {
-      const gut = rrGutter(x, s) * (1 - smoothstep(0.55, 0.9, rrBench(g, x, s)));
+      // (only the gutter's level bed is sand: coloured by the raw mask, its sloping sides read as dunes)
+      const gut = smoothstep(0.55, 0.9, rrGutter(x, s) * (1 - smoothstep(0.55, 0.9, rrBench(g, x, s))));
       T[7] += (1 - gut) * (0.72 + 0.28 * smoothstep(-0.3, 0.3, nn));
       T[6] = 0.2 + 0.8 * gut;
       const p = smoothstep(0.05, 0.55, nn), q = smoothstep(0.1, 0.6, noise2(x / 4.3, s / 4.3, 847));
-      T[3] += 0.07 * p + 0.05 * q; T[4] += 0.01 * p + 0.02 * q; T[5] += 0.04 * p - 0.01 * q;
+      T[3] += 0.05 * p + 0.04 * q; T[4] += 0.01 * p + 0.015 * q; T[5] += 0.015 * p - 0.01 * q;
       T[0] += 0.05 * gut; T[1] += 0.045 * gut; T[2] += 0.03 * gut;
       // the cover seen from a distance: soft patches a few metres across of coralline pink, sponge orange, ascidian
       // mauve and dark algal turf in the rock's own colour (the props' skin and carpets sit on top of these)
       const c1 = smoothstep(0.12, 0.42, noise2(x / 3.4, s / 3.4, 851)), c2 = smoothstep(0.2, 0.5, noise2(x / 4.1 + 9.5, s / 4.1, 853));
       const c3 = smoothstep(0.22, 0.5, noise2(x / 2.9, s / 2.9 + 5.5, 857)), c4 = smoothstep(0.18, 0.5, noise2(x / 5.3 + 3.5, s / 5.3 + 7.5, 859));
-      T[3] += 0.13 * c1 + 0.2 * c2 + 0.05 * c3 - 0.09 * c4; T[4] += -0.015 * c1 + 0.05 * c2 - 0.045 * c3 - 0.05 * c4; T[5] += 0.045 * c1 - 0.09 * c2 + 0.11 * c3 - 0.085 * c4;
+      // (kept small against the dark rock: at the pale rock's strength the mauve turned whole ledges purple)
+      T[3] += 0.1 * c1 + 0.15 * c2 + 0.03 * c3 - 0.06 * c4; T[4] += -0.01 * c1 + 0.04 * c2 - 0.02 * c3 - 0.035 * c4; T[5] += 0.02 * c1 - 0.06 * c2 + 0.04 * c3 - 0.05 * c4;
       // the segment's rock: limestone country is paler and creamier than granite (props/z_rockyreef.js lithOf)
       if (sv(g, 44) >= 0.5) { T[3] += 0.05; T[4] += 0.042; T[5] += 0.015; }
     },
@@ -189,11 +195,11 @@ export const zone = {
     const { K, rock: r, coral: c, kelp: kp, rockTint } = kit;
     // (coarse twins at the default 20 m: this water is clear enough near the lens that boxes and planks showed at 10 m)
     return { capK: 0.8, swayLow: true, in: [9, 18], cell: 5, dens: 2.3, floor: 0.3, maxSlope: 0.5,
-      far: [K(3, r.pile, [1.1, 2.0], { tint: rockTint(KEY, 1.1), big: 2.2 }), K(2, r.outcrop, [1.0, 1.7], { tint: rockTint(KEY, 1.1) }), K(1.5, c.softRock, [1.0, 1.6])],
+      // (no soft-coral-crowned rock: its pastel crowns sat on the boulders like ice cream, and belong to warm reefs)
+      far: [K(3, r.pile, [1.1, 2.0], { tint: rockTint(KEY, 0.75), big: 2.2 }), K(2, r.outcrop, [1.0, 1.7], { tint: rockTint(KEY, 0.75) }), K(1.5, kp.turfRock, [1.0, 1.6])],
       kinds: [
-        K(3, kp.turfRock, [0.8, 1.7], { n: [1, 3] }), K(2.5, c.softRock, [0.8, 1.5], { n: [1, 3] }), K(2, r.pile, [0.8, 1.7], { tint: rockTint(KEY, 1.1), big: 2.2 }),
-        K(2, r.rock, [0.7, 1.8], { tint: rockTint(KEY, 1.1) }),
-        K(1.2, c.fan, [0.8, 1.4], { sway: true, lowSkip: true, n: [1, 3] }), K(1, r.outcrop, [0.8, 1.4], { tint: rockTint(KEY, 1.1) }),
+        K(3, kp.turfRock, [0.8, 1.7], { n: [1, 3] }), K(1.5, c.sponge, [0.8, 1.5], { n: [2, 4] }), K(1.5, r.algae, [0.8, 1.5], { n: [1, 3] }), K(2.4, r.pile, [0.8, 1.7], { tint: rockTint(KEY, 0.75), big: 2.2 }),
+        K(2, r.rock, [0.7, 1.8], { tint: rockTint(KEY, 0.75) }), K(1.4, r.outcrop, [0.8, 1.4], { tint: rockTint(KEY, 0.75) }),
       ] };
   },
 };
