@@ -1,9 +1,9 @@
 // Brine Pool props (zone pack: src/zones/brinepool.js). A cold seep, lit only by the lamps.
-// Set piece per segment: the brine lake (zones/brinepool.js cuts its basin and bank into the floor). Here: its
-// surface (a level, slowly rolling, mirror-dark sheet with a halocline shimmer where the brine thins at the
-// shore), the mussel bank around it, and the seep life beside it: tubeworm bushes, carbonate ledges and chimlets,
-// white and orange bacterial mats, clam beds, a mound of methane hydrate with ice worms, strings of gas bubbles.
-// The same pieces, smaller, are scattered along the rest of the zone.
+// Set pieces per segment: the brine lakes (zones/brinepool.js cuts their basins and banks into the floor). Here:
+// the surface (a level, mirror-dark sheet with ripples, the far bank mirrored in it and a halocline shimmer where
+// the brine thins at the shore) and the ring of mussels round it; and, along the whole zone, the seep's patch
+// field (zones/brinepool.js seepAt): mussel and clam beds, sheets of white and orange bacterial mat, tubeworm
+// thickets, carbonate pavement with ledges and chimlets, mounds of methane hydrate with ice worms, gas strings.
 // Every chunk the lake reaches builds its own part of the surface and the shore (items are drawn from the lake's
 // own random stream and kept by the chunk they stand in), so slices cull well and the far field's footprint grid
 // sees the brine in each chunk (nothing of the far field stands in the lake).
@@ -14,13 +14,13 @@ import { MAT } from './materials.js';
 import { stoneInto } from './shapes.js';
 import { mulberry32 } from '../noise.js';
 import { pathXAt } from '../zonekit.js';
-import { pathCache, clearBox, SOLID, SOFT, seat, put, setBase, lab, segFor, lowK, upTo, decalDisc, builderMesh, nbFloor, slice } from './nb_common.js';
+import { pathCache, clearBox, SOLID, SOFT, seat, put, setBase, lab, segFor, lowK, upTo, builderMesh, nbFloor, slice } from './nb_common.js';
 import { addStaged, chunkRng } from './nb4_common.js';
 import { initNB2Materials, bubbleMesh } from './nb2_common.js';
-import { brineLakeOf, lakeRad, lakeE, lakePoint, brineLevel } from '../zones/brinepool.js';
+import { brineLakesOf, seepAt, lakeRad, lakeE, lakePoint, brineLevel } from '../zones/brinepool.js';
 
 const KEY = 'brinepool';
-const H = { mat: {}, mussel: [], musselLo: [], bush: [], bushLo: [], slab: [], chim: [], clam: [], mound: [] };
+const H = { mat: {}, mussel: [], musselMid: [], musselLo: [], bush: [], bushLo: [], bushFar: [], slab: [], pave: [], chim: [], clam: [], clamLo: [], mound: [] };
 // names on screen (no facts: none was read for this zone)
 const NAME = {
   lake: 'Brine lake', mussel: 'Seep mussels', bush: 'Seep tubeworms', slab: 'Carbonate ledge', chim: 'Carbonate chimlet',
@@ -74,8 +74,8 @@ function filmMaterial() {
             vec4 m1 = texture2D(uNoiseTex, vec2(0.75 * vWPos.x + 0.625 * vWPos.z, -0.625 * vWPos.x + 0.75 * vWPos.z) / 0.5);
             vec4 m2 = texture2D(uNoiseTex, vec2(0.5 * vWPos.x - 0.875 * vWPos.z, 0.875 * vWPos.x + 0.5 * vWPos.z));
             float shell = smoothstep(0.44, 0.56, m1.g * 0.55 + m2.r * 0.45);
-            vec3 c = mix(vec3(0.03, 0.024, 0.018), diffuseColor.rgb * (0.55 + 0.9 * m2.b), shell) * (0.7 + 0.6 * m1.r);
-            c = mix(c, vec3(0.6, 0.58, 0.52), smoothstep(0.58, 0.74, n.b) * 0.7);
+            vec3 c = mix(vec3(0.03, 0.024, 0.018), diffuseColor.rgb * (0.5 + 0.75 * m2.b), shell) * (0.7 + 0.6 * m1.r);
+            c = mix(c, vec3(0.43, 0.41, 0.36), smoothstep(0.58, 0.74, n.b) * 0.7);
             diffuseColor.rgb = mix(c, vec3(0.46, 0.41, 0.3) * (0.6 + 0.8 * n.b), bpFar * 0.8);   // (at range: the pale band that outlines the lake)
             a = smoothstep(0.25, 0.6, a + (n.r - 0.5) * 0.5 * (1.0 - bpFar));
           } else if (vFx.y < 1.5) {
@@ -95,18 +95,24 @@ function filmMaterial() {
     },
   });
 }
-// The brine surface. Mirror-dark: it reflects the black water above and, near its horizon, the lamp-lit far bank;
-// under the lamps the brine itself shows as a very dark sheet (it is denser and a little turbid), with a crisp
-// sheen from the two lamps rolling on slow waves (wave vectors divide 1024 m; noise periods 8, 2 and 1 m). Where
-// the brine thins at the shore (aDepth = brine depth, 0 at the waterline) it turns clear and the halocline shows:
-// milky streaks wavering over the bottom and a thin bright waterline, which keep a little light at range so the
-// outline of the lake carries. Deeper than ~0.3 m the bottom is hidden.
+// The brine surface: a dark, mirror-like sheet with a sharp shoreline (the plane meets the floor; alpha only
+// softens the last centimetres). It reflects the black water above and, towards the far shore, the lamp-lit bank:
+// aShore = (outward shore direction in render xz, metres inside the shore), so the height at which the mirrored
+// ray crosses the shore is known, and the bank (mussels, then the tubeworm hedge, from one noise read) shows
+// upside down under the far waterline. Under the lamps the brine itself is a dark sheet with slow milky streaks
+// (the interface haze) and a crisp sheen from the two lamps, broken by ripples: two slow swells, rings spreading
+// from the craft's wash and, on medium and up, rings where something touched the surface (hashed 4 m cells, ids
+// wrapped at 1024 m; one touch per 8 s). Where the brine thins at the shore (aDepth = brine depth, 0 at the
+// waterline) the halocline shows as a wavering milky band and a pale waterline, which keep a little light at
+// range. Wave vectors and noise periods divide 1024 m; drift rates are whole cycles per uTime wrap.
 function lakeMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(0, 0, 0), roughness: 0.9, metalness: 0, transparent: true });
   return applyWater(m, {
-    key: 'z-bp-lake', noLight: true, vertexHead: 'attribute float aDepth; varying float vDepth;', fragmentHead: 'varying float vDepth;\nvec3 bpN;',
+    key: 'z-bp-lake', noLight: true,
+    vertexHead: 'attribute float aDepth; attribute vec3 aShore; varying float vDepth; varying vec3 vShore;',
+    fragmentHead: 'varying float vDepth; varying vec3 vShore;\nvec3 bpN;',
     patch(sh) {
-      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvDepth = aDepth;');
+      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvDepth = aDepth; vShore = aShore;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <normal_fragment_maps>', /* glsl */`
           #include <normal_fragment_maps>
@@ -114,11 +120,21 @@ function lakeMaterial() {
             vec2 q = vWPos.xz;
             float p1 = dot(q, vec2(0.9817477, 0.3926991)) - uTime * 0.32;
             float p2 = dot(q, vec2(-0.4908739, 1.1780972)) - uTime * 0.25;
-            vec3 g = vec3(0.9817477, 0.0, 0.3926991) * cos(p1) * 0.024 + vec3(-0.4908739, 0.0, 1.1780972) * cos(p2) * 0.018;
+            vec3 g = vec3(0.9817477, 0.0, 0.3926991) * cos(p1) * 0.02 + vec3(-0.4908739, 0.0, 1.1780972) * cos(p2) * 0.015;
+            // the craft's wash: rings spreading from under the camera
+            vec2 dc = q - cameraPosition.xz;
+            float rc = max(length(dc), 0.05);
+            g.xz += dc / rc * cos(rc * 6.2831853 - uTime * 2.4543693) * 0.05 * exp(-rc * 0.13) * smoothstep(1.0, 4.0, rc);
             #if WQ > 0
-            vec2 o1 = vec2(uTime * 0.006, uTime * 0.004);
+            // a touch on the surface now and then: one ring per 4 m cell, spreading and dying over 8 s
+            vec2 ci = floor(q / 4.0), hc = mod(ci, 256.0);
+            float h1 = fract(sin(dot(hc, vec2(127.1, 311.7))) * 43758.5453), h2 = fract(h1 * 57.31 + 0.37), h3 = fract(h1 * 113.7 + 0.11);
+            vec2 dr = q - (ci + 0.35 + 0.3 * vec2(h2, h3)) * 4.0;
+            float tt = fract(uTime / 8.0 + h1), rr = max(length(dr), 0.05), w = rr - tt * 1.3;
+            g.xz += dr / rr * sin(w * 16.0) * exp(-w * w * 9.0) * (1.0 - tt) * (1.0 - tt) * 0.1 * step(0.4, h2);
+            vec2 o1 = vec2(uTime * 0.005859375, uTime * 0.00390625);
             float e = 0.1, h0 = texture2D(uNoiseTex, q / 8.0 + o1).r;
-            g += vec3(texture2D(uNoiseTex, (q + vec2(e, 0.0)) / 8.0 + o1).r - h0, 0.0, texture2D(uNoiseTex, (q + vec2(0.0, e)) / 8.0 + o1).r - h0) / e * 0.018;
+            g += vec3(texture2D(uNoiseTex, (q + vec2(e, 0.0)) / 8.0 + o1).r - h0, 0.0, texture2D(uNoiseTex, (q + vec2(0.0, e)) / 8.0 + o1).r - h0) / e * 0.016;
             #endif
             bpN = normalize(vec3(0.0, 1.0, 0.0) - g);
             normal = normalize(mat3(viewMatrix) * bpN);
@@ -130,14 +146,13 @@ function lakeMaterial() {
             float dist = length(toP);
             vec3 vd = toP / max(dist, 1e-3);
             vec3 Rr = reflect(vd, bpN);
-            float F = 0.03 + 0.97 * pow(1.0 - max(dot(-vd, bpN), 0.0), 4.0);
+            Rr.y = abs(Rr.y);
+            float F = 0.05 + 0.95 * pow(1.0 - max(dot(-vd, bpN), 0.0), 3.0);
             float farK = smoothstep(7.0, 28.0, dist);
-            // the mirror: black water, and near its horizon the pale far bank under the lamps
-            float band = 1.0 - smoothstep(0.02, 0.36, Rr.y);
-            vec3 col = (waterColor(Rr) * 1.5 + vec3(0.05, 0.06, 0.062) * uLamp * band * (0.5 + 0.5 * farK)) * F * vec3(0.75, 0.95, 1.05);
-            // the lamps on the sheet: a faint body and a crisp sheen
+            // the lamps on the sheet
             vec3 Vv = normalize(vViewPosition);
-            vec3 lit = vec3(0.0);
+            vec3 lit = vec3(0.0), spec = vec3(0.0);
+            float coneS = 0.0;
             for (int k = 0; k < 2; k++) {
               vec3 lp = vec3(k == 0 ? -0.8 : 0.8, -0.3, 0.0);
               vec3 toL = lp + vViewPosition;
@@ -148,21 +163,42 @@ function lakeMaterial() {
               vec3 irr = vec3(1.0, 0.94, 0.85) * uLamp * 14.0 * cone * exp(-uSigma * d) / (1.0 + 0.04 * d * d) * (d * d / (d * d + 5.0));
               lit += irr * max(dot(normal, Ld), 0.0);
               float nh = max(dot(normal, normalize(Ld + Vv)), 0.0);
-              col += irr * (pow(nh, 260.0) * 1.2 + pow(nh, 70.0) * 0.05) * (0.3 + F);
+              spec += irr * (pow(nh, 260.0) * 1.2 + pow(nh, 60.0) * 0.06);
+              coneS += cone * 0.5;
             }
-            col += vec3(0.007, 0.011, 0.012) * lit;
-            col += vec3(0.003, 0.006, 0.007) * uLamp * farK;   // (beyond the lamps the sheet keeps a trace of light)
-            // halocline at the shore
-            float sh = 1.0 - smoothstep(0.0, 0.5, vDepth);
-            float rim = 1.0 - smoothstep(0.0, 0.06, vDepth);
+            // the mirror: black water, and under the far waterline the lamp-lit bank upside down
+            vec2 rh = Rr.xz / max(length(Rr.xz), 1e-3);
+            float along = dot(rh, vShore.xy / max(length(vShore.xy), 1e-3));
+            float tS = vShore.z / max(along, 0.3);
+            float hS = tS * Rr.y / max(length(Rr.xz), 1e-3);
+            float bush = texture2D(uNoiseTex, (vWPos.xz + rh * tS) / 8.0).r;
+            float top = 0.5 + 1.5 * smoothstep(0.42, 0.72, bush);
+            float bankM = (1.0 - smoothstep(top * 0.2, top, hS)) * (0.35 + 0.65 * exp(-hS * 2.2)) * smoothstep(0.0, 0.35, along);
+            float d2 = dist + tS;
+            vec3 shoreC = mix(vec3(0.3, 0.22, 0.12), vec3(0.33, 0.29, 0.23), smoothstep(0.3, 1.2, hS));
+            vec3 shoreL = shoreC * uLamp * (14.0 * coneS * exp(-uSigma * d2) / (1.0 + 0.04 * d2 * d2) * 0.32 + 0.3 * smoothstep(5.0, 22.0, d2));
+            vec3 col = (waterColor(Rr) * 1.5 + shoreL * bankM) * F * vec3(0.8, 0.95, 1.0);
+            // the brine under the lamps: dark, with slow milky streaks at the interface; the lamps' sheen
             vec2 q2 = vWPos.xz;
-            float w1 = texture2D(uNoiseTex, q2 / 2.0 + vec2(uTime * 0.013, -uTime * 0.009)).r;
-            float w2 = texture2D(uNoiseTex, q2 / 1.0 - vec2(uTime * 0.011, uTime * 0.017)).g;
-            float wav = smoothstep(0.38, 0.7, w1 * 0.6 + w2 * 0.4);
-            float glowK = 0.012 + 0.02 * dot(lit, vec3(0.333)) + uLamp * (0.03 + 0.22 * farK);
-            col += vec3(0.5, 0.56, 0.56) * (sh * (0.18 + 0.5 * wav) + rim * 0.7) * glowK;
+            float s1 = texture2D(uNoiseTex, q2 / 32.0 + vec2(uTime * 0.00146484375, -uTime * 0.0009765625)).g;
+            #if WQ > 0
+            float s2 = texture2D(uNoiseTex, q2 / 8.0 - vec2(uTime * 0.0029296875, uTime * 0.00390625)).r;
+            #else
+            float s2 = s1;
+            #endif
+            float swirl = smoothstep(0.35, 0.75, s1 * 0.6 + s2 * 0.4);
+            col += vec3(0.008, 0.012, 0.013) * (0.45 + 1.7 * swirl) * lit;
+            col += spec * (0.3 + F);
+            col += vec3(0.003, 0.006, 0.007) * uLamp * farK;   // (beyond the lamps the sheet keeps a trace of light)
+            // halocline at the shore: a wavering milky band where the brine is thin, a pale waterline
+            float shb = 1.0 - smoothstep(0.0, 0.45, vDepth);
+            float rim = 1.0 - smoothstep(0.0, 0.07, vDepth);
+            float wv = texture2D(uNoiseTex, q2 / 2.0 + vec2(uTime * 0.0126953125, -uTime * 0.009765625)).r;
+            float wav = smoothstep(0.38, 0.7, wv * 0.6 + s2 * 0.4);
+            float glowK = 0.012 + 0.05 * dot(lit, vec3(0.333)) + uLamp * (0.03 + 0.2 * farK);
+            col += vec3(0.5, 0.56, 0.56) * (shb * (0.2 + 0.6 * wav) + rim * 1.4) * glowK;
             totalEmissiveRadiance += col;
-            diffuseColor.a = clamp(smoothstep(0.0, 0.3, vDepth) * 0.985 + sh * (0.1 + 0.3 * wav) * step(0.0, vDepth), 0.0, 1.0);
+            diffuseColor.a = clamp(smoothstep(-0.015, 0.035, vDepth) * 0.97 + rim * 0.2 * step(0.0, vDepth), 0.0, 1.0);
           }`);
     },
   });
@@ -252,7 +288,7 @@ function chimlet(seed) {
   b.lathe(8, 9, (v) => [R0 * (1.25 * Math.pow(1 - v, 0.7) + 0.12) * (1 + 0.28 * Math.sin(v * 13 + seed)) * (v > 0.995 ? 0.05 : 1), v * Hh - 0.05],
     (a, v) => 1 + 0.3 * vn3(Math.cos(a) * 2 + seed, v * 5, Math.sin(a) * 2, seed + 3), (v, a, x, y, z, o) => {
       const k = 0.8 + 0.35 * vn3(x * 5, y * 5, z * 5, seed + 5), w = sstep(0.75, 1, v);
-      o[3] = (CARB[0] + 0.16 * w) * k; o[4] = (CARB[1] + 0.17 * w) * k; o[5] = (CARB[2] + 0.18 * w) * k; o[6] = 0.1; o[7] = key;
+      o[3] = (CARB[0] * 0.72 + 0.14 * w) * k; o[4] = (CARB[1] * 0.72 + 0.15 * w) * k; o[5] = (CARB[2] * 0.72 + 0.16 * w) * k; o[6] = 0.1; o[7] = key;
     });
   for (let i = 0; i < b.vc; i++) { const y = b.P[i * 3 + 1]; b.P[i * 3] += lean * y * y; }
   b.band = 0.04;
@@ -261,13 +297,14 @@ function chimlet(seed) {
   return lab(t, NAME.chim);
 }
 // Seep clams: white shells standing half buried in the mud along a crack, a few dead ones lying open.
-function clamBed(seed, { n = 12, L = 1.5 } = {}) {
+// (wid: how far they stray from the crack; lo: coarse shells for beds away from the route)
+function clamBed(seed, { n = 12, L = 1.5, wid = 0.22, lo = false } = {}) {
   const b = new Builder(), rng = mulberry32(seed), a0 = rng() * TAU, bend = (rng() - 0.5) * 0.7, base = [];
   for (let k = 0; k < n; k++) {
-    const t = (k / Math.max(1, n - 1) - 0.5) * L, off = (rng() - 0.5) * 0.22 + bend * t * t, s = 0.13 + 0.09 * rng();
+    const t = (k / Math.max(1, n - 1) - 0.5) * L, off = (rng() - 0.5) * wid + bend * t * t, s = (0.13 + 0.09 * rng()) * (lo ? 1.2 : 1);
     const cx = Math.cos(a0) * t - Math.sin(a0) * off, cz = Math.sin(a0) * t + Math.cos(a0) * off;
     const yaw = a0 + (rng() - 0.5) * 1.0, cy = Math.cos(yaw), sy = Math.sin(yaw), dead = rng() < 0.2, kc = 0.85 + 0.25 * rng();
-    b.blob(1, (x, y, z, o) => {
+    b.blob(lo ? 0 : 1, (x, y, z, o) => {
       const lx = x * s * 0.5, ly = y * s * (dead ? 0.12 : 0.34), lz = z * s * (dead ? 0.36 : 0.16);
       o[0] = cx + cy * lx - sy * lz; o[1] = ly + (dead ? 0.012 : s * 0.1); o[2] = cz + sy * lx + cy * lz;
       const e = sstep(0.5, 0.95, Math.abs(x)) * (dead ? 0.1 : 0.5);
@@ -337,108 +374,127 @@ function hydrateMound(seed) {
   return lab(t, NAME.mound);
 }
 
+// Pavement: two to four broken plates of carbonate lying edge to edge in the mud (low enough to lie under the
+// route). Flat-shaded polygons with a chipped rim: plain rock (mode 3, no amount: no sediment dusting, which
+// would turn a flat plate white under the lamps).
+function paveSlab(seed) {
+  const b = new Builder(), rng = mulberry32(seed), n = 2 + Math.floor(rng() * 2.6);
+  let cx = 0, cz = 0;
+  for (let k = 0; k < n; k++) {
+    const sides = 5 + Math.floor(rng() * 3), r = 0.34 + 0.34 * rng(), th = 0.07 + 0.1 * rng(), a0 = rng() * TAU, tx = (rng() - 0.5) * 0.16, tz = (rng() - 0.5) * 0.16, kc = 0.75 + 0.4 * rng();
+    const top = [], col = [0.3 * kc, 0.28 * kc, 0.235 * kc];
+    for (let i = 0; i < sides; i++) { const a = a0 + (i + (rng() - 0.5) * 0.5) * TAU / sides, rr = r * (0.75 + 0.5 * rng()), x = Math.cos(a) * rr, z = Math.sin(a) * rr; top.push([cx + x, th + tx * x + tz * z, cz + z]); }
+    const nl = Math.hypot(tx, 1, tz), v0 = b.vc;
+    b.v(cx, th + 0.012, cz, -tx / nl, 1 / nl, -tz / nl, col[0] * 1.08, col[1] * 1.08, col[2] * 1.08, 0, 3);
+    for (const p of top) { const e = 0.8 + 0.3 * rng(); b.v(p[0], p[1], p[2], -tx / nl, 1 / nl, -tz / nl, col[0] * e, col[1] * e, col[2] * e, 0, 3); }
+    for (let i = 0; i < sides; i++) b.t(v0, v0 + 1 + ((i + 1) % sides), v0 + 1 + i);
+    for (let i = 0; i < sides; i++) { // the rim: each side its own face, darker towards the mud
+      const p = top[i], q = top[(i + 1) % sides], ex = q[0] - p[0], ez = q[2] - p[2], el = Math.hypot(ex, ez) || 1, nx = ez / el, nz = -ex / el, sgn = (nx * (p[0] - cx) + nz * (p[2] - cz)) < 0 ? -1 : 1;
+      const w0 = b.v(p[0], p[1], p[2], nx * sgn, 0.15, nz * sgn, col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 0, 3), w1 = b.v(q[0], q[1], q[2], nx * sgn, 0.15, nz * sgn, col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 0, 3);
+      const w2 = b.v(p[0] * 1.0 + nx * sgn * 0.03, -0.06, p[2] + nz * sgn * 0.03, nx * sgn, 0.15, nz * sgn, col[0] * 0.4, col[1] * 0.4, col[2] * 0.4, 0, 3), w3 = b.v(q[0] + nx * sgn * 0.03, -0.06, q[2] + nz * sgn * 0.03, nx * sgn, 0.15, nz * sgn, col[0] * 0.4, col[1] * 0.4, col[2] * 0.4, 0, 3);
+      if (sgn > 0) { b.t(w0, w1, w3); b.t(w0, w3, w2); } else { b.t(w0, w3, w1); b.t(w0, w2, w3); }
+    }
+    const a = rng() * TAU, d = r + 0.3 + 0.25 * rng(); cx += Math.cos(a) * d * (k % 2 ? 1 : 0.6); cz += Math.sin(a) * d;
+  }
+  b.band = 0.04;
+  const t = b.build(); t.solid = false;
+  return lab(t, NAME.slab);
+}
+
 function initTemplates() {
   if (H.mussel.length) return;
   for (let k = 0; k < 4; k++) H.mussel.push(musselClump(9100 + k * 17, { n: 34 + k * 3, r: 0.55 }));
+  for (let k = 0; k < 3; k++) H.musselMid.push(musselClump(9200 + k * 13, { n: 21 + k, r: 0.6, L: 0.175, dead: 0.18 }));
   for (let k = 0; k < 2; k++) H.musselLo.push(musselClump(9300 + k * 13, { n: 13, r: 0.55, L: 0.22, dead: 0.25 }));
   for (let k = 0; k < 4; k++) H.bush.push(wormBush(9400 + k * 31, { n: 32 + k * 5, r: 0.5 + 0.08 * k, h: 1.3 + 0.3 * k }));
   for (let k = 0; k < 3; k++) H.bushLo.push(wormBush(9500 + k * 29, { n: 17 + k * 2, r: 0.6, h: 1.5 + 0.3 * k, lo: true }));
+  for (let k = 0; k < 2; k++) H.bushFar.push(wormBush(9550 + k * 29, { n: 9 + k, r: 0.7, h: 1.7 + 0.2 * k, lo: true }));
   for (let k = 0; k < 5; k++) H.slab.push(carbSlab(9600 + k * 23));
+  for (let k = 0; k < 4; k++) H.pave.push(paveSlab(9650 + k * 23));
   for (let k = 0; k < 4; k++) H.chim.push(chimlet(9700 + k * 19));
-  for (let k = 0; k < 3; k++) H.clam.push(clamBed(9800 + k * 11, { n: 9 + k * 3, L: 1.2 + 0.4 * k }));
+  for (let k = 0; k < 3; k++) H.clam.push(clamBed(9800 + k * 11, { n: 9 + k * 3, L: 1.2 + 0.4 * k, wid: 0.22 + 0.5 * k }));
+  for (let k = 0; k < 2; k++) H.clamLo.push(clamBed(9850 + k * 11, { n: 11 + k * 3, L: 1.7, wid: 1.2, lo: true }));
   for (let k = 0; k < 2; k++) H.mound.push(hydrateMound(9900 + k * 37));
 }
 
 // ---------------------------------------------------------------- the lake's own dressing
 // Everything that belongs to one lake, drawn once from its seed (no floor needed): [kind, x, s, a, b, c] rows.
-// Kinds: m mussel clump (a yaw, b scale, c 1 = far side), u tubeworm bush, s slab, h chimlet, c clam bed,
-// y hydrate mound, w white mat, o orange mat, d dark mud, g gas stream (c 1 = out of the brine), p shore POI.
+// Kinds: m mussel clump (a yaw, b scale, c 0 packed / 2 medium / 1 coarse), u tubeworm bush (c 1 = coarse),
+// s slab, h chimlet (c 1 = gas), y hydrate mound, g gas stream (c 1 = out of the brine, 0 = out of the bank),
+// p shore POI.
 function dressing(L) {
   if (L._dress) return L._dress;
   const rng = mulberry32((L.seed ^ 0x5eeb1a) >>> 0), D = [], side = L.side;
   const add = (k, x, s, a = 0, b = 1, c = 0) => D.push([k, x, s, a, b, c]);
   const off = (x, s) => Math.abs(x - pathXAt(s));
-  const at = (s, d) => [pathXAt(s) + side * d, s]; // d metres off the route, on the lake's side (negative: the other)
-  // mussels all round the shore: a dense bank on the side the route passes, clumps elsewhere
+  const at = (s, d) => [pathXAt(s) + side * d, s]; // d metres off the route, on the lake's side
+  const arc = (th) => { const r = lakeRad(L, th); return Math.hypot(r, (lakeRad(L, th + 0.01) - r) / 0.01); }; // shore length per radian
+  const nearTh = (f) => Math.atan2(-L.b * Math.sqrt(1 - f * f), L.a * f); // the near shore at f x half-length along the lake
+  // mussels all round the shore, a ring about 5 m wide: packed clumps on the side the route passes (medium ones
+  // behind them), coarse ones on the far side
   for (let th = -Math.PI; th < Math.PI;) {
-    const rad = lakeRad(L, th), p1 = lakePoint(L, th, rad + 1), near = off(p1[0], p1[1]) < 19, n = near ? 3 : rng() < 0.6 ? 1 : 0;
-    for (let i = 0; i < n; i++) {
-      const e = -0.2 + (near ? 3.0 : 2.2) * Math.pow(rng(), 1.6), p = lakePoint(L, th + (rng() - 0.5) * 0.9 / rad, rad + e);
-      add('m', p[0], p[1], rng() * TAU, 0.8 + 0.5 * rng(), near ? 0 : 1);
-    }
-    th += 0.8 / rad;
+    const rad = lakeRad(L, th), p1 = lakePoint(L, th, rad + 1), near = off(p1[0], p1[1]) < 17, ak = arc(th);
+    const place = (e, c) => { const p = lakePoint(L, th + (rng() - 0.5) * 0.9 / ak, rad + e); add('m', p[0], p[1], rng() * TAU, 0.85 + 0.5 * rng(), c); };
+    if (near) { for (let i = 0; i < 3; i++) place(-0.25 + 3.0 * Math.pow(rng(), 1.5), 0); for (let i = 0; i < 2; i++) place(2.4 + 3.0 * rng(), 2); }
+    else { if (rng() < 0.8) place(-0.25 + 2.4 * Math.pow(rng(), 1.5), 1); if (rng() < 0.5) place(2.2 + 3.0 * rng(), 1); }
+    th += 0.8 / ak;
   }
-  // tubeworm bushes behind the far bank (a hedge the lamps pick out) and round both ends
-  for (let th = 0.2; th < Math.PI - 0.2;) {
-    const rad = lakeRad(L, th), p = lakePoint(L, th, rad + 3 + 3.5 * rng());
-    add('u', p[0], p[1], rng() * TAU, 0.95 + 0.6 * rng(), 1);
-    if (rng() < 0.3) { const q = lakePoint(L, th + 1.5 / rad, rad + 2.5 + 3 * rng()); add('s', q[0], q[1], rng() * TAU, 0.8 + 0.5 * rng()); }
-    th += (3 + 2.4 * rng()) / rad;
+  // a hedge of tubeworms behind the far bank (the lamps pick it out and the brine mirrors it) and round both ends
+  for (let th = 0.12; th < Math.PI - 0.12;) {
+    const rad = lakeRad(L, th), p = lakePoint(L, th, rad + 3.4 + 3 * rng());
+    add('u', p[0], p[1], rng() * TAU, 1.1 + 0.8 * rng(), 1);
+    if (rng() < 0.3) { const q = lakePoint(L, th + 1.5 / arc(th), rad + 3 + 3 * rng()); add('s', q[0], q[1], rng() * TAU, 1 + 0.7 * rng()); }
+    th += (2.2 + 2 * rng()) / arc(th);
   }
-  for (const end of [-Math.PI, 0]) for (let i = 0, n = 2 + Math.floor(rng() * 2); i < n; i++) {
-    const th = end ? -Math.PI + 0.1 + 0.5 * rng() : -(0.1 + 0.5 * rng()), rad = lakeRad(L, th), p = lakePoint(L, th, rad + 2.6 + 2.6 * rng()); // (the route's side of each end)
-    add('u', p[0], p[1], rng() * TAU, 0.9 + 0.5 * rng(), off(p[0], p[1]) > 12 ? 1 : 0);
+  for (const end of [-1, 1]) for (let i = 0, n = 3 + Math.floor(rng() * 2); i < n; i++) {
+    const th = nearTh(end * (0.8 + 0.19 * rng())), rad = lakeRad(L, th), p = lakePoint(L, th, rad + 2.8 + 3 * rng()); // (the route's side of each end)
+    add('u', p[0], p[1], rng() * TAU, 0.9 + 0.7 * rng(), off(p[0], p[1]) > 10 ? 1 : 0);
   }
-  // along the route, on the lake's side: the hydrate mound before the lake, clams and mats, carbonate after it
-  const s0 = L.sr - L.a - 17 - 5 * rng(), m = at(s0, 4.7 + 1.1 * rng());
-  if (lakeE(L, m[0], m[1]) > 3.5) {
-    add('y', m[0], m[1], rng() * TAU, 0.9 + 0.25 * rng());
-    add('o', m[0] + (rng() - 0.5) * 2, m[1] + (rng() - 0.5) * 2, rng() * TAU, 2.2 + rng());
-    add('g', m[0], m[1], 0, 1, 2); // (c 2: from the mound's top)
-  }
-  const c0 = at(L.sr - L.a - 6 - 4 * rng(), 3.6 + 1.4 * rng());
-  if (lakeE(L, c0[0], c0[1]) > 2.5) {
-    add('d', c0[0], c0[1], rng() * TAU, 1.9 + 0.6 * rng());
-    for (let i = 0; i < 3; i++) add('c', c0[0] + (rng() - 0.5) * 2.2, c0[1] + (rng() - 0.5) * 2.2, rng() * TAU, 0.9 + 0.4 * rng());
-    add('w', c0[0] + 1.2, c0[1] - 0.8, rng() * TAU, 1.4 + 0.8 * rng());
-  }
-  const k0 = at(L.sr + L.a + 5 + 5 * rng(), 4.6 + 1.6 * rng());
-  if (lakeE(L, k0[0], k0[1]) > 3) {
-    for (let i = 0, n = 3 + Math.floor(rng() * 2); i < n; i++) { const a = rng() * TAU, d = 0.6 + 1.6 * rng(); add('s', k0[0] + Math.cos(a) * d, k0[1] + Math.sin(a) * d, rng() * TAU, 0.85 + 0.5 * rng()); }
+  // the hydrate mound before the lake and carbonate after it, on the lake's side of the route
+  const m = at(L.sr - L.a - 12 - 5 * rng(), 4.9 + 1.1 * rng());
+  if (lakeE(L, m[0], m[1]) > 4) add('y', m[0], m[1], rng() * TAU, 0.9 + 0.25 * rng());
+  const k0 = at(L.sr + L.a + 8 + 5 * rng(), 4.6 + 1.6 * rng());
+  if (lakeE(L, k0[0], k0[1]) > 6.5) {
+    for (let i = 0, n = 3 + Math.floor(rng() * 2); i < n; i++) { const a = rng() * TAU, d = 0.6 + 1.6 * rng(); add('s', k0[0] + Math.cos(a) * d, k0[1] + Math.sin(a) * d, rng() * TAU, 0.9 + 0.6 * rng()); }
     for (let i = 0; i < 2; i++) { const a = rng() * TAU, d = 1 + 1.4 * rng(); add('h', k0[0] + Math.cos(a) * d, k0[1] + Math.sin(a) * d, rng() * TAU, 0.9 + 0.5 * rng(), rng() < 0.6 ? 1 : 0); }
-    add('o', k0[0], k0[1], rng() * TAU, 2 + rng());
-    for (let i = 0; i < 3; i++) { const p = at(k0[1] + 1 + 3 * rng(), 7.5 + 3 * rng()); if (lakeE(L, p[0], p[1]) > 1.5) add('u', p[0], p[1], rng() * TAU, 0.9 + 0.5 * rng()); }
   }
-  // a little on the other side of the route, so the frame is not empty when the view turns
-  for (let i = 0, n = 4 + Math.floor(rng() * 2); i < n; i++) {
-    const p = at(L.sr - L.a - 6 + (i + rng()) * ((2 * L.a + 12) / n), -(4.4 + 5 * rng())), k = rng() < 0.6 ? 'u' : 's';
-    for (let q = 0, m = 2 + Math.floor(rng() * 2); q < m; q++) { const a = rng() * TAU, d = q ? 0.8 + 1.3 * rng() : 0; add(k, p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d, rng() * TAU, 0.85 + 0.5 * rng()); }
-    if (k === 's' && rng() < 0.6) add('h', p[0] + 1.2, p[1] - 0.9, rng() * TAU, 0.9 + 0.5 * rng(), rng() < 0.5 ? 1 : 0);
-    if (rng() < 0.6) add(rng() < 0.6 ? 'w' : 'o', p[0] + 1, p[1] + 0.6, rng() * TAU, 1.2 + rng());
-  }
-  // white and orange mats on the bank, gas rising through the brine and out of the bank
-  for (let i = 0; i < 7; i++) {
-    const th = -Math.PI / 2 + (rng() - 0.5) * 2.4, rad = lakeRad(L, th), p = lakePoint(L, th, rad + 2.6 + 2 * rng());
-    add(rng() < 0.65 ? 'w' : 'o', p[0], p[1], rng() * TAU, 0.9 + 1.1 * rng());
-  }
-  for (let i = 0; i < 3; i++) { const th = -Math.PI / 2 + (i - 1) * 0.55 + (rng() - 0.5) * 0.3, rad = lakeRad(L, th), p = lakePoint(L, th, rad - 2 - 3.5 * rng()); add('g', p[0], p[1], 0, 1, 1); }
-  for (let i = 0; i < 2; i++) { const th = -Math.PI / 2 + (rng() - 0.5) * 1.6, rad = lakeRad(L, th), p = lakePoint(L, th, rad + 1.2 + 1.5 * rng()); add('g', p[0], p[1], 0, 1, 0); }
+  // gas rising through the brine and out of the bank, along the near shore
+  for (let i = 0; i < 4; i++) { const th = nearTh((i - 1.5) * 0.42 + (rng() - 0.5) * 0.2), rad = lakeRad(L, th), p = lakePoint(L, th, rad - 1.3 - 2.5 * rng()); add('g', p[0], p[1], 0, 1, 1); }
+  for (let i = 0; i < 3; i++) { const th = nearTh((i - 1) * 0.55 + (rng() - 0.5) * 0.3), rad = lakeRad(L, th), p = lakePoint(L, th, rad + 1.2 + 2.5 * rng()); add('g', p[0], p[1], 0, 1, 0); }
   // where animals gather on the near shore
-  for (const dth of [-0.42, 0.46]) { const th = -Math.PI / 2 + dth, rad = lakeRad(L, th), p = lakePoint(L, th, rad + 1.7); add('p', p[0], p[1]); }
+  for (const f of [-0.55, 0.02, 0.6]) { const th = nearTh(f), rad = lakeRad(L, th), p = lakePoint(L, th, rad + 2.1); add('p', p[0], p[1]); }
   return (L._dress = D);
 }
-const lakesOf = (ctx) => { const out = []; for (const g of ctx.segments) { const L = brineLakeOf(g); if (L) out.push(L); } return out; };
+const lakesOf = (ctx) => { const out = []; for (const g of ctx.segments) for (const L of brineLakesOf(g)) out.push(L); return out; };
+// a steady random per lattice node
+const hh = (i, j, k) => { let n = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
 // ---------------------------------------------------------------- chain A: the lake, its bank and its mussels
 function* layoutLake(ctx) {
   const Y = slice(2);
   if (presence(ctx, KEY) <= 0) return null;
-  const lakes = lakesOf(ctx).filter((L) => L.s + L.R + 6 > ctx.s0 && L.s - L.R - 6 < ctx.s1);
+  const lakes = lakesOf(ctx).filter((L) => L.s + L.R + 8 > ctx.s0 && L.s - L.R - 8 < ctx.s1);
   if (!lakes.length) return null;
   const fs = nbFloor(ctx), lk = lowK(ctx), inChunk = (s) => s >= ctx.s0 && s < ctx.s1;
-  const near = new Batch(H.mat.pale, 60000 * lk); near.lod = 'mid'; near.soft = true;
-  const farB = new Batch(H.mat.pale, 16000); farB.soft = true;
+  const near = new Batch(H.mat.pale, 100000 * lk); near.lod = 'near'; near.soft = true;
+  const farB = new Batch(H.mat.pale, 24000); farB.soft = true;
   const labels = [], pois = [], extra = [];
   for (const L of lakes) {
     const level = brineLevel(L, ctx.pathY(L.sr));
-    // ---- the surface: a 1 m lattice (global, so the parts of neighbouring chunks meet), brine depth per vertex
-    const b = new Builder(), depth = [], x0 = Math.floor(L.x - L.R - 2), x1 = Math.ceil(L.x + L.R + 2);
+    // ---- the surface: a 1 m lattice (global, so the parts of neighbouring chunks meet); per vertex the brine
+    // depth, the outward shore direction and the distance inside the shore (E / |grad E|)
+    const b = new Builder(), depth = [], shore = [], x0 = Math.floor(L.x - L.R - 2), x1 = Math.ceil(L.x + L.R + 2);
     const j0 = Math.max(Math.floor(L.s - L.R - 2), ctx.s0), j1 = Math.min(Math.ceil(L.s + L.R + 2), ctx.s1), W = x1 - x0 + 1, nJ = Math.max(0, j1 - j0 + 1);
     const E = new Float32Array(W * nJ), id = new Int32Array(W * nJ).fill(-1);
     for (let j = 0; j < nJ; j++) for (let i = 0; i < W; i++) E[j * W + i] = lakeE(L, x0 + i, j0 + j);
     const vert = (i, j) => {
       const k = j * W + i;
-      if (id[k] < 0) { id[k] = b.v(x0 + i, level, -(j0 + j - ctx.s0), 0, 1, 0, 1, 1, 1); depth.push(Math.max(-1, level - fs.at(x0 + i, j0 + j))); }
+      if (id[k] < 0) {
+        const x = x0 + i, s = j0 + j, gx = lakeE(L, x + 0.5, s) - lakeE(L, x - 0.5, s), gs = lakeE(L, x, s + 0.5) - lakeE(L, x, s - 0.5), gl = Math.hypot(gx, gs) || 1;
+        id[k] = b.v(x, level, -(s - ctx.s0), 0, 1, 0, 1, 1, 1);
+        depth.push(Math.max(-1, level - fs.at(x, s)));
+        shore.push(gx / gl, -gs / gl, Math.max(0, -E[k] / gl));
+      }
       return id[k];
     };
     for (let j = 0; j < nJ - 1; j++) {
@@ -450,8 +506,8 @@ function* layoutLake(ctx) {
       }
       if (Y.over()) { yield; Y.reset(); }
     }
-    yield;
-    const lm = builderMesh(b, H.mat.lake, { aDepth: [depth, 1] });
+    yield; Y.reset();
+    const lm = builderMesh(b, H.mat.lake, { aDepth: [depth, 1], aShore: [shore, 3] });
     if (lm) { lm.renderOrder = 1; extra.push(lm); }
     // ---- keep animals out of the brine: capsules across the lake every 2.2 m, their tops just over the surface
     for (let p = -L.a - 2; p <= L.a + 2; p += 2.2) {
@@ -465,80 +521,99 @@ function* layoutLake(ctx) {
       if (!inChunk(sm) || !ctx.addObstacle) continue;
       ctx.addObstacle(L.x + p * L.ux + q0 * L.vx, level - 1.2, L.s + p * L.us + q0 * L.vs, L.x + p * L.ux + q1 * L.vx, level - 1.2, L.s + p * L.us + q1 * L.vs, 1.5);
     }
-    // ---- the bank: a carpet of mussels and pale film all round the shore (a decal that follows the floor)
-    const film = new Builder(), ES = [-0.8, -0.15, 0.9, 2.3, 3.7], AL = [0, 0.85, 1, 0.7, 0];
+    // ---- the bank: a carpet of mussels all round the shore, ~5 m wide (a film that follows the floor)
+    const film = new Builder(), ES = [-0.9, -0.1, 0.7, 1.6, 2.7, 3.9, 5.0, 5.9], AL = [0, 0.9, 1, 1, 0.95, 0.85, 0.5, 0], NE = ES.length;
     for (let th = -Math.PI; th < Math.PI;) {
-      const rad = lakeRad(L, th), dth = 1.15 / rad, th1 = Math.min(Math.PI, th + dth), mid = lakePoint(L, th + dth / 2, rad);
+      const rad = lakeRad(L, th), r1 = lakeRad(L, th + 0.01), dth = 1.1 / Math.hypot(rad, (r1 - rad) / 0.01), th1 = Math.min(Math.PI, th + dth), mid = lakePoint(L, th + dth / 2, rad);
       if (inChunk(mid[1])) {
         const v0 = film.vc;
         for (const t of [th, th1]) {
           const r = lakeRad(L, t);
-          for (let k = 0; k < 5; k++) { const p = lakePoint(L, t, r + ES[k]), y = fs.at(p[0], p[1]); film.v(p[0], y, -(p[1] - ctx.s0), fs.nx, fs.ny, fs.nz, TAN2[0], TAN2[1], TAN2[2], AL[k], 0); }
+          for (let k = 0; k < NE; k++) { const p = lakePoint(L, t, r + ES[k]), y = fs.at(p[0], p[1]); film.v(p[0], y + 0.004, -(p[1] - ctx.s0), fs.nx, fs.ny, fs.nz, TAN2[0], TAN2[1], TAN2[2], AL[k], 0); }
         }
-        for (let k = 0; k < 4; k++) { // (th runs counter-clockwise in (x, s) when the lake lies on the -x side)
-          const a = v0 + k, c = v0 + 5 + k;
+        for (let k = 0; k < NE - 1; k++) { // (th runs counter-clockwise in (x, s) when the lake lies on the -x side)
+          const a = v0 + k, c = v0 + NE + k;
           if (L.side < 0) { film.t(a, a + 1, c + 1); film.t(a, c + 1, c); } else { film.t(a, c + 1, a + 1); film.t(a, c, c + 1); }
         }
       }
       th = th1;
       if (Y.over()) { yield; Y.reset(); }
     }
-    yield;
+    yield; Y.reset();
     const fm = builderMesh(film, H.mat.film);
     if (fm) extra.push(fm);
-    // ---- mussel clumps, shore POIs, the lake's own POI and label
+    // ---- mussel clumps, shore POIs, the lake's own POIs and label
     for (const it of dressing(L)) {
       const x = it[1], s = it[2];
       if (it[0] === 'p') {
         if (!inChunk(s)) continue;
         const y = fs.at(x, s);
-        pois.push({ type: 'brine-shore', x, y: y + 0.15, s, r: 2.5, data: { name: NAME.mussel, cast: [
-          ['squatLobster', { ring: 1.3, n: 4 + ((x * 7) & 3) }], ['seepSpiderCrab', { ring: 2, n: 1 }, 0.75], ['seepShrimp', { ring: 0.9 }, 0.8],
-          ['seepEelpout', { kind: 'hover', homeY: y + 0.35, n: 3, spread: 2.5 }, 0.6],
-        ] } });
+        const v = pois.length % 3; // (each gathering is two or three groups; the next shore's differs)
+        pois.push({ type: 'brine-shore', x, y: y + 0.15, s, r: 2.5, data: { name: NAME.mussel, cd: 3, cast: v === 0
+          ? [['seepCrab', { ring: 1.6, n: 5 }], ['squatLobster', { ring: 1.1, n: 6 }], ['seepRattail', { kind: 'hover', homeY: level + 1.5, n: 3, spread: 4 }]]
+          : v === 1 ? [['seepSpiderCrab', { ring: 2.0, n: 2 }], ['squatLobster', { ring: 1.2, n: 7 }], ['seepShrimp', { ring: 0.9 }, 0.5]]
+            : [['seepCrab', { ring: 1.5, n: 4 }], ['seepSpiderCrab', { ring: 2.4, n: 1 }, 0.6], ['seepEelpout', { kind: 'hover', homeY: y + 0.35, n: 4, spread: 2.5 }, 0.7]] } });
         continue;
       }
       if (it[0] !== 'm' || !inChunk(s)) continue;
-      const far = it[5] > 0.5;
-      if (!far && lk < 1 && ((x * 13.7 + s * 7.3) % 1 + 1) % 1 > 0.72) continue; // (low tier: a thinner bank)
-      const tpl = (far ? H.musselLo : H.mussel)[Math.floor((((x * 3.1 + s * 5.7) % 1 + 1) % 1) * (far ? H.musselLo.length : H.mussel.length))];
-      const P = [x, fs.at(x, s), s], R = upTo([fs.nx, fs.ny, fs.nz], it[3]), sc = it[4] * (far ? 1.25 : 1);
+      const cls = it[5], u = ((x * 13.7 + s * 7.3) % 1 + 1) % 1;
+      if (lk < 1 && cls !== 1 && u > (cls ? 0.6 : 0.72)) continue; // (low tier: a thinner bank)
+      const list = cls === 1 ? H.musselLo : cls ? H.musselMid : H.mussel, tpl = list[Math.floor((((x * 3.1 + s * 5.7) % 1 + 1) % 1) * list.length)];
+      const P = [x, fs.at(x, s), s], R = upTo([fs.nx, fs.ny, fs.nz], it[3]), sc = it[4] * (cls === 1 ? 1.25 : 1);
       seat(fs, tpl, R, sc, sc, sc, P, null, 0.012);
       const k = 0.85 + 0.3 * (((x * 5.3 + s * 2.9) % 1 + 1) % 1);
-      put(ctx, far ? farB : near, tpl, P[0], P[1], P[2], R, sc, sc, sc, [k, k * 0.97, k * 0.92]);
+      put(ctx, cls === 1 ? farB : near, tpl, P[0], P[1], P[2], R, sc, sc, sc, [k, k * 0.97, k * 0.92]);
       if (Y.over()) { yield; Y.reset(); }
     }
-    // the camera's subject: a point on the brine between the near shore and the middle; the label at the waterline
-    const th = -Math.PI / 2, rad = lakeRad(L, th), c = lakePoint(L, th, rad * 0.45), w = lakePoint(L, th, rad - 0.6);
-    if (inChunk(c[1])) pois.push({ type: 'brine-lake', x: c[0], y: level - 0.3, s: c[1], r: 3, data: { name: NAME.lake, level } });
+    // the camera's subjects: three points on the brine along the lake, past its middle line (the gaze sweeps along
+    // it, over the sheet to the far shore); the label at the waterline
+    for (const f of [-0.5, 0, 0.5]) {
+      const c = [L.x + f * L.a * L.ux + 0.15 * L.b * L.vx, L.s + f * L.a * L.us + 0.15 * L.b * L.vs];
+      if (inChunk(c[1]) && lakeE(L, c[0], c[1]) < -1.5) pois.push({ type: 'brine-lake', x: c[0], y: level - 0.2, s: c[1], r: 4, data: { name: NAME.lake, level } });
+    }
+    const th = -Math.PI / 2, w = lakePoint(L, th, lakeRad(L, th) - 0.6);
     if (inChunk(w[1])) labels.push([NAME.lake, w[0], level + 0.25, w[1]]);
   }
   return { batches: [near, farB], extra, labels, pois };
 }
 
-// ---------------------------------------------------------------- chain B: seep life beside the lake and along the zone
-const WHITE = [0.42, 0.42, 0.39], ORANGE = [0.46, 0.31, 0.14], MUD = [0.03, 0.03, 0.028];
+// ---------------------------------------------------------------- chain B: the seep along the whole zone
+// The patch field of the zone (zones/brinepool.js seepAt) laid out: carpets (films on a 1 m lattice that follows the
+// floor: mussel carpet, white and orange bacterial sheets, dark clam mud, a thin white mat under the thickets),
+// then the pieces on a jittered 1.6 m grid, each patch with its own kind (mussel beds, clam beds, tubeworm
+// thickets of mixed height with a few tall ones beside the route and short ones under it, carbonate plates,
+// ledges and chimlets), gas strings, a hydrate mound in some chunks, and an outer ring of coarse bushes and
+// slabs 14-34 m out, which keep a glow at range, so the seep fades into the dark instead of ending.
+const WHITE = [0.42, 0.42, 0.39], ORANGE = [0.46, 0.31, 0.14], MUD = [0.03, 0.03, 0.028], ONE = [1, 1, 1], SHELL = [1, 0.97, 0.92];
+const MODE_OF = [-1, 0, 1, 2, 3, 1, -1], MODE_COL = [TAN2, WHITE, ORANGE, MUD], KIND_A = [0, 1, 1, 1, 0.9, 0.75, 0];
 function* layoutSeep(ctx) {
   const Y = slice(2);
   if (presence(ctx, KEY) <= 0) return null;
   if (!segFor(ctx, ctx.s0 + 32, KEY)) return null;
   const fs = nbFloor(ctx), pc = pathCache(ctx), bk = budgetK(ctx, KEY), lk = lowK(ctx), rng = chunkRng(ctx, 0xb51e), low = ctx.tier === 'low';
-  const st = new Batch(H.mat.pale, 60000 * bk); st.lod = 'mid';
-  const sw = new Batch(H.mat.sway, 70000 * bk * lk); sw.lod = 'mid'; sw.soft = true;
-  const dec = new Builder(), labels = [], pois = [], streams = [], occ = [];
+  const st = new Batch(H.mat.pale, 50000 * bk); st.lod = 'mid';                              // ledges, chimlets, mounds
+  const sm = new Batch(H.mat.pale, 120000 * bk * lk); sm.lod = 'near'; sm.soft = true;        // mussels, clams, plates
+  const sw = new Batch(H.mat.sway, 140000 * bk * lk); sw.lod = 'near'; sw.soft = true;        // tubeworms
+  const fr = new Batch(H.mat.sway, 40000 * bk); fr.soft = true;                              // the outer ring
+  const frS = new Batch(H.mat.pale, 30000 * bk); frS.soft = true;
+  const labels = [], pois = [], streams = [], occ = [], SP = [0, 0, 0];
+  const farD = ctx.tier === 'medium' ? 5.5 : 8.5; // beyond it the coarse bushes
   const lakes = lakesOf(ctx), inChunk = (s) => s >= ctx.s0 && s < ctx.s1;
-  const dry = (x, s, pad) => { for (const L of lakes) if (lakeE(L, x, s) < pad) return false; return true; };
+  const lakeGap = (x, s) => { let e = 99; for (const L of lakes) if (Math.abs(s - L.s) < L.R + 12 && Math.abs(x - L.x) < L.R + 12) e = Math.min(e, lakeE(L, x, s)); return e; };
+  const dry = (x, s, pad) => lakeGap(x, s) >= pad;
   const free = (x, s, r) => { for (const o of occ) if (Math.hypot(x - o[0], s - o[1]) < r + o[2]) return false; return true; };
   const off = (x, s) => Math.abs(x - pc.x(s));
   const u01 = (x, s, k) => (((x * (3.1 + k) + s * (5.7 - k * 0.7)) % 1) + 1) % 1; // a steady random per place
-  // --- placement of one piece each (all return true when placed)
-  const bush = (x, s, yaw, sc, far) => {
-    if (!inChunk(s) || !dry(x, s, 1.0) || off(x, s) < 2.3 + 0.4 * sc) return false;
-    const L = far || low ? H.bushLo : H.bush, tpl = L[Math.floor(u01(x, s, 1) * L.length)], R = rotY(yaw), P = [x, fs.at(x, s), s];
+  // --- placement of one piece each (they return the seated position, or null)
+  const bush = (x, s, yaw, sc, far, hedge) => { // (hedge: the lake's own bushes keep the fuller coarse form on medium)
+    if (!inChunk(s) || !dry(x, s, 1.0) || !free(x, s, 0.2)) return null;
+    const Ls = low ? (far ? H.bushFar : H.bushLo) : far ? (ctx.tier === 'medium' && !hedge && off(x, s) > 11 ? H.bushFar : H.bushLo) : H.bush, tpl = Ls[Math.floor(u01(x, s, 1) * Ls.length)], R = rotY(yaw), P = [x, fs.at(x, s), s];
+    sc = Math.min(sc, 3.1 / tpl.maxY);
+    if (off(x, s) < 2.3 + 0.4 * sc && tpl.maxY * sc > 1.3) return null; // (beside the route, or short enough to stand under it)
     seat(fs, tpl, R, sc, sc, sc, P, null, 0.03);
-    if (!clearBox(pc, P[0], P[2], P[1], P[1] + tpl.maxY * sc, tpl.r * sc * 0.6, SOFT)) return false;
-    const k = 0.85 + 0.3 * u01(x, s, 2);
-    return put(ctx, sw, tpl, P[0], P[1], P[2], R, sc, sc, sc, [k, k, k]);
+    if (!clearBox(pc, P[0], P[2], P[1], P[1] + tpl.maxY * sc, tpl.r * sc * 0.6, SOFT)) return null;
+    const k = (0.85 + 0.3 * u01(x, s, 2)) * (off(x, s) < 5.5 ? 0.64 : 1); // (darker beside the route: pale tubes a metre from the lamps burn out)
+    return put(ctx, sw, tpl, P[0], P[1], P[2], R, sc, sc, sc, [k, k, k]) ? P : null;
   };
   const solid = (list, x, s, yaw, sc, embed) => {
     if (!inChunk(s) || !dry(x, s, 1.5)) return null;
@@ -551,27 +626,17 @@ function* layoutSeep(ctx) {
     occ.push([x, s, r * 0.55]);
     return { tpl, P, sc, R };
   };
-  const clams = (x, s, yaw, sc) => {
-    if (!inChunk(s) || !dry(x, s, 1.2)) return false;
-    const tpl = H.clam[Math.floor(u01(x, s, 5) * H.clam.length)], R = rotY(yaw), P = [x, fs.at(x, s), s];
-    seat(fs, tpl, R, sc, sc, sc, P, null, 0.0);
-    return put(ctx, st, tpl, P[0], P[1], P[2], R, sc, sc, sc, [1, 1, 1]);
-  };
-  const film = (x, s, yaw, r, col, mode) => {
-    if (!inChunk(s) || !dry(x, s, 0.3)) return false;
-    decalDisc(dec, fs, ctx, x, s, r, r * (0.6 + 0.35 * u01(x, s, 6)), yaw, col, mode, 0.95, 4, 14);
-    return true;
+  // (small soft things lying on the floor: mussels, clams, carbonate plates)
+  const flat = (list, batch, x, s, yaw, sc, embed, col) => {
+    if (!inChunk(s) || !dry(x, s, 0.4) || !free(x, s, 0.3)) return null;
+    const tpl = list[Math.floor(u01(x, s, 5) * list.length)], P = [x, fs.at(x, s), s], R = upTo([fs.nx, fs.ny, fs.nz], yaw);
+    seat(fs, tpl, R, sc, sc, sc, P, null, embed);
+    return put(ctx, batch, tpl, P[0], P[1], P[2], R, sc, sc, sc, col) ? P : null;
   };
   const gas = (x, y, s, k = 1) => {
     const n = Math.round((12 + 12 * u01(x, s, 7)) * k * (low ? 0.6 : 1)) + 4;
     streams.push({ x, y, s, n, rise: 9 + 5 * u01(x, s, 8), speed: 0.26 + 0.14 * u01(x, s, 9), size: 0.012 + 0.008 * u01(x, s, 10), wob: 0.02 + 0.02 * u01(x, s, 11),
       drift: 0.25 * (u01(x, s, 12) - 0.5), spread: 0.05, ph: u01(x, s, 13), mea: 0.06 + 0.06 * u01(x, s, 14) });
-  };
-  const mussels = (x, s, yaw, sc) => {
-    if (!inChunk(s) || !dry(x, s, 0.2)) return false;
-    const tpl = H.mussel[Math.floor(u01(x, s, 15) * H.mussel.length)], P = [x, fs.at(x, s), s], R = upTo([fs.nx, fs.ny, fs.nz], yaw);
-    seat(fs, tpl, R, sc, sc, sc, P, null, 0.012);
-    return put(ctx, st, tpl, P[0], P[1], P[2], R, sc, sc, sc, [1, 0.97, 0.92]);
   };
   const mound = (x, s, yaw, sc) => {
     const m = solid(H.mound, x, s, yaw, sc, 0.1);
@@ -581,71 +646,163 @@ function* layoutSeep(ctx) {
     const top = g(tp);
     gas(top[0] + 0.3, top[1] - 0.05, top[2], 1.3); gas(top[0] - 0.5, top[1] - 0.2, top[2] + 0.4, 0.8);
     if (w) { const q = g(w); labels.push([NAME.worm, q[0], q[1] + 0.1, q[2]]); }
-    pois.push({ type: 'seep-mound', x: m.P[0], y: m.P[1] + 0.5 * sc, s: m.P[2], r: 2, data: { name: NAME.mound, cast: [['seepShrimp', { ring: 1.9 * sc }], ['squatLobster', { ring: 2.3 * sc, n: 3 }, 0.6]] } });
+    pois.push({ type: 'seep-mound', x: m.P[0], y: m.P[1] + 0.5 * sc, s: m.P[2], r: 2, data: { name: NAME.mound, cast: [['seepShrimp', { ring: 1.9 * sc }], ['squatLobster', { ring: 2.3 * sc, n: 5 }, 0.7]] } });
     return true;
+  };
+  const chim = (x, s, yaw, sc, vent) => {
+    const c = solid(H.chim, x, s, yaw, sc, 0.06);
+    if (c && vent) { const t = c.tpl.gasTop; gas(c.P[0], c.P[1] + t[1] * c.sc, c.P[2], 0.9); if (labels.length < 6) labels.push([NAME.gas, c.P[0], c.P[1] + t[1] * c.sc + 0.3, c.P[2]]); }
+    return c;
   };
   // --- the lakes' own pieces
   for (const L of lakes) {
+    if (L.s + L.R + 30 < ctx.s0 || L.s - L.R - 30 > ctx.s1) continue;
     const level = brineLevel(L, ctx.pathY(L.sr));
     for (const it of dressing(L)) {
       const k = it[0], x = it[1], s = it[2];
       if (k === 'm' || k === 'p' || !inChunk(s)) continue;
-      if (k === 'u') bush(x, s, it[3], it[4], it[5] > 0.5);
+      if (k === 'u') bush(x, s, it[3], it[4], it[5] > 0.5, true);
       else if (k === 's') solid(H.slab, x, s, it[3], it[4], 0.05);
-      else if (k === 'h') { const c = solid(H.chim, x, s, it[3], it[4], 0.06); if (c && it[5] > 0.5) { const t = c.tpl.gasTop; gas(c.P[0], c.P[1] + t[1] * c.sc, c.P[2], 0.9); labels.push([NAME.gas, c.P[0], c.P[1] + t[1] * c.sc + 0.3, c.P[2]]); } }
-      else if (k === 'c') clams(x, s, it[3], it[4]);
+      else if (k === 'h') chim(x, s, it[3], it[4], it[5] > 0.5);
       else if (k === 'y') mound(x, s, it[3], it[4]);
-      else if (k === 'w') film(x, s, it[3], it[4], WHITE, 1);
-      else if (k === 'o') film(x, s, it[3], it[4], ORANGE, 2);
-      else if (k === 'd') film(x, s, it[3], it[4], MUD, 3);
       else if (k === 'g' && it[5] === 1) gas(x, level + 0.02, s, 1.1);
       else if (k === 'g' && it[5] === 0) gas(x, fs.at(x, s) + 0.03, s, 0.8);
       if (Y.over()) { yield; Y.reset(); }
     }
   }
-  yield;
-  // --- seep patches along the rest of the zone: 3.6-13 m off the route, alternating sides
-  const own = (s) => { for (const L of lakes) if (s > L.sr - L.a - 27 && s < L.sr + L.a + 16) return true; return false; };
-  const nP = Math.round((5.5 + 2.5 * rng()) * bk);
-  let bushPoi = false;
-  for (let i = 0; i < nP; i++) {
-    if (Y.over()) { yield; Y.reset(); }
-    const s = ctx.s0 + 3 + (i + rng()) * (58 / nP), side = (i + (rng() < 0.3 ? 1 : 0)) % 2 ? 1 : -1, d = 0.6 + 11.5 * Math.pow(rng(), 1.35), x = pc.x(s) + side * d, kind = rng();
-    if (own(s) || ctx.weightOf(s, KEY) < 0.5 || !dry(x, s, 6)) continue;
-    if (kind < 0.4) { // tubeworm bushes, a mat at their feet
-      const n = 3 + Math.floor(rng() * 4), bx = pc.x(s) + side * Math.max(d, 3.4), bd = Math.max(d, 3.4);
-      let any = false;
-      for (let q = 0; q < n; q++) { const a = rng() * TAU, r = q ? 0.7 + 1.8 * rng() : 0; any = bush(bx + Math.cos(a) * r, s + Math.sin(a) * r, rng() * TAU, (q ? 0.8 : 1.15) + 0.5 * rng(), bd > 10) || any; }
-      film(x + 0.8, s + 0.5, rng() * TAU, 1.3 + rng(), WHITE, 1);
-      if (rng() < 0.5) for (let q = 0; q < 3; q++) mussels(x + (rng() - 0.5) * 1.6, s + (rng() - 0.5) * 1.6, rng() * TAU, 0.8 + 0.4 * rng());
-      if (any && !bushPoi && bd < 9 && inChunk(s)) { bushPoi = true; pois.push({ type: 'seep-bush', x: bx, y: fs.at(bx, s) + 0.7, s, r: 2, data: { name: NAME.bush, cast: [['seepEelpout', { kind: 'hover', n: 3, spread: 2 }, 0.7], ['hagfish', { kind: 'hover', n: 5, spread: 1.5 }, 0.35]] } }); }
-    } else if (kind < 0.66) { // carbonate: a ledge (big slabs) or loose slabs, a chimlet or two, an orange mat
-      const big = d > 4.5 && rng() < 0.55;
-      for (let q = 0, n = 2 + Math.floor(rng() * 3); q < n; q++) { const a = rng() * TAU, r = q ? (big ? 1.6 : 0.8) + 1.5 * rng() : 0; solid(H.slab, x + Math.cos(a) * r, s + Math.sin(a) * r, rng() * TAU, (big && q < 2 ? 1.7 : 0.8) + 0.6 * rng(), 0.05); }
-      for (let q = 0, n = Math.floor(rng() * 2.6); q < n; q++) {
-        const a = rng() * TAU, r = 1 + 1.5 * rng(), c = solid(H.chim, x + Math.cos(a) * r, s + Math.sin(a) * r, rng() * TAU, 0.85 + 0.5 * rng(), 0.06);
-        if (c && rng() < 0.45) { const t = c.tpl.gasTop; gas(c.P[0], c.P[1] + t[1] * c.sc, c.P[2], 0.9); }
+  // --- a hydrate mound now and then, beside the route
+  if (rng() < 0.4) {
+    const s = ctx.s0 + 6 + 52 * rng(), x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * (4.9 + 2.5 * rng());
+    if (ctx.weightOf(s, KEY) > 0.6 && lakeGap(x, s) > 14) mound(x, s, rng() * TAU, 0.9 + 0.3 * rng());
+  }
+  yield; Y.reset();
+  // --- carpets
+  let xa = 1e9, xb = -1e9;
+  for (let s = ctx.s0; s <= ctx.s1; s += 4) { const x = pc.x(s); xa = Math.min(xa, x); xb = Math.max(xb, x); }
+  const HALF = 21, i0 = Math.floor(xa - HALF - 1), W = Math.ceil(xb + HALF + 1) - i0 + 1, nJ = 65, NV = W * nJ;
+  const KD = new Uint8Array(NV), AL = new Float32Array(NV), YY = new Float32Array(NV), NN = new Float32Array(NV * 3);
+  for (let j = 0; j < nJ; j++) {
+    const s = ctx.s0 + j, px = pc.x(s), wz = sstep(0.35, 0.7, ctx.weightOf(s, KEY));
+    for (let i = 0; i < W; i++) {
+      const x = i0 + i, o = Math.abs(x - px), k = j * W + i;
+      if (o > HALF + 1.5) continue;
+      YY[k] = fs.at(x, s) + 0.006; NN[k * 3] = fs.nx; NN[k * 3 + 1] = fs.ny; NN[k * 3 + 2] = fs.nz;
+      if (o > HALF || wz <= 0) continue;
+      seepAt(x, s, SP);
+      const a = SP[1] * KIND_A[SP[0]] * (1 - sstep(15, HALF, o)) * wz;
+      if (a <= 0.01) continue;
+      const e = lakeGap(x, s);
+      if (e < 4.5) continue;
+      KD[k] = SP[0]; AL[k] = a * sstep(4.5, 7.5, e);
+    }
+    if ((j & 3) === 3 && Y.over()) { yield; Y.reset(); }
+  }
+  yield; Y.reset();
+  const film = new Builder(), ids = new Int32Array(4 * NV).fill(-1);
+  const fv = (mode, k, i, j) => {
+    const q = mode * NV + k;
+    if (ids[q] < 0) { const c = MODE_COL[mode]; ids[q] = film.v(i0 + i, YY[k], -j, NN[k * 3], NN[k * 3 + 1], NN[k * 3 + 2], c[0], c[1], c[2], AL[k] > 0 && MODE_OF[KD[k]] === mode ? AL[k] : 0, mode); }
+    return ids[q];
+  };
+  for (let j = 0; j < nJ - 1; j++) {
+    for (let i = 0; i < W - 1; i++) {
+      const k = j * W + i;
+      if (AL[k] + AL[k + 1] + AL[k + W] + AL[k + W + 1] <= 0 || YY[k] === 0 || YY[k + 1] === 0 || YY[k + W] === 0 || YY[k + W + 1] === 0) continue;
+      let done = 0;
+      for (let c = 0; c < 4; c++) {
+        const kk = k + (c & 1) + (c >> 1) * W, md = AL[kk] > 0 ? MODE_OF[KD[kk]] : -1;
+        if (md < 0 || (done & (1 << md))) continue;
+        done |= 1 << md;
+        const a = fv(md, k, i, j), b2 = fv(md, k + 1, i + 1, j), d = fv(md, k + W, i, j + 1), e = fv(md, k + W + 1, i + 1, j + 1);
+        film.t(a, b2, d); film.t(b2, e, d);
       }
-      film(x, s, rng() * TAU, 1.6 + rng(), ORANGE, 2);
-    } else if (kind < 0.8) { // clams in dark mud, a white mat beside them
-      film(x, s, rng() * TAU, 1.7 + 0.7 * rng(), MUD, 3);
-      for (let q = 0, n = 1 + Math.floor(rng() * 2.4); q < n; q++) clams(x + (rng() - 0.5) * 1.8, s + (rng() - 0.5) * 1.8, rng() * TAU, 0.9 + 0.4 * rng());
-      film(x + 1.3, s - 0.7, rng() * TAU, 1.1 + 0.8 * rng(), WHITE, 1);
-    } else if (kind < 0.92) { // a mussel patch round a slab
-      solid(H.slab, x, s, rng() * TAU, 0.8 + 0.4 * rng(), 0.05);
-      film(x, s, rng() * TAU, 1.9, TAN2, 0);
-      for (let q = 0, n = Math.round((7 + 6 * rng()) * lk); q < n; q++) { const a = rng() * TAU, r = 0.5 + 1.2 * Math.sqrt(rng()); mussels(x + Math.cos(a) * r, s + Math.sin(a) * r, rng() * TAU, 0.8 + 0.4 * rng()); }
-    } else { // mats and a gas stream
-      film(x, s, rng() * TAU, 1.8 + 1.4 * rng(), rng() < 0.5 ? WHITE : ORANGE, rng() < 0.5 ? 1 : 2);
-      film(x - 1.5, s + 1, rng() * TAU, 1 + rng(), WHITE, 1);
-      if (inChunk(s)) { const y = fs.at(x, s); gas(x, y + 0.03, s, 1); labels.push([NAME.gas, x, y + 0.5, s]); }
+    }
+    if ((j & 7) === 7 && Y.over()) { yield; Y.reset(); }
+  }
+  yield; Y.reset();
+  const carpet = builderMesh(film, H.mat.film, null, 'mid');
+  yield; Y.reset();
+  // --- the pieces, patch by patch
+  const G = 1.6, gj0 = Math.floor(ctx.s0 / G), gj1 = Math.ceil(ctx.s1 / G);
+  let poiBed = null, poiCarb = null, poiBush = null, nMat = 0, nGas = 0;
+  for (let gj = gj0; gj < gj1; gj++) {
+    const px = pc.x((gj + 0.5) * G), gi0 = Math.floor((px - 16.5) / G), gi1 = Math.ceil((px + 16.5) / G);
+    for (let gi = gi0; gi <= gi1; gi++) {
+      const x = (gi + 0.15 + 0.7 * hh(gi, gj, 1)) * G, s = (gj + 0.15 + 0.7 * hh(gi, gj, 2)) * G;
+      if (!inChunk(s)) continue;
+      const o = off(x, s);
+      if (o > 16 || ctx.weightOf(s, KEY) < 0.35 + 0.4 * hh(gi, gj, 9) || lakeGap(x, s) < 6.3) continue;
+      seepAt(x, s, SP);
+      const kd = SP[0], sp = SP[1], u = hh(gi, gj, 3), u2 = hh(gi, gj, 4), yaw = hh(gi, gj, 5) * TAU, lat = 0.3 + 0.7 * (1 - sstep(8, 16, o));
+      const pcol = [0.72 + 0.25 * u2, 0.72 + 0.25 * u2, 0.7 + 0.24 * u2];
+      if (kd === 1 && sp > 0.12) { // a mussel bed
+        if (u < 0.62 * sp * lat * (low ? 0.75 : 1)) {
+          const cls = o < 5.5 ? H.mussel : o < 10 ? H.musselMid : H.musselLo, P = flat(cls, sm, x, s, yaw, (cls === H.musselLo ? 1.25 : 1.1) + 0.4 * u2, 0.012, SHELL);
+          if (P && !poiBed && sp > 0.8 && o > 2.5 && o < 7) poiBed = [x, P[1], s];
+        } else if (u > 0.94 && o > 2.6) bush(x, s, yaw, 0.6 + 0.5 * u2, o > farD);
+        else if (u > 0.9) flat(H.pave, sm, x, s, yaw, 0.8 + 0.5 * u2, 0.03, pcol);
+      } else if ((kd === 2 || kd === 3) && sp > 0.3) { // a bacterial mat: little stands on it; gas comes up through it
+        if (u < 0.05) flat(H.clamLo, sm, x, s, yaw, 0.9 + 0.4 * u2, 0, ONE);
+        else if (u < 0.09) flat(H.musselMid, sm, x, s, yaw, 0.9 + 0.4 * u2, 0.012, SHELL);
+        else if (u < 0.12 && sp > 0.7 && nGas < 5) { const y = fs.at(x, s); gas(x, y + 0.03, s, 1); if (nGas++ < 2) labels.push([NAME.gas, x, y + 0.5, s]); }
+        else if (u > 0.98 && sp > 0.8 && nMat < 2) { nMat++; labels.push([NAME.mat, x, fs.at(x, s) + 0.15, s]); }
+      } else if (kd === 4 && sp > 0.15) { // clams in dark mud
+        if (u < 0.5 * sp * lat) flat(!low && o < 6.5 ? H.clam : H.clamLo, sm, x, s, yaw, 0.9 + 0.5 * u2, 0, ONE);
+        else if (u > 0.95) flat(H.musselMid, sm, x, s, yaw, 0.9 + 0.4 * u2, 0.012, SHELL);
+      } else if (kd === 5 && sp > 0.12) { // a tubeworm thicket
+        if (u < 0.6 * sp * lat) {
+          const tall = o > 3.8 && o < 7.5 && hh(gi, gj, 6) < 0.25, P = bush(x, s, yaw, o < 2.6 ? 0.34 + 0.2 * u2 : tall ? 1.7 + 0.6 * u2 : 0.6 + u2 * u2, o > farD);
+          if (P && tall && !poiBush) poiBush = [x, P[1], s];
+        } else if (u > 0.9) flat(H.musselMid, sm, x, s, yaw, 0.9 + 0.4 * u2, 0.012, SHELL);
+      } else if (kd === 6 && sp > 0.12) { // carbonate pavement: plates, a ledge, a chimlet
+        const p0 = 0.5 * sp * lat;
+        if (u < p0) { const P = flat(H.pave, sm, x, s, yaw, 0.9 + 0.7 * u2, 0.03, pcol); if (P && !poiCarb && sp > 0.7 && o > 2.5 && o < 8) poiCarb = [x, P[1], s]; }
+        else if (u < p0 + 0.07 && o > 3.6) solid(H.slab, x, s, yaw, 1.2 + 0.8 * u2, 0.05);
+        else if (u > 0.95 && o > 3) chim(x, s, yaw, 0.9 + 0.6 * u2, u2 < 0.5);
+        else if (u > 0.91) bush(x, s, yaw, 0.5 + 0.4 * u2, o > farD);
+      } else if (u < 0.03) { // bare mud: a lone bush, plate or a few clams
+        if (u2 < 0.4) bush(x, s, yaw, 0.5 + 0.5 * u2, true); else if (u2 < 0.7) flat(H.pave, sm, x, s, yaw, 0.8 + 0.4 * u2, 0.03, pcol); else flat(H.clamLo, sm, x, s, yaw, 0.8 + 0.4 * u2, 0, ONE);
+      }
+      if (Y.over()) { yield; Y.reset(); }
     }
   }
-  yield;
-  const decals = builderMesh(dec, H.mat.film, null, 'mid');
-  yield;
-  const extra = [decals, streams.length ? bubbleMesh(ctx, streams, rng) : null].filter(Boolean);
-  return { batches: [st, sw], extra, labels, pois };
+  yield; Y.reset();
+  // --- the outer ring: coarse bushes, slabs and mussel clumps where the patches run on into the dark
+  const G2 = 4, hj0 = Math.floor(ctx.s0 / G2), hj1 = Math.ceil(ctx.s1 / G2);
+  for (let gj = hj0; gj < hj1; gj++) {
+    const px = pc.x((gj + 0.5) * G2), gi0 = Math.floor((px - 36) / G2), gi1 = Math.ceil((px + 36) / G2);
+    for (let gi = gi0; gi <= gi1; gi++) {
+      const x = (gi + 0.1 + 0.8 * hh(gi, gj, 11)) * G2, s = (gj + 0.1 + 0.8 * hh(gi, gj, 12)) * G2;
+      if (!inChunk(s)) continue;
+      const o = off(x, s);
+      if (o < 14.5 || o > 34 || (low && hh(gi, gj, 18) < 0.35) || ctx.weightOf(s, KEY) < 0.5 || lakeGap(x, s) < 6.3) continue;
+      seepAt(x, s, SP);
+      const kd = SP[0], sp = SP[1], u = hh(gi, gj, 13), u2 = hh(gi, gj, 14), yaw = hh(gi, gj, 15) * TAU, fade = 1 - sstep(24, 34, o);
+      let tpl = null, bt = frS, sc = 1, R = null;
+      if ((kd === 5 && u < 0.65 * sp * fade + 0.05) || (kd !== 5 && u < 0.07 * fade)) { tpl = H.bushFar[u2 < 0.5 ? 0 : 1]; bt = fr; sc = Math.min(1.3 + 1.0 * u2, 3.1 / tpl.maxY); R = rotY(yaw); }
+      else if (kd === 6 && u < 0.45 * sp * fade) { tpl = H.slab[Math.floor(u2 * H.slab.length)]; sc = 1.5 + 0.9 * u2; R = rotY(yaw); }
+      else if (kd === 1 && u < 0.5 * sp * fade) { tpl = H.musselLo[u2 < 0.5 ? 0 : 1]; sc = 1.8 + 0.6 * u2; }
+      if (!tpl) continue;
+      const P = [x, fs.at(x, s), s];
+      if (!R) R = upTo([fs.nx, fs.ny, fs.nz], yaw);
+      seat(fs, tpl, R, sc, sc, sc, P, null, 0.03);
+      put(ctx, bt, tpl, P[0], P[1], P[2], R, sc, sc, sc, ONE);
+    }
+    if (Y.over()) { yield; Y.reset(); }
+  }
+  // --- where animals gather: one mussel bed, one pavement and one thicket per chunk
+  if (poiBed) pois.push({ type: 'seep-bed', x: poiBed[0], y: poiBed[1] + 0.15, s: poiBed[2], r: 2.5, data: { name: NAME.mussel, cd: 8, cast: [
+    ['seepCrab', { ring: 1.5, n: 4 + (ctx.s0 / 64 & 3) }], ['seepSpiderCrab', { ring: 2.4, n: 1 }, 0.3], ['seepEelpout', { kind: 'hover', homeY: poiBed[1] + 0.35, n: 3, spread: 2.5 }, 0.6],
+  ] } });
+  if (poiCarb) pois.push({ type: 'seep-carb', x: poiCarb[0], y: poiCarb[1] + 0.2, s: poiCarb[2], r: 2.5, data: { name: NAME.slab, cd: 8, cast: [
+    ['squatLobster', { ring: 1.4, n: 8 }], ['seepSpiderCrab', { ring: 2.3, n: 1 }, 0.35],
+  ] } });
+  if (poiBush) pois.push({ type: 'seep-bush', x: poiBush[0], y: poiBush[1] + 0.9, s: poiBush[2], r: 2, data: { name: NAME.bush, cd: 8, cast: [
+    ['seepRattail', { kind: 'hover', homeY: poiBush[1] + 1.7, n: 3, spread: 2.5 }, 0.85], ['hagfish', { kind: 'hover', n: 5, spread: 1.5 }, 0.35],
+  ] } });
+  yield; Y.reset();
+  const extra = [carpet, streams.length ? bubbleMesh(ctx, streams, rng) : null].filter(Boolean);
+  return { batches: [st, sm, sw, fr, frS], extra, labels, pois };
 }
 
 export function register(terrain, env) {
@@ -654,6 +811,6 @@ export function register(terrain, env) {
   initTemplates();
   // (the layouts yield often, and each yield takes a stage: enough stages that the last one, which drains whatever
   // is left, has nothing left to drain on a slow machine)
-  addStaged(terrain, 'bpLake', layoutLake, 28);
-  addStaged(terrain, 'bpSeep', layoutSeep, 26);
+  addStaged(terrain, 'bpLake', layoutLake, 30);
+  addStaged(terrain, 'bpSeep', layoutSeep, 44);
 }

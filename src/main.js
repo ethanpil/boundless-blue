@@ -121,7 +121,7 @@ window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, pos
 const P = { sigma: [0, 0, 0], lightSigma: [0, 0, 0], deep: [0, 0, 0], up: [0, 0, 0], sun: 0, caustic: 0, shafts: 0, ambient: 0, glow: 0, snow: 0, cave: 0, tempC: 0, cruise: 1 };
 function blendParams(s) {
   for (const k of ['sigma', 'lightSigma', 'deep', 'up']) P[k].fill(0);
-  P.sun = P.caustic = P.shafts = P.ambient = P.glow = P.snow = P.cave = P.tempC = P.lampMax = P.cruise = 0;
+  P.sun = P.caustic = P.shafts = P.ambient = P.glow = P.snow = P.cave = P.tempC = P.lampMax = P.cruise = P.steady = 0;
   for (const e of seq.weights(s)) {
     const b = BIOMES[e.key];
     // every segment has its own water: clarity and a slight green/blue shift
@@ -138,6 +138,7 @@ function blendParams(s) {
     if (e.key === 'cave') P.cave += e.w;
     P.lampMax += (b.lampMax ?? 1) * e.w;
     P.cruise += (b.cruise ?? 1) * e.w; // a zone's own cruise speed (the whale fall is flown very slowly)
+    P.steady += (b.steady ?? 0) * e.w; // --- brinepool --- a zone far below daylight: the hour and the weather above change nothing
   }
   // drifting turbidity: patches of clearer and murkier water as we travel
   const turb = 1 + 0.16 * noise1(s / 240, 31);
@@ -506,7 +507,9 @@ function updateEnvironment(C) {
   U.uSigma.value.set(p.sigma[0] * C.sigmaMul[0], p.sigma[1] * C.sigmaMul[1], p.sigma[2] * C.sigmaMul[2]);
   U.uLightSigma.value.set(p.lightSigma[0] * C.sigmaMul[0], p.lightSigma[1] * C.sigmaMul[1], p.lightSigma[2] * C.sigmaMul[2]);
   // the water's own colour follows the light that reaches it (time of day, weather, plankton)
-  const lightLevel = 0.06 + 0.94 * Math.min(1, C.sunMul + 0.25 * C.ambientMul);
+  // --- brinepool --- `steady` zones keep their daytime, clear-weather look (water colour, ambient, glow, exposure)
+  const steady = p.steady || 0, ambMul = C.ambientMul + (1 - C.ambientMul) * steady;
+  const lightLevel = 0.06 + 0.94 * Math.min(1, C.sunMul + 0.25 * C.ambientMul) * (1 - steady) + 0.94 * steady;
   U.uWaterDeep.value.setRGB(p.deep[0] * C.tint[0] * lightLevel, p.deep[1] * C.tint[1] * lightLevel, p.deep[2] * C.tint[2] * lightLevel);
   U.uWaterUp.value.setRGB(p.up[0] * C.tint[0] * lightLevel, p.up[1] * C.tint[1] * lightLevel, p.up[2] * C.tint[2] * lightLevel);
   // sun (or moon) direction underwater: refraction keeps it within ~48 degrees of vertical
@@ -516,8 +519,8 @@ function updateEnvironment(C) {
   U.uSunColor.value.setRGB(C.sunColor[0], C.sunColor[1], C.sunColor[2]);
   U.uSunScatter.value = p.sun * C.sunMul;
   U.uCausticStr.value = p.caustic * C.causticMul;
-  U.uAmbientScale.value = p.ambient * C.ambientMul;
-  U.uGlow.value = Math.min(1, p.glow + C.glowAdd);
+  U.uAmbientScale.value = p.ambient * ambMul;
+  U.uGlow.value = Math.min(1, p.glow + C.glowAdd * (1 - steady));
   U.uNight.value = C.night;
   U.uRain.value = C.rain;
   U.uSurge.value = C.surge;
@@ -543,7 +546,7 @@ function updateEnvironment(C) {
   placeSun();
   hemi.color.setRGB(p.up[0] * C.tint[0], p.up[1] * C.tint[1], p.up[2] * C.tint[2]).multiplyScalar(1.6);
   hemi.groundColor.setRGB(...p.deep).multiplyScalar(0.5);
-  hemi.intensity = 0.7 * p.ambient * C.ambientMul;
+  hemi.intensity = 0.7 * p.ambient * ambMul;
   U.uCamPos.value.copy(camera.position);
   { // approximate lit seabed colour for the surface's mirror reflection
     let r = 0, g = 0, b = 0;
@@ -556,7 +559,7 @@ function updateEnvironment(C) {
   post.params.softStart = 0.45 / sg;
   post.params.softEnd = 2.8 / sg;
   post.params.depth = depth;
-  post.params.exposure = 1 + 1.4 * p.glow + 0.4 * (1 - Math.min(1, p.sun)) + C.exposureAdd;
+  post.params.exposure = 1 + 1.4 * p.glow + 0.4 * (1 - Math.min(1, p.sun)) + C.exposureAdd * (1 - steady);
   post.params.focus = director.focus.x;
   post.params.night = C.night;
   // some nights on the reef the corals spawn: bundles of eggs drift up toward the moon
