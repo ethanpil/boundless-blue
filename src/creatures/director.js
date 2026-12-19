@@ -235,11 +235,17 @@ Object.assign(POI_SPECIES, { 'coral-summit': ['redfish'], 'trawl-scar': ['tusk']
 TABLES.whalefall = { cover: 1.4, target: 4, lat: 30, list: [['mahi', 2, 60], ['wfWhitetip', 0.8, 120]] };
 Object.assign(POI_SPECIES, { whalefall: ['wfTiger', 'wfWhitetip', 'wfWhite', 'mahi', 'reefCrab', 'bottlenose'] });
 // zone packs (src/zones/): table = { cover, target, lat, list, night?, dusk? }; poiSpecies = { poiType: [keys] };
-// deep: a lamp-lit zone (no coastal fish blended in over it)
+// deep: a lamp-lit zone (no coastal fish blended in over it); hunters = [keys] that strike this zone's bait balls;
+// playful = [keys] of pods that play round the camera; setPieces = { poiType: (director, poi, cam) => spawned? },
+// run by setPiece() below for the zone's own POI types
+const ZONE_PIECES = {};
 for (const z of ZONES) {
   if (z.table) TABLES[z.key] = z.table;
   if (z.poiSpecies) Object.assign(POI_SPECIES, z.poiSpecies);
   if (z.deep) DEEP_ZONES.add(z.key);
+  if (z.hunters) HUNTERS[z.key] = z.hunters;
+  for (const k of z.playful || []) PLAY.add(k);
+  if (z.setPieces) Object.assign(ZONE_PIECES, z.setPieces);
 }
 // species packs may add rows to existing zones' tables (PACK_TABLES, species.js). Night and dusk lists are shared
 // between zones (NIGHT_REEF, DUSK ...), so a zone gets its own copy before rows are added to it.
@@ -387,6 +393,7 @@ export class Director {
     return e;
   }
   setPiece(p, c) {
+    const zp = ZONE_PIECES[p.type]; if (zp) return !!zp(this, p, c); // a zone pack's own set piece (src/zones/)
     const r = this.rng, sh = this.sys.shape, wb = this.sys.seq.weights(p.s)[0].key;
     const rr = (a, b) => a + (b - a) * r();
     switch (p.type) {
