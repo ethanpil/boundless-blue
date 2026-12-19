@@ -134,7 +134,7 @@ function jitter(hex, r, amt) {
 const bytes = (a, b, c) => Math.round(clamp(a, 0, 1) * 255) * 65536 + Math.round(clamp(b, 0, 1) * 255) * 256 + Math.round(clamp(c, 0, 1) * 255);
 
 const STATIC_KINDS = new Set(['colony', 'peek', 'bed']);
-const NOEVADE = new Set(['swirl', 'play', 'circle', 'curious', 'strike', 'lunge', 'majestic']);
+const NOEVADE = new Set(['swirl', 'play', 'circle', 'curious', 'strike', 'lunge', 'majestic', 'bow']); // ('bow' --- react ---)
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const INST_NAMES = ['aCol', 'aCol2', 'aPat', 'aPat2', 'aMot', 'aVar', 'aVar2'];
 const d0ok = (e) => e.baseSize >= 0.06 && e.kind !== 'attach' && e.fade > 0.3;
@@ -1137,6 +1137,13 @@ export class Encounter {
       if (this.CEI[i] > this.FLO[i]) out[1] = clamp(out[1], this._lo(i), this.CEI[i]); // the camera may fly low over the reef
       return out;
     }
+    if (ev && ev.type === 'bow') { // --- react --- dolphins escorting the craft: each member's station (GLOBAL, i * 3) is set every frame by scenes/react.js
+      const S = ev.st, i3 = i * 3;
+      out[0] = S[i3]; out[1] = S[i3 + 1]; out[2] = S[i3 + 2] - this.anchorZ;
+      out[3] = ev.vx; out[4] = 0; out[5] = ev.vz;
+      if (this.CEI[i] > this.FLO[i]) out[1] = clamp(out[1], this._lo(i), this.CEI[i]);
+      return out;
+    }
     if (ev && ev.type === 'strike' && this.MODE[i] === 1 && ev.prey) { // dash through the bait ball
       const pr = ev.prey, dz = pr.anchorZ - this.anchorZ, o2 = i * 4;
       out[0] = pr.Cx + this.RP[o2] * 2 - 1; out[1] = pr.Cy + this.RP[o2 + 1] * 2 - 1; out[2] = pr.Cz + dz + this.RP[o2 + 2] * 2 - 1;
@@ -1319,6 +1326,18 @@ export class Encounter {
         this.sys.fx.ring(this.P[i3] + this.F[i3] * sz * 0.5, this.P[i3 + 1] + sz * 0.05, this.anchorZ + this.P[i3 + 2] + this.F[i3 + 2] * sz * 0.5, this.F[i3], this.F[i3 + 1], this.F[i3 + 2]);
       }
       if (ev.t > ev.dur) { this.event = null; this.route = 'overtake'; this.vs = c.speed + 2.5; this.vl = this.side * this.speed * 0.5; this.ll += this.side * 2; }
+    } else if (this.route === 'bow') {
+      // --- react --- dolphins escorting the craft (scenes/react.js): the leader travels with it, the members hold the
+      // stations of the 'bow' event (_slotTarget); when the scene drops the event the pod leaves on an overtake
+      const ev = this.event; direct = true;
+      if (!ev || ev.type !== 'bow') { direct = false; this.route = 'overtake'; this.vs = c.speed + 2.5; this.vl = this.side * this.speed * 0.5; }
+      else {
+        const k = Math.min(1, dt * 1.2), m = 5 * dt;
+        ev.t += dt;
+        this.ls += clamp((c.s + 3 - this.ls) * k, -m, m) + c.speed * dt;
+        this.ll += clamp((c.x - sh.pathX(this.ls) - this.ll) * k, -m, m);
+        this.lh += clamp((c.y - sh.pathY(this.ls) - this.lh) * k, -m * 0.5, m * 0.5);
+      }
     } else if (this.route === 'strike') {
       // predators circling a bait ball (members dash through it, see _slotTarget)
       const ev = this.event, prey = ev.prey;
@@ -2446,9 +2465,19 @@ export class Encounter {
       if (this.EXP) { // garden eels / morays retreat when the camera comes close
         const o = i * 4, dx = SL[o] - cx, dy = SL[o + 1] - cy, dz = SL[o + 2] - cz;
         const d = h3(dx, dy, dz);
-        const want = d < (this.kind === 'colony' ? 9 : 5) ? (this.kind === 'colony' ? 0.06 : 0.15) : SL[o + 3];
         const cur = this.EXP[i * 2];
-        const nv = cur + clamp(want - cur, -dt * 0.5, dt * 0.08);
+        let want = d < 5 ? 0.15 : SL[o + 3], down = 0.5, up = 0.08;
+        if (this.kind === 'colony') {
+          // --- react --- a wave through the eel field as the craft comes on: each eel has its own nerve (thr, 4-7 m).
+          // Further out it sinks partway and watches; inside it vanishes (so the nearest go first); and it stays down
+          // until the craft is some metres past, then rises slowly: the field comes back one by one behind the craft.
+          const own = SL[o + 3], thr = 4.2 + 3 * this.RP[o + 2];
+          want = own; down = 0.25; up = 0.07;
+          if (d < thr) { want = 0.03; down = 1.1; }
+          else if (cur < 0.12 && d < thr + 2 + 3 * this.RP[o + 1]) want = cur;
+          else if (d < thr + 3.5) { want = Math.min(own, Math.max(0.2, own * (0.5 + 0.5 * (d - thr) / 3.5))); up = 0.05; }
+        }
+        const nv = cur + clamp(want - cur, -dt * down, dt * up);
         if (nv !== cur) { this.EXP[i * 2] = nv; moved = true; }
       }
     }
@@ -2668,7 +2697,9 @@ export class Encounter {
       } else {
         swim = true;
         const vn = (V[i3] * dx + V[i3 + 1] * dy + V[i3 + 2] * dz) / dl;
-        if (vn < 0) {
+        // (--- react --- escorting dolphins keep their way on: a millimetre's push from each fish of a school around
+        // the craft took all of it, so they stalled beside the lens while the craft left them behind)
+        if (vn < 0 && this.route !== 'bow') {
           // a big swimmer slows down instead (dropping the part into the neighbour left its way on sideways: it crabbed)
           if (this.smooth && k !== 'mill') { const f = Math.max(0, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
           else { V[i3] -= dx / dl * vn; V[i3 + 1] -= dy / dl * vn; V[i3 + 2] -= dz / dl * vn; }
