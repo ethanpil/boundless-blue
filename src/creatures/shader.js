@@ -9,6 +9,7 @@
 //   aAnim  (dynamic) phase, amplitude scale, turn bend (head / tail / arch, packed), fade
 import * as THREE from 'three';
 import { applyWater } from '../water.js';
+import { patternTexture } from './patfield.js';
 
 const VERT_HEAD = /* glsl */`
 uniform float uTime;
@@ -265,6 +266,10 @@ flat varying float vFade;
 flat varying float vExc;
 flat varying vec4 vVar;
 flat varying vec4 vVar2;
+uniform sampler2DArray uPatTex;   // baked pattern fields (patfield.js)
+uniform float uCrGrade;           // colour grade for sunlit water (main.js)
+float crPH = 0.0;                 // relief height written by a pattern (turtle scutes), in body lengths
+float crFp = 0.0;                 // pixel footprint on the skin, in body lengths (set at the top of FRAG_COLOR)
 
 vec3 crUnpack(float f) {
   float r = floor(f / 65536.0);
@@ -277,7 +282,17 @@ float crHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.y
 vec2 crHash2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
 float crNoise(vec2 p) { return texture2D(uNoiseTex, p * 0.125).r; }
 float crFbm(vec2 p) { return texture2D(uNoiseTex, p * 0.125).g * 0.65 + texture2D(uNoiseTex, p * 0.31).b * 0.35; }
-vec3 crCell(vec2 p) {
+// Voronoi (F1, F2, cell id) at p, one cell per unit: one fetch of the baked field (patfield.js, layer 0; the tile
+// repeats every 16 cells). It replaces a 9-tap hash loop per call; mip filtering eases spots out at range instead of
+// letting them sparkle. Cell borders (F2 - F1) are only good to about a 16th of a cell here: crCellX is the exact one.
+vec3 crCell(vec2 p) { vec4 v = texture(uPatTex, vec3(p * 0.0625, 0.0), -0.5); return vec3(v.r, v.r + v.g, v.b / 1.5) * 1.5; }
+// The baked Turing fields (patfield.js, layer 1) at p in tiles: r labyrinth, g spots, b stripes flowing along x,
+// a big blotches. 0.5 is the edge of a marking, so the threshold sets how bold it is.
+vec4 crField(vec2 p) { return texture(uPatTex, vec3(p, 1.0), -0.5); }
+// Threshold a baked field: an edge about a pixel wide up close, widening with the pixel footprint fp (in tiles; g is
+// the field's slope per tile), so at range the marking eases to its coverage instead of popping in and out.
+float crEdge(float f, float th, float fp, float g) { float w = clamp(fp * g, 0.035, 0.5); return smoothstep(th - w, th + w, f); }
+vec3 crCellX(vec2 p) {
   vec2 ip = floor(p), fp = fract(p);
   float f1 = 8.0, f2 = 8.0, id = 0.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
@@ -290,7 +305,9 @@ vec3 crCell(vec2 p) {
   return vec3(sqrt(f1), sqrt(f2), id);
 }
 
-// Pattern masks: returns (colour mix amount, darkening (negative = lightening))
+// Pattern masks: returns (colour mix amount, darkening (negative = lightening)). ty is the pattern id (the comment on
+// each branch is its documentation; 29 is free, 31-37 read the baked fields of patfield.js), sc its scale and pr its
+// parameter (species.js: pat / pat2 = [id, sc, pr]).
 vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, float part) {
   int T = int(ty + 0.5);
   float m = 0.0, e = 0.0;
@@ -369,12 +386,14 @@ vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, fl
     m = 1.0 - smoothstep(0.012, 0.028, abs(length(pp) - 0.055));
   } else if (T == 20) {    // turtle scutes (shell only)
     if (part > 9.5) {
-      vec3 c = crCell(q * sc + sd);
+      vec3 c = crCellX(q * sc + sd);   // (the exact cells: the seams between plates are thin lines)
       m = 0.25 + 0.75 * smoothstep(0.05, 0.75, c.x);
       // soft streaks across each scute, a direction of its own per plate (hash only, no texture taps)
       float sa = c.z * 6.2831853;
       m *= 0.8 + 0.2 * sin(dot(q, vec2(cos(sa), sin(sa))) * sc * 14.0 + c.z * 40.0);
       e = 0.7 * (1.0 - smoothstep(0.03, 0.09, c.y - c.x));
+      // relief (FRAG_BUMP): the seams are grooves and every plate domes a little toward its middle
+      crPH = (smoothstep(0.0, 0.22, c.y - c.x) * 0.035 + (1.0 - smoothstep(0.1, 0.8, c.x)) * 0.03) / sc;
     }
   } else if (T == 21) {    // dorsal saddles
     float n = crNoise(vec2(q.x * sc, 0.37) + sd);
@@ -405,6 +424,33 @@ vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, fl
     m = smoothstep(th - 0.07, th + 0.07, n);
   } else if (T == 28) {    // belly patch / chest blaze (vN < sc)
     m = smoothstep(sc + 0.06, sc - 0.06, vN + 0.15 * sin(t * 9.0 + sd) * pr);
+  } else if (T > 30) {     // ---- baked pattern fields (patfield.js): one fetch each ----
+    //   31 labyrinth (Turing): mazes, scrawls, vermiculation   32 spots that merge into short worms (Turing)
+    //   33 stripes flowing along the body (Turing)             34 the same field turned: wavy bars across the body
+    //   35 big irregular blotches (Turing, coarse)             36 rosettes: broken rings
+    //   37 polygon plates between pale seams (a giraffe net), every plate its own shade
+    // sc: 10 = one tile per body length, which is about 10 labyrinth lines or spots, 5 blotches, 16 rosettes or plates;
+    //     a negative sc fades the marking out toward the belly.
+    // pr: boldness. 31-36: 0.5 is the field's own balance, more is bolder. 37: the half-width of the seams, in cells.
+    // Every individual reads its own part of the tile (sd), so no two animals carry the same marks.
+    float fade = sc < 0.0 ? smoothstep(-0.5, 0.1, vN) : 1.0;
+    vec2 uv = q * (abs(sc) * 0.1) + vec2(sd * 0.37, sd * 0.61);
+    if (T == 34) uv = vec2(uv.y, -uv.x);
+    float fp = crFp * abs(sc) * 0.1;   // the footprint in tiles (no derivatives in here: this is a varying branch)
+    if (T < 36) {
+      vec4 f = crField(uv);
+      float v = T == 31 ? f.r : (T == 32 ? f.g : (T == 35 ? f.a : f.b));
+      m = crEdge(v, 1.0 - pr, fp, T == 35 ? 9.0 : 18.0);
+    } else {
+      vec4 c = texture(uPatTex, vec3(uv, 0.0), -0.5);
+      if (T == 36) {
+        m = crEdge(c.a, 1.0 - pr, fp, 60.0);
+      } else {
+        m = crEdge(c.g * 1.5, pr, fp * 16.0, 1.0);   // c.g: the distance to the plate's seam
+        e = (c.b - 0.5) * 0.5 * m;
+      }
+    }
+    m *= fade; e *= fade;
   }
   return vec2(m, e);
 }
@@ -456,6 +502,9 @@ if (vFade < 0.995) {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (ign > vFade) discard;
 }
+// Pixel footprint on the skin, in body lengths: fine markings, skin detail and relief ease out before they are
+// smaller than a few pixels (they sparkle otherwise).
+crFp = length(fwidth(vLoc));
 float crPart = floor(vGv.x + 0.5);
 float crMode = floor(vMot.x + 0.5);
 vec3 cD = crLin(crUnpack(vCol.x)), cB = crLin(crUnpack(vCol.y)), cP = crLin(crUnpack(vCol.z)), cF = crLin(crUnpack(vCol.w));
@@ -480,8 +529,16 @@ float csS = 1.0 + pk2.y * 40.0;
 float dors = clamp((vN - csL) * csS * 0.5 + 0.5, 0.0, 1.0);
 dors = dors * dors * (3.0 - 2.0 * dors);
 vec3 crCol = mix(cB, cD, dors);
-vec2 m1 = crPat(vPat.x, q, crT, vN, vPat.y, vPat.z, sd, crPart);
-vec2 m2 = crPat(vPat.w, q, crT, vN, vPat2.x, vPat2.y, sd + 3.1, crPart);
+// The baked-field markings (ids from 31) wrap round a swimmer with its skin: a side projection streaks them across
+// the back. Height minus half-width runs over the back and down the flank without standing still anywhere but the
+// keel (y + |x|, as in qw, stands still on the shoulder of a round body such as a puffer, and the marks smear
+// there); the lateral term fades out toward the belly, where it would turn back. A blunt face is mapped from the
+// front instead (qf), or the marks run across it in chevrons.
+float qf = clamp(1.0 - crT * 2.5, 0.0, 1.0);
+vec2 qb = vec2(-vLoc.z + abs(vLoc.x) * qf, vLoc.y - abs(vLoc.x) * clamp(0.5 + 0.5 * vN, 0.0, 1.0) * (1.0 - qf));
+bool crWr = crMode == 0.0 || crMode == 1.0 || crMode == 3.0;
+vec2 m1 = crPat(vPat.x, (crWr && vPat.x > 30.5) ? qb : q, crT, vN, vPat.y, vPat.z, sd, crPart);
+vec2 m2 = crPat(vPat.w, (crWr && vPat.w > 30.5) ? qb : q, crT, vN, vPat2.x, vPat2.y, sd + 3.1, crPart);
 m1 *= vVar.w; m2 *= mix(1.0, vVar.w, 0.6); // individual pattern intensity
 bool crFin = (crPart > 0.5 && crPart < 3.5) || (crPart > 6.5 && crPart < 7.5);
 float crRough = fract(vPat2.w);
@@ -535,17 +592,29 @@ if (crPart == 4.0) {            // eye: glossy black pupil, iris ring
 // faint scale / skin micro-variation
 crCol *= 0.93 + 0.14 * crNoise(q * 23.0 + sd);
 #if WQ > 0
+// Skin relief in body lengths, for FRAG_BUMP (medium and up): scale rows, shell plates, creases, barnacles.
+float crRel = crPH * (1.0 - smoothstep(0.008, 0.025, crFp));
 if (crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5))) {
   // big smooth skins (cetaceans, sharks) read as plastic up close: broad blotches break up the flat flanks, and fine
   // creases run along the body (wrinkles, healed scuffs). Not on low: three more noise taps
   float bm = crFbm(qw * vec2(3.0, 5.0) + sd * 0.7);
   float wr = crNoise(qw * vec2(40.0, 170.0) + sd);
   crCol *= (0.9 + 0.2 * bm) * (0.95 + 0.1 * wr);
+  // the same two fields as relief: the creases are shallow folds (only in a close pass: they are ~0.006 lengths
+  // wide), the blotches a slow swell of the surface under them
+  crRel += (wr - 0.5) * 0.0012 * (1.0 - smoothstep(0.0015, 0.004, crFp)) + (bm - 0.5) * 0.006 * (1.0 - smoothstep(0.01, 0.03, crFp));
 }
 #endif
 if (crMode == 0.0 && crPart == 0.0 && vPat2.z > 0.12) {
   vec2 sq = qw * vec2(68.0, 92.0);
   float scl = abs(sin(sq.x + sq.y * 0.5)) * abs(sin(sq.x - sq.y * 0.5));
+  // (a scale is ~0.046 lengths across: below about four pixels the rows ease to their mean, 0.405)
+  float sclK = 1.0 - smoothstep(0.005, 0.014, crFp);
+  scl = mix(0.405, scl, sclK);
+#if WQ > 0
+  // every scale a low dome, so a flank catches the light scale by scale (bony fish: a shark's skin is smooth)
+  crRel += scl * 0.002 * sclK * (1.0 - crNoGill);
+#endif
   crCol *= 0.95 + 0.07 * scl;
   crSheen *= 0.75 + 0.5 * scl;
   float lline = (1.0 - smoothstep(0.0, 0.022, abs(vN - (0.32 - 0.16 * crT)))) * smoothstep(0.12, 0.2, crT) * smoothstep(0.86, 0.76, crT);
@@ -602,6 +671,9 @@ if (vVar2.z > 0.01 && (crPart == 10.0 || (crMode == 1.0 && crPart == 0.0 && vN >
   vec3 bc = crCell(qw * 42.0 + vVar.x * 13.0);
   float bb = (1.0 - smoothstep(0.12, 0.24, bc.x)) * step(1.0 - vVar2.z, bc.z);
   crCol = mix(crCol, vec3(0.62, 0.6, 0.53), bb * 0.85); crRough = mix(crRough, 0.9, bb);
+#if WQ > 0
+  crRel += bb * 0.0025 * (1.0 - smoothstep(0.002, 0.005, crFp));   // they stand proud of the skin
+#endif
 }
 if (vVar2.w > 0.01 && crPart == 3.0) { // fluke pattern unique to the individual (photo-ID)
   float fp = crFbm(q * 3.2 + vVar.x * 61.0) + 0.25 * crNoise(q * 11.0 + vVar.x * 7.0);
@@ -621,16 +693,43 @@ if (glowMode == 4.0) {          // ctenophore comb rows: travelling rainbow
   crGlow += rb * row * (0.35 + 1.4 * uGlow) * crGlowAmt;
   crCol = mix(crCol, rb, row * 0.5);
 }
+if (uCrGrade > 0.001 && crPart != 4.0) {
+  // Colour that survives the water, as RL() in props/reef.js does for the corals: red is absorbed about four times
+  // faster than blue on the way down, so a saturated skin arrives grey-green beside a graded reef. Coloured skin gets
+  // its saturation widened and its red lifted; neutral skin (grey sharks, white bellies, silver) is left alone and
+  // keeps the water's cast. uCrGrade (main.js) is zero under the lamps, at night and in the top few metres. Within
+  // reach of the white video light (uFill, LIGHT_PATCH in water.js) the true colour is back already, so the grade
+  // eases off there: a turtle at arm's length went orange with both.
+  float gl = dot(crCol, vec3(0.3, 0.55, 0.15));
+  float gx = max(crCol.r, max(crCol.g, crCol.b)), gn = min(crCol.r, min(crCol.g, crCol.b));
+  float gk = uCrGrade * smoothstep(0.08, 0.45, (gx - gn) / max(gx, 1e-4))
+    * (1.0 - 0.6 * min(uFill, 1.0) / (1.0 + 0.25 * dot(vViewPosition, vViewPosition)));
+  vec3 gc = max(vec3(0.0), gl + (crCol - gl) * 1.15);
+  gc.r *= 1.35;
+  crCol = max(mix(crCol, gc, gk), vec3(0.0));   // (?grade= above 1 extrapolates)
+}
 diffuseColor.rgb = crCol;
 `;
 
-// Skin relief from crBump (view-space metres): surface-gradient bump mapping (Mikkelsen 2010). The derivatives are
-// taken in uniform control flow; only the octopus uses the result.
+// Skin relief: surface-gradient bump mapping (Mikkelsen 2010) from two height fields of FRAG_COLOR. crBump is the
+// octopus skin, in view-space metres (every tier). crRel is everything else, in body lengths, on medium and up: scale
+// rows, shell plates, the creases of big smooth skins, barnacles; each fades out by pixel footprint in FRAG_COLOR.
+// The derivatives are taken in uniform control flow.
 const FRAG_BUMP = /* glsl */`
 {
   vec3 crDpx = dFdx(-vViewPosition), crDpy = dFdy(-vViewPosition);
   float crBx = dFdx(crBump), crBy = dFdy(crBump);
+#if WQ > 0
+  // metres per body length, from the same two position fields; the slope is capped, so a step in the height field
+  // (the rim of a barnacle, a plate seam under magnification) cannot throw the normal over
+  vec3 crLx = dFdx(vLoc), crLy = dFdy(vLoc);
+  float crRs = sqrt((dot(crDpx, crDpx) + dot(crDpy, crDpy)) / max(dot(crLx, crLx) + dot(crLy, crLy), 1e-14));
+  crBx += clamp(dFdx(crRel) * crRs, -0.6 * length(crDpx), 0.6 * length(crDpx));
+  crBy += clamp(dFdy(crRel) * crRs, -0.6 * length(crDpy), 0.6 * length(crDpy));
+  if (crMode == 6.0 || crRel != 0.0) {
+#else
   if (crMode == 6.0) {
+#endif
     vec3 r1 = cross(crDpy, normal), r2 = cross(normal, crDpx);
     float det = dot(crDpx, r1);
     if (abs(det) > 1e-12) normal = normalize(abs(det) * normal - sign(det) * (crBx * r1 + crBy * r2));
@@ -740,9 +839,12 @@ function patchShader(shader, jelly) {
 }
 
 export function makeMaterials() {
+  // the baked pattern fields are built here, on first use, so every entry point (the app, the gallery) has them
+  const uniforms = { uPatTex: { value: patternTexture() } };
   const opaque = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0 });
   applyWater(opaque, {
     key: 'creature-v1',
+    uniforms,
     vertexHead: VERT_HEAD,
     fragmentHead: FRAG_HEAD,
     patch: (sh) => patchShader(sh, false),
@@ -752,6 +854,7 @@ export function makeMaterials() {
   });
   applyWater(jelly, {
     key: 'creature-jelly-v1',
+    uniforms,
     vertexHead: VERT_HEAD,
     fragmentHead: FRAG_HEAD,
     patch: (sh) => patchShader(sh, true),

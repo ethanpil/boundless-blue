@@ -34,6 +34,10 @@ const qs = new URLSearchParams(location.search);
 const num = (k, f = parseFloat) => { const v = qs.has(k) ? f(qs.get(k), 10) : NaN; return Number.isFinite(v) ? v : null; };
 const SEED = num('seed', parseInt) ?? (Math.random() * 1e9) | 0;
 let speed = Math.min(40, Math.max(0.5, num('speed') ?? 3.2)); // the same range as app.setSpeed (0 could never speed up again)
+// A/B switches for the look of animals (updateEnvironment): ?grade= scales their colour grade for sunlit water and
+// ?fill= the near video light, 0 = off, 1 = as tuned (the default), up to 2
+const GRADE_K = Math.min(2, Math.max(0, num('grade') ?? 1));
+const FILL_K = num('fill') === null ? null : Math.min(2, Math.max(0, num('fill')));
 const QUALITY = PRESETS[qs.get('quality')] ? qs.get('quality') : 'auto'; // auto | low | medium | high | ultra
 const FPS_CAP = qs.has('fps') ? Math.max(0, parseFloat(qs.get('fps'))) : 60; // 0 = uncapped
 // world-building workers (terrain chunks, sky map, noise texture); ?worker=0 builds everything on this thread
@@ -528,6 +532,12 @@ function updateEnvironment(C) {
   // auto lamps respect a zone's cap (the bioluminescent bay needs the dark); 'on' is the viewer's override
   // (lampDim: the deep zones' lamps-off moment, auto only)
   U.uLamp.value = lampMode === 'on' ? Math.max(0.85, autoLamp) : lampMode === 'off' ? 0 : Math.min(P.lampMax, autoLamp) * (creatures ? creatures.lampDim : 1);
+  // Animal colours are graded for sunlit water, as the reef palettes are (shader.js, FRAG_COLOR): in daylight only,
+  // not under the lamps (white light at short range shows true colours) and not in the top few metres, where the
+  // red is still there. ?grade= scales it (0 = off), ?fill= scales the near video light of post.js the same way.
+  const daylit = (1 - C.night) * (1 - Math.min(1, U.uLamp.value * 1.6));
+  U.uCrGrade.value = GRADE_K * Math.min(1, U.uSunScatter.value) * daylit * smoothstep(1.5, 6, depth);
+  if (FILL_K !== null) post.params.fill = FILL_K * 0.9 * Math.min(1.2, U.uSunScatter.value) * daylit;
   sun.color.setRGB(C.sunColor[0], C.sunColor[1], C.sunColor[2]);
   sun.intensity = 3.0 * p.sun * C.sunMul;
   placeSun();

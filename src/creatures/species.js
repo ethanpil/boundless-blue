@@ -1,6 +1,7 @@
 // Species catalogue: ~70 named archetypes + seeded procedural fish.
 // Geometry params are relative to unit body length; `size` is length in metres.
-// Pattern ids are documented in shader.js (crPat). Motion modes: 0 fish, 1 cetacean, 2 ray,
+// Pattern ids are documented in shader.js (crPat; 31-37 read the baked fields of patfield.js: labyrinths, merging
+// spots, flowing stripes, blotches, rosettes, plates). Motion modes: 0 fish, 1 cetacean, 2 ray,
 // 3 flipper, 4 jelly, 5 cephalopod, 6 octopus, 7 mola, 8 anchored, 9 seahorse.
 import { mulberry32 } from '../noise.js';
 import { SPECIES_PACKS } from './packs/index.js';
@@ -169,7 +170,7 @@ export const SPECIES = {
   puffer: fish({
     body: { depth: 0.52, width: 0.72, tm: 0.42, nose: 0.4, tail: 1.2, ped: 0.2, n: 2 },
     fins: { dorsal: [{ t0: 0.66, t1: 0.74, h: 0.07 }], anal: [{ t0: 0.66, t1: 0.74, h: 0.06 }], pelv: null, caudal: { shape: 'rounded', size: 0.18 }, pect: { h: 0.08, dip: 0.2 } },
-    col: C(0x3a3a38, 0x8a8a84, 0xf4f4f0, 0x4a4a46), pat: [3, 22, 0.25], cs: [-0.4, 0.1], eye: { r: 0.045 },
+    col: C(0x3a3a38, 0x8a8a84, 0xf4f4f0, 0x4a4a46), pat: [32, 24, 0.5], cs: [-0.4, 0.1], eye: { r: 0.045 },
     mot: { amp: 0.035, beat: 0.9, idle: 0.9 }, beh: { ...SOLO, speed: [0.2, 0.4] }, size: [0.3, 0.5], sheen: 0.12,
   }),
   boxfish: fish({
@@ -188,7 +189,7 @@ export const SPECIES = {
     det: 2,
     body: { depth: 0.33, width: 0.62, tm: 0.33, nose: 0.6, tail: 1.3, ped: 0.15, snout: 0.15 },
     fins: { dorsal: [{ t0: 0.28, t1: 0.75, h: 0.08, shape: 'long' }], caudal: { shape: 'rounded', size: 0.18 }, pect: { h: 0.14 } },
-    col: C(0x6a5a3a, 0x8a7a5a, 0x3a3020, 0x5a4a32), pat: [15, 6, 0.35], pat2: [3, 30, 0.2], eye: { r: 0.022 },
+    col: C(0x6a5a3a, 0x8a7a5a, 0x3a3020, 0x5a4a32), pat: [15, 6, 0.35], pat2: [32, 30, 0.42], eye: { r: 0.022 },
     mot: { amp: 0.045, beat: 0.9 }, beh: { ...SOLO, speed: [0.2, 0.5] }, size: [1.5, 2.4], sheen: 0.08, rough: 0.55,
   }),
   snapper: fish({
@@ -235,7 +236,7 @@ export const SPECIES = {
     det: 2,
     body: { depth: 0.36, width: 0.48, tm: 0.33, nose: 0.55, tail: 1.3, ped: 0.15, bumps: [['t', 0.09, 0.05, 0.35]] },
     fins: { dorsal: [{ t0: 0.28, t1: 0.75, h: 0.06, shape: 'long' }], caudal: { shape: 'rounded', size: 0.17 }, pect: { h: 0.14 } },
-    col: C(0x2a7a72, 0x4a9a8a, 0x174a50, 0x3a8a80, 0, 0xf0d040), pat: [4, 30, 0.2], pat2: [7, 12, 0.3], sheen: 0.15,
+    col: C(0x2a7a72, 0x4a9a8a, 0x174a50, 0x3a8a80, 0, 0xf0d040), pat: [31, 26, 0.48], pat2: [7, 12, 0.3], sheen: 0.15,
     mot: { amp: 0.045, beat: 0.8 }, beh: { ...SOLO, speed: [0.4, 0.7], alt: [1.5, 4] }, size: [1.2, 1.8],
   }),
   barracuda: fish({
@@ -305,7 +306,7 @@ export const SPECIES = {
   spotMoray: merge(EEL, {
     body: { depth: 0.08, width: 0.62, tm: 0.13, nose: 0.6, bumps: [['t', 0.07, 0.04, 0.15]] },
     fins: { pect: null },
-    col: C(0xe8dcc0, 0xf2eadc, 0x2a2018, 0xe0d4b8), pat: [3, 34, 0.32], eye: { r: 0.007 },
+    col: C(0xe8dcc0, 0xf2eadc, 0x2a2018, 0xe0d4b8), pat: [32, 34, 0.62], eye: { r: 0.007 },
     mot: { mode: 8, amp: 0.035, waves: 0.6 }, beh: { kind: 'peek', n: [1, 2] }, size: [0.8, 1.2], sheen: 0.3, rough: 0.3,
   }),
   gardenEel: merge(EEL, {
@@ -542,7 +543,7 @@ export const SPECIES = {
   kelpBass: fish({
     body: { depth: 0.28, width: 0.45, tm: 0.35, nose: 0.75, snout: 0.15 },
     fins: { dorsal: [{ t0: 0.28, t1: 0.72, h: 0.08, shape: 'spiny', spikes: 9 }], caudal: { shape: 'truncate', size: 0.18 } },
-    col: C(0x5a5a3a, 0xc8c0a0, 0xd8d0b0, 0x5a5a3a), pat: [6, 6, 0.55], pat2: [3, 18, 0.18],
+    col: C(0x5a5a3a, 0xc8c0a0, 0xd8d0b0, 0x5a5a3a), pat: [35, -18, 0.46], pat2: [3, 18, 0.18],
     beh: { ...SHOAL, n: [3, 8] }, size: [0.35, 0.55],
   }),
   blacksmith: fish({
@@ -568,11 +569,11 @@ export const SPECIES = {
     det: 2,
     body: { depth: 0.3, width: 0.55, tm: 0.36, nose: 0.65, tail: 1.4 },
     fins: { dorsal: [{ t0: 0.28, t1: 0.42, h: 0.07, shape: 'spiny', spikes: 7 }, { t0: 0.45, t1: 0.68, h: 0.08 }], caudal: { shape: 'truncate', size: 0.18 } },
-    col: C(0x3e4448, 0x6a7074, 0x15181a, 0x3e4448), pat: [3, 10, 0.22], beh: { ...SOLO, speed: [0.2, 0.5], alt: [1, 4] }, size: [1.6, 2.2],
+    col: C(0x3e4448, 0x6a7074, 0x15181a, 0x3e4448), pat: [32, 9, 0.45], beh: { ...SOLO, speed: [0.2, 0.5], alt: [1, 4] }, size: [1.6, 2.2],
   }),
   leopardShark: merge(SHARK, {
     body: { depth: 0.13, nose: 0.75 },
-    col: { d: 0x8a8070, b: 0xece6da, p: 0x2a2620, p2: 0x3a342c }, pat: [21, 9, 0.48], pat2: [3, 22, 0.22],
+    col: { d: 0x8a8070, b: 0xece6da, p: 0x2a2620, p2: 0x3a342c }, pat: [21, 9, 0.48], pat2: [32, 20, 0.44],
     beh: { ...SOLO, speed: [0.5, 0.9], alt: [0.5, 2], dist: [5, 20] }, size: [1.2, 1.6],
   }),
   batRay: merge(RAY, {
@@ -592,7 +593,7 @@ export const SPECIES = {
       [0, 0.03, 0.05, 0.065, 0.06, 0.065, 0.1, 0.12, 0.11, 0.075, 0.04, 0.025, 0]), n: 2.0 },
     fins: { dorsal: null, anal: null, pelv: null, pect: { t: 0.24, span: 0.04, a: -0.6, aSpan: 0, h: 0.09, dip: 0.8, sweep: 1.2, shape: 'paddle', thick: 0.12 }, caudal: { shape: 'seal', size: 0.15, inset: 0.02 } },
     eye: { t: 0.055, v: 0.35, r: 0.012 },
-    col: C(0x6a6c6c, 0xb8b6ae, 0x2a2c2e, 0x5a5c5c), pat: [3, 26, 0.3], cs: [-0.3, 0.15], sheen: 0.3, rough: 0.3, iris: 0.1,
+    col: C(0x6a6c6c, 0xb8b6ae, 0x2a2c2e, 0x5a5c5c), pat: [32, 26, 0.5], cs: [-0.3, 0.15], sheen: 0.3, rough: 0.3, iris: 0.1,
     mot: { mode: 0, amp: 0.06, waves: 0.6, c0: 0.12, beat: 0.9, idle: 0.3 },
     beh: { ...POD, n: [1, 3], speed: [1, 2.2], zone: 'mid', dist: [6, 25], routes: { cross: 1, oncoming: 1, escort: 1 } }, size: [1.4, 1.8],
   }),
@@ -639,7 +640,7 @@ export const SPECIES = {
   filefish: fish({
     body: { depth: 0.48, width: 0.22, tm: 0.4, nose: 1.1, snout: 0.1 },
     fins: { dorsal: [{ t0: 0.2, t1: 0.24, h: 0.08, shape: 'tri' }, { t0: 0.5, t1: 0.74, h: 0.06, shape: 'long' }], anal: [{ t0: 0.5, t1: 0.74, h: 0.06, shape: 'long' }], caudal: { shape: 'rounded', size: 0.16 } },
-    col: C(0x6a7a3a, 0x9aa060, 0x3a4a1a, 0x7a8a4a), pat: [6, 8, 0.5], pat2: [7, 14, 0.4],
+    col: C(0x6a7a3a, 0x9aa060, 0x3a4a1a, 0x7a8a4a, 0x3a8ac8), pat: [32, 14, 0.4], pat2: [31, 20, 0.36],
     beh: { ...HOVER, n: [1, 3] }, size: [0.12, 0.2],
   }),
   pipefish: merge(EEL, {
@@ -839,7 +840,7 @@ Object.assign(SPECIES, {
     body: { depth: 0.48, width: 0.12, tm: 0.42, nose: 0.5, tail: 1.2, ped: 0.1, tEnd: 0.84, n: 2.4 },
     fins: { dorsal: [{ t0: 0.06, t1: 0.82, h: 0.05, shape: 'long', sweep: 0.2 }], anal: [{ t0: 0.25, t1: 0.82, h: 0.05, shape: 'long', sweep: 0.2 }], pelv: null, pect: { h: 0.06 }, caudal: { shape: 'rounded', size: 0.15 } },
     eye: { t: 0.12, v: 0.25, r: 0.03, axis: [1, 0.4, 0.3] },
-    col: C(0xd2c4a2, 0xece6d6, 0x5a8ac0, 0xc0b090, 0x8a7a5a, 0x3a3020), pat: [26, 16, 0.32], pat2: [6, 5, 0.6], cs: [-2, 0], sheen: 0.08, rough: 0.6,
+    col: C(0xd2c4a2, 0xece6d6, 0x5a8ac0, 0xc0b090, 0x8a7a5a, 0x3a3020), pat: [36, 10, 0.56], pat2: [6, 5, 0.6], cs: [-2, 0], sheen: 0.08, rough: 0.6,
     mot: { amp: 0.06, waves: 1.0, c0: 0.25, beat: 1.2, idle: 0.3 },
     beh: { kind: 'rest', n: [1, 3], spread: 4, lift: [2.8, 4.5], speed: [0.4, 0.8], side: true }, size: [0.28, 0.45],
   }),
@@ -988,7 +989,7 @@ Object.assign(SPECIES, {
     det: 2,
     body: { depth: 0.31, width: 0.6, tm: 0.33, nose: 0.62, tail: 1.3, ped: 0.15, snout: 0.15 },
     fins: { dorsal: [{ t0: 0.28, t1: 0.75, h: 0.08, shape: 'long' }], caudal: { shape: 'rounded', size: 0.18 }, pect: { h: 0.15 } },
-    col: C(0xb8b4a8, 0xd8d4c8, 0x3a3630, 0xa8a498, 0, 0x2a2a2a), pat: [3, 7, 0.36], pat2: [25, 60, 0.6], eye: { r: 0.022 },
+    col: C(0xb8b4a8, 0xd8d4c8, 0x3a3630, 0xa8a498, 0, 0x2a2a2a), pat: [35, 22, 0.44], pat2: [25, 60, 0.6], eye: { r: 0.022 },
     mot: { amp: 0.045, beat: 0.9 }, beh: { ...SOLO, speed: [0.2, 0.45], alt: [1, 4] }, size: [1.2, 1.9], sheen: 0.1, rough: 0.5,
   }),
   hawksbill: merge(S.greenTurtle, {
@@ -1163,7 +1164,7 @@ Object.assign(SPECIES, {
       pelv: { t: 0.3, h: 0.11, dip: 1.25, sweep: 0.4, shape: 'paddle', thick: 0.07 }, caudal: { shape: 'rounded', size: 0.2 } },
     extra: { tassels: { n: 22, len: 0.07 } },
     eye: { r: 0.022, v: 0.45 },
-    col: C(0xa8862a, 0xdcc478, 0x5a3a10, 0xb89040, 0xf6eedc, 0x2a2010), pat: [6, 9, 0.5], pat2: [25, 34, 0.5], cs: [-0.6, 0.1], sheen: 0.05, rough: 0.7, iris: 0.8,
+    col: C(0xa8862a, 0xdcc478, 0x5a3a10, 0xb89040, 0xf6eedc, 0x2a2010), pat: [31, 13, 0.5], pat2: [25, 34, 0.5], cs: [-0.6, 0.1], sheen: 0.05, rough: 0.7, iris: 0.8,
     mot: { amp: 0.03, beat: 0.8, idle: 0.5 }, beh: { ...HOVER, n: [1, 2], speed: [0.03, 0.12], alt: [0.1, 0.5], spread: 1.5 }, size: [0.1, 0.17], interest: 0.65,
   }),
   juvJack: merge(S.jack, {
@@ -1221,7 +1222,7 @@ Object.assign(SPECIES, {
     body: { depth: 0.5, width: 0.32, tm: 0.38, nose: 0.85, snout: 0.15, ped: 0.11 },
     fins: { dorsal: [{ t0: 0.22, t1: 0.27, h: 0.09, shape: 'tri' }, { t0: 0.5, t1: 0.74, h: 0.1, shape: 'falcate', sweep: 0.6 }], anal: [{ t0: 0.5, t1: 0.74, h: 0.1, shape: 'falcate', sweep: 0.6 }],
       caudal: { shape: 'truncate', size: 0.17 } },
-    col: C(0x101018, 0x15151c, 0xf8f8f0, 0x101018, 0xf0c020, 0xf0c020), pat: [3, 9, 0.34], pat2: [21, 3, 0.55], finEdge: 0.5, sheen: 0.2,
+    col: C(0x101018, 0x15151c, 0xf8f8f0, 0x101018, 0xf0c020, 0xf0c020), pat: [3, 9, 0.34], pat2: [31, -30, 0.5], finEdge: 0.5, sheen: 0.2,
     beh: { ...SOLO, speed: [0.25, 0.5] }, size: [0.25, 0.4],
   }),
   regalAngel: fish({
