@@ -380,6 +380,9 @@ function* layoutB(ctx) {
   const rng = chunkRng(ctx, 0x6a13), g0 = segFor(ctx, ctx.s0 + 32, KEY);
   if (!g0) return null;
   const rc0 = recipeOf(g0);
+  // (medium: about 60% of the small life, and only on rocks within 20 m of the route; the full dressing made
+  // this the heaviest zone of its tier, 260k triangles a chunk against the reef's 200k)
+  const mk = ctx.tier === 'medium' ? 0.6 : 1;
   const st = new Batch(MAT.static, 60000 * bk * lk); st.lod = 'near';
   const an = new Batch(NB3.mat.anem, 44000 * bk * lk); an.lod = 'near'; an.soft = true;
   const sw = new Batch(MAT.sway, 40000 * bk * lk); sw.lod = 'mid'; sw.soft = true;
@@ -402,12 +405,12 @@ function* layoutB(ctx) {
   // dress the rocks: turf and lettuce on sunlit tops (the shallower, the greener), crusts, barnacles toward the
   // surface, cup corals on shaded flanks, urchins wedged in, stars
   for (const R0 of P.rocks) {
-    if (!R0.item || (lk < 1 && !R0.big && !R0.near && Math.abs(R0.x - pc.x(R0.s)) > 12)) continue; // (low: only the rocks near the route)
+    if (!R0.item || ((lk < 1 || mk < 1) && !R0.big && !R0.near && Math.abs(R0.x - pc.x(R0.s)) > (lk < 1 ? 12 : 20))) continue; // (low, medium: only the rocks near the route)
     if (Y.over()) { yield; Y.reset(); }
     const g = R0.g || g0, rc = recipeOf(g), depth = surf - R0.y, lit = sstep(13, 5, depth);
     const up = shuffle(itemSpots(R0.item, ctx, 40, 0.55)), side = shuffle(itemSpots(R0.item, ctx, 40, -0.3, (q) => q.n[1] < 0.45));
     // (life covers the rock: about twice as much on the heaps beside the route, which the lens passes at 4-9 m)
-    const size = R0.big ? 2.4 : R0.slab ? 1.6 : 0.6 + R0.sc, nOn = Math.round((5 + rng() * 7) * size * (lk < 1 ? 0.42 : 1) * (R0.near ? (lk < 1 ? 1.5 : 2.2) : 1));
+    const size = R0.big ? 2.4 : R0.slab ? 1.6 : 0.6 + R0.sc, nOn = Math.round((5 + rng() * 7) * size * (lk < 1 ? 0.42 : mk) * (R0.near ? (lk < 1 ? 1.5 : 2.2) : 1));
     const ds = 1 + 0.3 * Math.max(0, R0.sc - 1); // bigger sheets and tufts on bigger boulders
     let iu = 0, is = 0;
     for (let k = 0; k < nOn; k++) {
@@ -437,7 +440,7 @@ function* layoutB(ctx) {
         const p = rng() < 0.5 && is < side.length ? side[is++] : iu < up.length ? up[iu++] : null;
         if (!p || rng() > rc.stars * 0.8) continue;
         const v = rng(), cush = v < 0.4, blue = v > 0.78, tpl = pick(rng, blue ? G.bstar : cush ? G.cushion : G.star), sc = cush ? 0.17 + rng() * 0.09 : 0.14 + rng() * 0.1, R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
-        if (pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at)) put(ctx, st, tpl, at[0], at[1], at[2], R, sc, sc, sc, pick(rng, blue ? BLUE : cush ? CUSH : CHOC), 1, { item: R0.item });
+        if (pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, cush ? 0.028 : 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at)) put(ctx, st, tpl, at[0], at[1], at[2], R, sc, sc, sc, pick(rng, blue ? BLUE : cush ? CUSH : CHOC), 1, { item: R0.item });
       } else if (u < 0.85 && iu < up.length) { // urchins on the top: pencil urchins singly, green urchins in twos and threes
         const p = up[iu++];
         if (rng() > rc.urchins * 0.5) continue;
@@ -459,7 +462,7 @@ function* layoutB(ctx) {
   for (const A0 of P.arches) {
     if (!A0.item) continue;
     const spots = shuffle(itemSpots(A0.item, ctx, 110, -0.95, (q) => q.n[1] < 0.2 && q.y > A0.y + 0.4));
-    for (let k = 0, n = Math.round(48 * lk); k < spots.length && n > 0; k++) {
+    for (let k = 0, n = Math.round(48 * lk * mk); k < spots.length && n > 0; k++) {
       if (Y.over()) { yield; Y.reset(); }
       const p = spots[k], tpl = pick(rng, G.cups), sc = 1.0 + rng() * 1.2, R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
       if (pressOn(A0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(A0.item, ctx.s0, tpl, R, sc, sc, sc, at) && put(ctx, an, tpl, at[0], at[1], at[2], R, sc, sc, sc, pick(rng, CUP), 0, { item: A0.item })) n--;
@@ -467,7 +470,7 @@ function* layoutB(ctx) {
   }
   // the grazing knolls: a lawn of green and red turf with sea lettuce on the plateau (what the iguanas come for)
   for (const K of P.knolls) {
-    const k = K.k, g = K.g, rc = recipeOf(g), n = Math.round((70 + 40 * rng()) * rc.turf * lk);
+    const k = K.k, g = K.g, rc = recipeOf(g), n = Math.round((70 + 40 * rng()) * rc.turf * lk * mk);
     for (let q = 0; q < n; q++) {
       if (Y.over()) { yield; Y.reset(); }
       const a = rng() * TAU, d = Math.sqrt(rng()) * k.r * 0.7, x = k.x + Math.cos(a) * d, s = k.s + Math.sin(a) * d, y0 = fs.at(x, s);
@@ -482,7 +485,7 @@ function* layoutB(ctx) {
   // the floor between: urchins in the cracks of the flows, stars, turf up the shore slope, grit on the sand
   const sp = new Space();
   for (const R0 of P.rocks) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.85);
-  const nF = Math.round((lk < 1 ? 205 : 450) * bk * lk);
+  const nF = Math.round((lk < 1 ? 205 : 450) * bk * lk * mk);
   for (let k = 0; k < nF * 2 && k < 1100; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
@@ -511,7 +514,7 @@ function* layoutB(ctx) {
     const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]), r = (tpl.nbR || tpl.r) * sc;
     if (!sp.free(x, s, r * 0.8, 0.03)) continue;
     const R = upTo(mix3([0, 1, 0], n, 0.9), rng() * TAU), Pp = [x, y0, s];
-    seat(fs, tpl, R, sc, sc, sc, Pp, null, 0.01);
+    seat(fs, tpl, R, sc, sc, sc, Pp, null, e.t === G.cushion ? 0.022 : 0.01);
     if (!clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + (tpl.maxY - tpl.minY) * sc, r, SOFT)) continue;
     if (put(ctx, e.b, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, e.col), e.abs ? e.fa : e.fa * sc)) sp.add(x, s, r * 0.8);
   }
