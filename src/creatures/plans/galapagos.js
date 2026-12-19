@@ -86,13 +86,14 @@ function ball(gb, cx, cy, cz, r, nLat, nLon, G, sx = 1, sy = 1, sz = 1) {
 function buildIguana(sp, lod = 0) {
   const gb = new GB(), L = DET[levelOf(sp, lod)], X = sp.iguana || {}, swim = !!X.swim;
   const yOf = swim ? swimY : null, crest = X.crest ?? 1, B = PART.BODY, A = PART.ARM;
+  const limb = X.limb ?? 1, pale = X.pale ? 0.75 : 0.3; // thicker legs; how far the head top and crest go to the pale pattern colour
   // (ARM colour is mix(fin colour, pattern colour, v): v < 0 is darker than the skin, for eyes and claws)
   const DARK = -0.12;
   if (swim) {
     hull(gb, HEAD.concat(TRUNK.slice(1), TAIL.slice(1)), L.nA, (z, sy) => [B, sy, 0, 0], yOf);
   } else {
     // the top of the head is paler: marine iguanas sneeze out salt, which dries as a crust there
-    hull(gb, HEAD, L.nA, (z, sy) => [A, 0.3 * Math.max(0, sy), 11, headD(z)]);
+    hull(gb, HEAD, L.nA, (z, sy) => [A, pale * Math.max(0, sy), 11, headD(z)]);
     hull(gb, TRUNK, L.nA, (z, sy) => [B, sy, 0, 0]);
     hull(gb, TAIL, L.nA, (z) => [A, 0, 10, tailD(z)]);
   }
@@ -114,7 +115,7 @@ function buildIguana(sp, lod = 0) {
     const st = z > Z_NECK ? HEAD : z > Z_HIP ? TRUNK : TAIL;
     const h = crest * (z > 0.3 ? 0.036 : z > Z_HIP ? 0.03 - 0.012 * (0.3 - z) / (0.3 - Z_HIP) : 0.02 * (1 - 0.75 * tailD(z))) * (0.85 + 0.3 * ((k * 7) % 5) / 4);
     const y = topAt(st, z, yOf) - 0.005, r = Math.min(0.5 * 0.86 / n, 0.011) * (z > Z_HIP ? 1 : 0.8);
-    const G = swim ? [B, 1, 0, 0] : z > Z_NECK ? [A, 0.4, 11, headD(z)] : z > Z_HIP ? [B, 1, 0, 0] : [A, 0.25, 10, tailD(z)];
+    const G = swim ? [B, 1, 0, 0] : z > Z_NECK ? [A, pale + 0.1, 11, headD(z)] : z > Z_HIP ? [B, 1, 0, 0] : [A, pale * 0.6 + 0.07, 10, tailD(z)];
     tube(gb, [[0, y, z], [0, y + h, z - h * 0.3]], [r, 0], L.leg >= 5 ? 4 : 3, () => G, 0.45);
   }
   // legs: sprawled and gripping (walk), or trailing along the flanks (swim)
@@ -129,7 +130,7 @@ function buildIguana(sp, lod = 0) {
     const pts = lg.p.map((p) => [p[0] * s, p[1] + (swim ? swimY(p[2]) : 0), p[2]]);
     const mid = (a, b, lift) => [(a[0] + b[0]) / 2 + s * lift * 0.6, (a[1] + b[1]) / 2 + (swim ? 0 : lift), (a[2] + b[2]) / 2];
     const path = L.leg >= 5 ? [pts[0], mid(pts[0], pts[1], 0.006), pts[1], mid(pts[1], pts[2], 0.004), pts[2]] : pts;
-    const rad = L.leg >= 5 ? [lg.r[0], (lg.r[0] + lg.r[1]) / 2, lg.r[1] * 1.08, (lg.r[1] + lg.r[2]) / 2, lg.r[2]] : lg.r;
+    const rad = (L.leg >= 5 ? [lg.r[0], (lg.r[0] + lg.r[1]) / 2, lg.r[1] * 1.08, (lg.r[1] + lg.r[2]) / 2, lg.r[2]] : lg.r).map((v) => v * limb);
     const m = path.length - 1;
     tube(gb, path, rad, L.leg, (i) => (swim ? [B, 0.6, 0, 0] : [A, 0, lg.idx * s, i / m]));
     const w = pts[2], Gf = swim ? [B, 0.6, 0, 0] : [A, 0, lg.idx * s, 1];

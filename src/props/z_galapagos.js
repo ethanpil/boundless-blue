@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { applyWater } from '../water.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, fbm3, sat, sstep, lerp, rotY } from './core.js';
 import { MAT } from './materials.js';
-import { urchin, seastar, tuft, seaLettuce, barnacles, seaFan, pebblePatch } from './shapes.js';
+import { urchin, seastar, tuft, seaLettuce, barnacles, seaFan, pebblePatch, tubeSponges } from './shapes.js';
 import { encrust, sunCorals } from './nb_shapes.js';
 import { pathCache, clearBox, SOFT, seat, put, upTo, mix3, segFor, lowK, slice, nbFloor, decalDisc, builderMesh, NBMAT, lab, statWrap } from './nb_common.js';
 import { poolOf, planned, itemSpots, seatOnItem, stagedNB2, initNB2Materials, bubbleMesh } from './nb2_common.js';
@@ -31,12 +31,13 @@ const SLAB = [{ r: 'cracked', litho: 'basalt', growth: 0.25 }, { r: 'boulder', l
 const SLAB_QY = [-3, -2, -1];
 const BIG = [{ r: 'pile', lithos: ['basalt'], big: true, growth: 0.9 }, { r: 'columnar', big: true, growth: 0.8 }, { r: 'pillow', big: true, growth: 0.6 }];
 // tints over the basalt templates (their own colour is a light grey): black, charcoal, brown-black, rust
-const BASALT = [[0.36, 0.34, 0.35], [0.3, 0.29, 0.3], [0.42, 0.37, 0.35], [0.33, 0.33, 0.36], [0.56, 0.37, 0.29]];
+const BASALT = [[0.2, 0.19, 0.2], [0.16, 0.155, 0.165], [0.25, 0.21, 0.2], [0.19, 0.19, 0.215], [0.42, 0.23, 0.15]];
+const ROCK_GROWTH = 0.38; // a thin film only: the basalt stays black, and the placed turf, crusts and sponges carry the colour
 const sub = (g) => (k) => sv(g, 500 + k);
 // per-segment community: how bouldery, how much turf and of which colour, urchins, stars, cups, fans
 const recipeOf = (g) => g._galRc || (g._galRc = ((u) => ({
   rocks: 0.7 + 0.7 * u(0), big: 0.6 + 0.9 * u(1), turf: 0.6 + 0.8 * u(2), red: 0.25 + 0.5 * u(3), urchins: 0.4 + 1.1 * u(4), stars: 0.4 + 1.0 * u(5),
-  cups: 0.4 + 1.0 * u(6), fans: u(7) < 0.45 ? 0 : 0.4 + 0.9 * u(8), barn: 0.5 + 0.9 * u(9), rust: u(10),
+  cups: 0.7 + 0.8 * u(6), fans: 0.35 + 0.9 * u(8), barn: 0.5 + 0.9 * u(9), rust: u(10), sponge: 0.6 + 0.8 * u(11),
 }))(sub(g)));
 
 // ---------------------------------------------------------------- templates
@@ -121,12 +122,16 @@ function initGal(tier) {
   G.green = [0, 1].map((i) => lab(urchin(8890 + i, { spines: 26 + i * 6, len: 0.7 + i * 0.12, body: [0.22, 0.42, 0.16] }), 'Green sea urchin', FACT.green));
   G.star = [0, 1, 2].map((i) => lab(seastar(8900 + i, { arms: 5, fat: 2.3 + i * 0.25, curl: 0.03 + i * 0.02, thin: 1, detail: 2, spines: 12 + i * 4 }), 'Chocolate chip sea star', FACT.star));
   G.cushion = [0, 1].map((i) => lab(seastar(8905 + i, { arms: 5, fat: 2.9 + i * 0.2, curl: 0.02, thin: 0.9, detail: 2 }), 'Panamic cushion star', FACT.cushion));
-  G.cups = [0, 1, 2].map((i) => { const t = sunCorals(8910 + i, { n: tier === 'low' ? 7 + i * 2 : 10 + i * 5, spread: 0.09 + i * 0.04 }); t.solid = false; return lab(t, 'Orange cup coral', FACT.cups); });
+  G.cups = [0, 1, 2].map((i) => { const hi = tier === 'high' || tier === 'ultra', t = sunCorals(8910 + i, { n: tier === 'low' ? 5 + i * 2 : hi ? 10 + i * 5 : 6 + i * 2, spread: hi ? 0.09 + i * 0.04 : 0.1 + i * 0.03 }); t.solid = false; return lab(t, 'Orange cup coral', FACT.cups); });
   G.barn = [0, 1].map((i) => { const t = barnacles(8920 + i, { n: tier === 'low' ? 12 : 22 + i * 8, r: 0.28 + i * 0.1 }); t.solid = false; return lab(t, 'Barnacles', FACT.barn); });
-  G.turf = [0, 1, 2, 3].map((i) => { const t = tuft(8930 + i, { h: 0.07 + i * 0.025, depth: tier === 'low' ? 2 : 3 }); t.solid = false; return lab(t, 'Algal turf', FACT.turf); });
+  G.turf = [0, 1, 2, 3].map((i) => { const t = tuft(8930 + i, { h: 0.07 + i * 0.025, depth: tier === 'high' || tier === 'ultra' ? 3 : 2 }); t.solid = false; return lab(t, 'Algal turf', FACT.turf); });
   G.lettuce = [0, 1, 2].map((i) => { const t = seaLettuce(8940 + i, { n: 3 + i, s: 0.2 + i * 0.05 }); t.solid = false; return lab(t, 'Sea lettuce', FACT.lettuce); });
   G.fan = [0, 1, 2].map((i) => lab(seaFan(8950 + i, { h: 0.7 + i * 0.25 }), 'Sea fan', FACT.fan));
   G.crust = [0, 1, 2, 3].map((i) => { const t = encrust(8960 + i, { r: 0.12 + i * 0.04, h: 0.012 + (i % 2) * 0.008, lobes: 0.6, detail: 2, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, 'Coralline algae crust', FACT.crust); });
+  // sponges: clusters of small tubes (yellow, purple) and bright encrusting sheets; a slender blue star (names only)
+  G.sponge = [0, 1, 2].map((i) => lab(tubeSponges(8980 + i, { n: tier === 'low' ? 2 + (i > 1) : tier === 'medium' ? 2 + (i > 0) : 3 + i, rings: tier === 'low' ? 3 : tier === 'medium' ? 4 : 5 }), 'Tube sponge', null));
+  G.spcrust = [0, 1, 2].map((i) => { const t = encrust(8985 + i, { r: 0.16 + i * 0.05, h: 0.022 + i * 0.008, lobes: 0.7, detail: 2, elong: 1 + i * 0.25 }); t.solid = false; return lab(t, 'Encrusting sponge', null); });
+  G.bstar = [0, 1].map((i) => lab(seastar(8990 + i, { arms: 5, fat: 1.5 + i * 0.2, curl: 0.03, thin: 1, detail: 2 }), 'Blue sea star', null));
   G.grit = [0, 1].map((i) => { const t = pebblePatch(8970 + i, { n: 16, r: 0.5, size: 0.05 + i * 0.02, flat: 0.5, col: [0.16, 0.15, 0.15], growth: 0.3, mode: 6.2 + i * 0.3 }); t.solid = false; return t; });
   return G;
 }
@@ -236,7 +241,7 @@ const PL = planned(function* (ctx) {
     if (ad > 6 && ad < 16 && (!out.rest || sc > out.rest.sc)) out.rest = it;
   }
   // boulders: in clusters on the lava and up the shore slope, a few strays on the sand
-  const nR = Math.round((70 + rng() * 30) * rc0.rocks * bk), base = out.rocks.length;
+  const nR = Math.round((70 + rng() * 30) * rc0.rocks * bk * (ctx.tier === 'low' ? 0.8 : 1)), base = out.rocks.length;
   let cx = 0, cs = 0, left = 0;
   for (let k = 0; k < nR * 5 && out.rocks.length < base + nR; k++) {
     if (Y.over()) { yield; Y.reset(); }
@@ -246,10 +251,25 @@ const PL = planned(function* (ctx) {
     if (!g) continue;
     const lv = galLava(g, x, s), u = shoreU(g, pc, x, s);
     if (rng() > ctx.weightOf(s, KEY) * (0.12 + 0.88 * lv) * (0.7 + 0.5 * sstep(-10, 30, u))) continue;
-    const tpl = pick(rng, poolOf(g, 'galRock', G.rock, 2)), sc = 0.3 + Math.pow(rng(), 1.5) * 1.4, r = tpl.r * sc * 0.85;
+    const tpl = pick(rng, poolOf(g, 'galRock', G.rock, 2)), sc = 0.4 + Math.pow(rng(), 1.3) * 1.7, r = tpl.r * sc * 0.85;
     if (!out.sp.free(x, s, r, 0.1)) continue;
     const it = rock(tpl, x, s, sc, sc * (0.65 + rng() * 0.5), 0.6, 0.04, { g });
     if (it) out.sp.add(it.x, it.s, r);
+  }
+  // heaps beside the route: one big boulder with smaller ones against it every 9-13 m, 4.5-9 m from the path line on
+  // alternate sides, so the lens always passes real rock (chain B dresses these most richly: it.near)
+  for (let q = 0, nH = Math.round((7 + rng() * 2) * Math.min(1, bk + 0.25) * (ctx.tier === 'low' ? 0.8 : 1)); q < nH; q++) {
+    const s0 = ctx.s0 + (q + 0.15 + 0.7 * rng()) * (CHUNK / nH), g = segFor(ctx, s0, KEY);
+    if (!g || ctx.weightOf(s0, KEY) < 0.5) continue;
+    const sd = (q + (ctx.s0 / CHUNK | 0)) & 1 ? 1 : -1, x0 = pc.x(s0) + sd * (4.4 + rng() * 3.6);
+    for (let j = 0, m = 3 + ((rng() * 4) | 0); j < m; j++) {
+      if (Y.over()) { yield; Y.reset(); }
+      const a = rng() * TAU, d = j ? 0.9 + rng() * 2.3 : 0, x = x0 + Math.cos(a) * d, s = s0 + Math.sin(a) * d;
+      const tpl = pick(rng, poolOf(g, 'galRock', G.rock, 2)), sc = j ? 0.5 + rng() * 0.9 : 1.5 + rng() * 1.1, r = tpl.r * sc * 0.85;
+      if (!out.sp.free(x, s, r, 0.15)) continue;
+      const it = rock(tpl, x, s, sc, sc * (0.7 + rng() * 0.45), 0.5, 0.05, { g, near: true });
+      if (it) out.sp.add(it.x, it.s, r);
+    }
   }
   return out;
 });
@@ -273,10 +293,10 @@ function* layoutA(ctx) {
   const tint = (g) => { const c = pick(rng, rng() < 0.25 + 0.5 * recipeOf(g).rust ? BASALT : BASALT.slice(0, 4)), k = 0.9 + rng() * 0.2; return [c[0] * k, c[1] * k, c[2] * k]; };
   for (const R0 of P.rocks) {
     if (Y.over()) { yield; Y.reset(); }
-    if (put(ctx, st, R0.tpl, R0.x, R0.y, R0.s, R0.R, R0.sc, R0.sy, R0.sc, tint(R0.g || g0), 1, 'floor')) R0.item = st.last;
+    if (put(ctx, st, R0.tpl, R0.x, R0.y, R0.s, R0.R, R0.sc, R0.sy, R0.sc, tint(R0.g || g0), ROCK_GROWTH, 'floor')) R0.item = st.last;
   }
   for (const A0 of P.arches) {
-    if (put(ctx, st, A0.tpl, A0.x, A0.y, A0.s, A0.R, 1, 1, 1, [0.82, 0.8, 0.82], 1, 'floor')) {
+    if (put(ctx, st, A0.tpl, A0.x, A0.y, A0.s, A0.R, 1, 1, 1, [0.5, 0.48, 0.5], 1, 'floor')) {
       A0.item = st.last; st.last.noLabel = true;
       const B = A0.tpl.arch.B;
       pois.push({ type: 'gal-arch', x: A0.x, y: A0.y + B * 0.5, s: A0.s, r: A0.tpl.arch.A, data: { name: 'Lava arch', yaw: A0.a.yaw, top: A0.y + B + A0.tpl.arch.topR } });
@@ -309,7 +329,7 @@ function* layoutA(ctx) {
     const R = upTo(mix3([0, 1, 0], [fs.nx, fs.ny, fs.nz], 0.7), rng() * TAU), Pp = [x, fs.at(x, s), s];
     seat(fs, tpl, R, sc, sy, sc, Pp, null, 0.03 + (tpl.maxY - tpl.minY) * sy * 0.15);
     if (!clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + (tpl.maxY - tpl.minY) * sy, tpl.r * sc)) continue;
-    if (put(ctx, fld, tpl, Pp[0], Pp[1], Pp[2], R, sc, sy, sc, tint(g), 1)) { sp.add(x, s, r); n++; }
+    if (put(ctx, fld, tpl, Pp[0], Pp[1], Pp[2], R, sc, sy, sc, tint(g), 0.5)) { sp.add(x, s, r); n++; }
   }
   yield;
   // the surge line: foam under the surface along the shore, bubble curtains driven down where the swell breaks
@@ -357,16 +377,17 @@ function* layoutB(ctx) {
   const rng = chunkRng(ctx, 0x6a13), g0 = segFor(ctx, ctx.s0 + 32, KEY);
   if (!g0) return null;
   const rc0 = recipeOf(g0);
-  const st = new Batch(MAT.static, 26000 * bk * lk); st.lod = 'near';
-  const an = new Batch(NB3.mat.anem, 16000 * bk * lk); an.lod = 'near'; an.soft = true;
-  const sw = new Batch(MAT.sway, 30000 * bk * lk); sw.lod = 'mid'; sw.soft = true;
+  const st = new Batch(MAT.static, 60000 * bk * lk); st.lod = 'near';
+  const an = new Batch(NB3.mat.anem, 44000 * bk * lk); an.lod = 'near'; an.soft = true;
+  const sw = new Batch(MAT.sway, 40000 * bk * lk); sw.lod = 'mid'; sw.soft = true;
   const pk = Math.abs((ctx.s0 / 64) | 0);
   const pen = [new IBatch(G.pencil[pk % 3], MAT.static, 150, 'near')], grn = [new IBatch(G.green[pk % 2], MAT.static, 220, 'near')];
   const PENCIL = [[1, 1, 1], [1.15, 0.95, 0.9], [0.85, 0.9, 1.0]], GREEN = [[1, 1, 1], [0.85, 1.1, 0.8], [1.1, 1.0, 0.7]];
-  const CHOC = [[0.95, 0.72, 0.4], [0.85, 0.6, 0.32], [1.0, 0.8, 0.5]], CUSH = [[0.95, 0.32, 0.16], [0.85, 0.2, 0.14], [1.0, 0.45, 0.2]];
+  const CHOC = [[0.95, 0.72, 0.4], [0.85, 0.6, 0.32], [1.0, 0.8, 0.5]], CUSH = [[1.0, 0.26, 0.12], [0.95, 0.16, 0.14], [1.0, 0.42, 0.16]];
   const CRUST = [L(0xd890a8), L(0xc07090), L(0xb06a9a), L(0xe0a0b0)], CUP = [[1, 1, 1], [1.1, 0.8, 0.6], [0.95, 1.05, 0.7]];
   const GTURF = [[0.3, 0.72, 0.2], [0.42, 0.8, 0.22], [0.24, 0.6, 0.26]], RTURF = [[0.75, 0.2, 0.26], [0.62, 0.16, 0.3], [0.8, 0.3, 0.24]];
-  const FAN = [[0.95, 0.7, 0.2], [0.9, 0.42, 0.2], [0.8, 0.3, 0.45]];
+  const FAN = [[1.0, 0.72, 0.15], [0.98, 0.5, 0.16], [0.85, 0.3, 0.45]];
+  const SPONGE = [L(0xf5b81e), L(0xf07a1c), L(0x9a55e0), L(0xe23d6a)], TUBE = [L(0xf7c62a), L(0xa060e8), L(0xf5d84a)], BLUE = [[0.16, 0.34, 1.0], [0.2, 0.45, 0.95]];
   const urchinAt = (x, y, s, n, sup, green) => {
     const ib = green ? grn[0] : pen[0], t = ib.tpl, sc = green ? 0.022 + rng() * 0.01 : 0.03 + rng() * 0.014;
     const R = upTo(mix3([0, 1, 0], n, 0.85), rng() * TAU), Pp = [x, y, s];
@@ -378,42 +399,53 @@ function* layoutB(ctx) {
   // dress the rocks: turf and lettuce on sunlit tops (the shallower, the greener), crusts, barnacles toward the
   // surface, cup corals on shaded flanks, urchins wedged in, stars
   for (const R0 of P.rocks) {
-    if (!R0.item) continue;
+    if (!R0.item || (lk < 1 && !R0.big && !R0.near && Math.abs(R0.x - pc.x(R0.s)) > 12)) continue; // (low: only the rocks near the route)
     if (Y.over()) { yield; Y.reset(); }
     const g = R0.g || g0, rc = recipeOf(g), depth = surf - R0.y, lit = sstep(13, 5, depth);
     const up = shuffle(itemSpots(R0.item, ctx, 40, 0.55)), side = shuffle(itemSpots(R0.item, ctx, 40, -0.3, (q) => q.n[1] < 0.45));
-    const size = R0.big ? 2.4 : R0.slab ? 1.6 : 0.6 + R0.sc, nOn = Math.round((2 + rng() * 5) * size * lk);
+    // (life covers the rock: about twice as much on the heaps beside the route, which the lens passes at 4-9 m)
+    const size = R0.big ? 2.4 : R0.slab ? 1.6 : 0.6 + R0.sc, nOn = Math.round((5 + rng() * 7) * size * (lk < 1 ? 0.42 : 1) * (R0.near ? (lk < 1 ? 1.5 : 2.2) : 1));
+    const ds = 1 + 0.3 * Math.max(0, R0.sc - 1); // bigger sheets and tufts on bigger boulders
     let iu = 0, is = 0;
     for (let k = 0; k < nOn; k++) {
       if (Y.over()) { yield; Y.reset(); }
       const u = rng();
-      if (u < 0.34 && iu < up.length) { // algal turf or sea lettuce on the top
+      if (u < 0.24 && iu < up.length) { // algal turf or sea lettuce on the top
         const p = up[iu++];
         if (rng() > rc.turf * (0.35 + 0.65 * lit)) continue;
-        const red = rng() < rc.red, let_ = !red && rng() < 0.35, tpl = pick(rng, let_ ? G.lettuce : G.turf), sc = let_ ? 0.7 + rng() * 0.8 : 1.0 + rng() * 1.4;
+        const red = rng() < rc.red, let_ = !red && rng() < 0.2, tpl = pick(rng, let_ ? G.lettuce : G.turf), sc = let_ ? 0.7 + rng() * 0.5 : (1.4 + rng() * 1.8) * ds;
         const R = upTo(mix3([0, 1, 0], p.n, 0.9), rng() * TAU), Pp = [p.x, p.y, p.s];
         if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.012) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + 0.3, 0.3, SOFT)) put(ctx, sw, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, red ? RTURF : GTURF), let_ ? 1 : 0.5, { item: R0.item });
-      } else if (u < 0.46 && iu < up.length) { // coralline crust
-        const p = up[iu++];
-        if (p.n[1] < 0.8) continue;
-        const tpl = pick(rng, G.crust), sc = 0.7 + rng() * 0.9, R = upTo(mix3([0, 1, 0], p.n, 0.9), rng() * TAU), Pp = [p.x, p.y, p.s], sy = sc * (0.6 + rng() * 0.6);
-        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.008) && grips(R0.item, ctx.s0, tpl, R, sc, sy, sc, Pp)) put(ctx, st, tpl, Pp[0], Pp[1], Pp[2], R, sc, sy, sc, pick(rng, CRUST), 0.2, { item: R0.item });
-      } else if (u < 0.6 && is < side.length) { // orange cup corals in the shade of a flank; barnacles instead near the surface
-        const p = side[is++], shallow = depth < 5.5 && rng() < rc.barn * 0.6, tpl = pick(rng, shallow ? G.barn : G.cups), sc = shallow ? 0.8 + rng() * 0.7 : 0.8 + rng() * 0.9, R = upTo(p.n, rng() * TAU);
+      } else if (u < 0.44 && (iu < up.length || is < side.length)) { // pink coralline crust, or a bright sheet of encrusting sponge (top or flank)
+        const sp = rng() < 0.55 * rc.sponge, p = sp && is < side.length && rng() < 0.6 ? side[is++] : iu < up.length ? up[iu++] : null;
+        if (!p || (!sp && p.n[1] < 0.8)) continue;
+        const tpl = pick(rng, sp ? G.spcrust : G.crust), sc = (sp ? 1.0 + rng() * 1.2 : 1.0 + rng() * 1.4) * ds, R = upTo(mix3([0, 1, 0], p.n, 0.9), rng() * TAU), at = [p.x, p.y, p.s], sy = sc * (0.6 + rng() * 0.6);
+        const ok = p.n[1] > 0.8 ? seatOnItem(R0.item, ctx.s0, tpl, R, sc, at, 0.008) : pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, 0.01);
+        if (ok && grips(R0.item, ctx.s0, tpl, R, sc, sy, sc, at)) put(ctx, st, tpl, at[0], at[1], at[2], R, sc, sy, sc, pick(rng, sp ? SPONGE : CRUST), sp ? 0 : 0.2, { item: R0.item });
+      } else if (u < 0.64 && is < side.length) { // orange cup corals carpeting a shaded flank (two or three clusters side by side); barnacles instead near the surface
+        const shallow = depth < 5.5 && rng() < rc.barn * 0.6;
         if (!shallow && rng() > rc.cups) continue;
-        const at = [p.x, p.y, p.s], ok = pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at);
-        if (ok) put(ctx, shallow ? st : an, tpl, at[0], at[1], at[2], R, sc, sc, sc, shallow ? [0.95, 0.93, 0.88] : pick(rng, CUP), shallow ? 0.3 : 0, { item: R0.item });
-      } else if (u < 0.74) { // a sea star on a flank or the top
+        for (let q = 0, m = shallow ? 1 : 1 + ((rng() * 2.4) | 0); q < m && is < side.length; q++) {
+          const p = side[is++], tpl = pick(rng, shallow ? G.barn : G.cups), sc = shallow ? 0.8 + rng() * 0.7 : (1.4 + rng() * 1.4) * ds, R = upTo(p.n, rng() * TAU);
+          const at = [p.x, p.y, p.s], ok = pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at);
+          if (ok) put(ctx, shallow ? st : an, tpl, at[0], at[1], at[2], R, sc, sc, sc, shallow ? [0.95, 0.93, 0.88] : pick(rng, CUP), shallow ? 0.3 : 0, { item: R0.item });
+        }
+      } else if (u < 0.75) { // a sea star on a flank or the top: red cushion stars, chocolate chip stars, a slender blue star
         const p = rng() < 0.5 && is < side.length ? side[is++] : iu < up.length ? up[iu++] : null;
-        if (!p || rng() > rc.stars * 0.7) continue;
-        const cush = rng() < 0.4, tpl = pick(rng, cush ? G.cushion : G.star), sc = cush ? 0.1 + rng() * 0.05 : 0.08 + rng() * 0.05, R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
-        if (pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at)) put(ctx, st, tpl, at[0], at[1], at[2], R, sc, sc, sc, pick(rng, cush ? CUSH : CHOC), 1, { item: R0.item });
-      } else if (u < 0.92 && iu < up.length) { // urchins on the top: pencil urchins singly, green urchins in twos and threes
+        if (!p || rng() > rc.stars * 0.8) continue;
+        const v = rng(), cush = v < 0.4, blue = v > 0.78, tpl = pick(rng, blue ? G.bstar : cush ? G.cushion : G.star), sc = cush ? 0.17 + rng() * 0.09 : 0.14 + rng() * 0.1, R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
+        if (pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at)) put(ctx, st, tpl, at[0], at[1], at[2], R, sc, sc, sc, pick(rng, blue ? BLUE : cush ? CUSH : CHOC), 1, { item: R0.item });
+      } else if (u < 0.85 && iu < up.length) { // urchins on the top: pencil urchins singly, green urchins in twos and threes
         const p = up[iu++];
         if (rng() > rc.urchins * 0.5) continue;
         const green = rng() < 0.45;
         for (let q = 0, m = green ? 1 + ((rng() * 3) | 0) : 1; q < m; q++) urchinAt(p.x + (rng() - 0.5) * 0.25, p.y, p.s + (rng() - 0.5) * 0.25, p.n, { item: R0.item }, green);
-      } else if (iu < up.length && rc.fans > 0 && depth > 6 && rng() < rc.fans * 0.35) { // a sea fan on a deeper rock
+      } else if (u < 0.93 && iu < up.length) { // a cluster of small tube sponges, yellow or purple
+        const p = up[iu++];
+        if (rng() > rc.sponge * 0.7) continue;
+        const tpl = pick(rng, G.sponge), sc = 0.34 + rng() * 0.36, R = upTo(mix3([0, 1, 0], p.n, 0.6), rng() * TAU), Pp = [p.x, p.y, p.s];
+        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.02) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.maxY * sc, tpl.r * sc, SOFT)) put(ctx, st, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, TUBE), 0, { item: R0.item });
+      } else if (iu < up.length && depth > 5 && rng() < rc.fans * 0.6) { // a gold or red sea fan on a deeper rock
         const p = up[iu++], tpl = pick(rng, G.fan), sc = 0.6 + rng() * 0.7, R = upTo(mix3([0, 1, 0], p.n, 0.4), rng() * TAU), Pp = [p.x, p.y, p.s];
         if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.03) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.maxY * sc, tpl.r * sc, SOFT)) put(ctx, sw, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, FAN), 1, { item: R0.item });
       }
@@ -423,8 +455,8 @@ function* layoutB(ctx) {
   // the arch: cup corals crowd its shaded underside and legs
   for (const A0 of P.arches) {
     if (!A0.item) continue;
-    const spots = shuffle(itemSpots(A0.item, ctx, 60, -0.95, (q) => q.n[1] < 0.2 && q.y > A0.y + 0.4));
-    for (let k = 0, n = Math.round(26 * lk); k < spots.length && n > 0; k++) {
+    const spots = shuffle(itemSpots(A0.item, ctx, 110, -0.95, (q) => q.n[1] < 0.2 && q.y > A0.y + 0.4));
+    for (let k = 0, n = Math.round(48 * lk); k < spots.length && n > 0; k++) {
       if (Y.over()) { yield; Y.reset(); }
       const p = spots[k], tpl = pick(rng, G.cups), sc = 1.0 + rng() * 1.2, R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
       if (pressOn(A0.item, ctx.s0, tpl, R, sc, at, p.n, 0.012) && grips(A0.item, ctx.s0, tpl, R, sc, sc, sc, at) && put(ctx, an, tpl, at[0], at[1], at[2], R, sc, sc, sc, pick(rng, CUP), 0, { item: A0.item })) n--;
@@ -447,33 +479,38 @@ function* layoutB(ctx) {
   // the floor between: urchins in the cracks of the flows, stars, turf up the shore slope, grit on the sand
   const sp = new Space();
   for (const R0 of P.rocks) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.85);
-  const nF = Math.round(190 * bk * lk);
-  for (let k = 0; k < nF * 2 && k < 560; k++) {
+  const nF = Math.round((lk < 1 ? 205 : 450) * bk * lk);
+  for (let k = 0; k < nF * 2 && k < 1100; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
     if (!g || rng() > ctx.weightOf(s, KEY)) continue;
-    const rc = recipeOf(g), x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * Math.pow(rng(), 1.3) * 30, y0 = fs.at(x, s);
+    // (two in three within 11 m of the route: the lava the lens passes over is where the colour has to be)
+    const rc = recipeOf(g), x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * (rng() < 0.66 ? 0.8 + rng() * 10 : Math.pow(rng(), 1.3) * 30), y0 = fs.at(x, s);
     if (y0 > surf - 0.7) continue;
     const n = [fs.nx, fs.ny, fs.nz], lv = galLava(g, x, s), u = rng(), depth = surf - y0;
-    if (lv > 0.5 && u < 0.2 * rc.urchins) {
+    if (lv > 0.5 && u < 0.13 * rc.urchins) {
       if (!sp.free(x, s, 0.35)) continue;
       const green = rng() < 0.5;
       for (let q = 0, m = green ? 2 + ((rng() * 4) | 0) : 1 + ((rng() * 2) | 0); q < m; q++) { const a = rng() * TAU, d = rng() * 0.4; urchinAt(x + Math.cos(a) * d, y0, s + Math.sin(a) * d, n, 'floor', green); }
       sp.add(x, s, 0.35);
       continue;
     }
-    const tfv = lv > 0.5 ? Math.abs(galTurf(g, x, s)) : 0;
-    const e = lv > 0.5 && u < 0.34 ? { t: rng() < 0.4 ? G.cushion : G.star, sc: [0.09, 0.15], b: st, col: rng() < 0.4 ? CUSH : CHOC, fa: 1 }
-      : lv > 0.5 && u < 0.34 + 0.5 * Math.min(1, tfv) ? { t: rng() < 0.3 ? G.lettuce : G.turf, sc: [1.0, 2.2], b: sw, col: galTurf(g, x, s) < 0 ? RTURF : GTURF, fa: 0.6 }
-        : lv > 0.5 && u < 0.92 ? { t: G.crust, sc: [0.8, 1.8], b: st, col: CRUST, fa: 0.2 }
-          : lv < 0.3 && depth > 4 ? { t: G.grit, sc: [0.8, 1.6], b: st, col: [[1, 1, 1], [1.2, 1.1, 1.0]], fa: 1 } : null;
+    const tfv = lv > 0.5 ? Math.min(1, Math.abs(galTurf(g, x, s)) + 0.3) : 0, v = rng();
+    const e = lv <= 0.5 ? (lv < 0.3 && depth > 4 && u < 0.18 ? { t: G.grit, sc: [0.8, 1.6], b: st, col: [[1, 1, 1], [1.2, 1.1, 1.0]], fa: 1 } : null)
+      : u < 0.2 ? (v < 0.4 ? { t: G.cushion, sc: [0.17, 0.26], b: st, col: CUSH, fa: 1 } : v < 0.8 ? { t: G.star, sc: [0.14, 0.24], b: st, col: CHOC, fa: 1 } : { t: G.bstar, sc: [0.14, 0.22], b: st, col: BLUE, fa: 1 })
+        : u < 0.2 + 0.3 * tfv ? { t: v < 0.2 ? G.lettuce : G.turf, sc: v < 0.2 ? [0.7, 1.2] : [1.3, 3.0], b: sw, col: galTurf(g, x, s) < 0 || v > 0.85 ? RTURF : GTURF, fa: 0.6 }
+          : u < 0.6 ? { t: G.crust, sc: [1.1, 2.6], b: st, col: CRUST, fa: 0.2 }
+            : u < 0.72 ? { t: G.spcrust, sc: [0.9, 1.8], b: st, col: SPONGE, fa: 0 }
+              : u < 0.83 ? { t: G.cups, sc: [1.4, 2.6], b: an, col: CUP, fa: 0 }
+                : u < 0.93 ? { t: G.sponge, sc: [0.4, 0.8], b: st, col: TUBE, fa: 0 }
+                  : depth > 5 ? { t: G.fan, sc: [0.6, 1.2], b: sw, col: FAN, fa: 1, abs: true } : null;
     if (!e) continue;
     const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]), r = (tpl.nbR || tpl.r) * sc;
-    if (!sp.free(x, s, r, 0.05)) continue;
+    if (!sp.free(x, s, r * 0.8, 0.03)) continue;
     const R = upTo(mix3([0, 1, 0], n, 0.9), rng() * TAU), Pp = [x, y0, s];
     seat(fs, tpl, R, sc, sc, sc, Pp, null, 0.01);
     if (!clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + (tpl.maxY - tpl.minY) * sc, r, SOFT)) continue;
-    if (put(ctx, e.b, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, e.col), e.fa * sc)) sp.add(x, s, r);
+    if (put(ctx, e.b, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, e.col), e.abs ? e.fa : e.fa * sc)) sp.add(x, s, r * 0.8);
   }
   // films on the flows: green on the shore slope, pink coralline lower down
   const dec = new Builder();
@@ -484,7 +521,7 @@ function* layoutB(ctx) {
     const x = pc.x(s) + (rng() - 0.5) * 2 * Math.pow(rng(), 1.1) * 34, r = 1.5 + rng() * 3.5;
     if (galLava(g, x, s) < 0.6) continue;
     const tf = galTurf(g, x, s);
-    decalDisc(dec, fs, ctx, x, s, r, r * (0.5 + rng() * 0.5), rng() * TAU, tf > 0.15 ? pick(rng, [[0.1, 0.24, 0.07], [0.14, 0.28, 0.08]]) : tf < -0.15 ? [0.3, 0.09, 0.1] : pick(rng, [[0.42, 0.18, 0.26], [0.36, 0.14, 0.24]]), 3, 0.5, 5, 18);
+    decalDisc(dec, fs, ctx, x, s, r, r * (0.5 + rng() * 0.5), rng() * TAU, tf > 0.15 ? pick(rng, [[0.1, 0.24, 0.07], [0.14, 0.28, 0.08]]) : tf < -0.15 ? [0.3, 0.09, 0.1] : pick(rng, [[0.27, 0.14, 0.2], [0.23, 0.12, 0.19]]), 3, 0.5, 5, 18); // (a dull mauve: as a bright pink these films read as plastic sheets)
   }
   const extra = [], dm = dec.vc ? builderMesh(dec, NBMAT.decal, null, 'mid') : null;
   if (dm) { dm.renderOrder = 1; extra.push(dm); }

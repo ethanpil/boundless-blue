@@ -7,43 +7,47 @@
 export default function pack(kit) {
   const { merge, C, WALKER, SHARK, SHOAL, SCHOOL, SOLO, POD, S } = kit;
   // dark grey-black skin with paler mottling; the dull red blotches hint at the animals of the southern islands
-  const IGUANA = { plan: 'iguana', det: 1, ...WALKER, col: C(0x2b2c2a, 0x47473f, 0x7c7d6c, 0x2b2c2a, 0x6e3a2c, 0x2b2c2a),
-    pat: [6, 9, 0.52], pat2: [6, 4.5, 0.33], cs: [-0.2, 0.2], sheen: 0.1, rough: 0.6, gill: false, interest: 0.9 };
+  // (pattern colour: the pale grey of dried salt, which the plan puts on the head top and the crest; sizes are a
+  // little over life size, up to 1.5 m against about 1.3 m, so they read from the route)
+  const IGUANA = { plan: 'iguana', det: 1, ...WALKER, col: C(0x1e1f1e, 0x3c3c37, 0xbdbcab, 0x1e1f1e, 0x4a3a34, 0x1e1f1e),
+    pat: [6, 9, 0.4], pat2: [6, 4.5, 0.33], cs: [-0.2, 0.2], sheen: 0.1, rough: 0.6, gill: false, interest: 0.95 };
   const species = {
     // grazing on a rock: clinging with all four feet, the head working at the algae, the tail swinging in the surge
-    marineIguana: { ...IGUANA, iguana: { crest: 1 },
+    marineIguana: { ...IGUANA, iguana: { crest: 1.3, limb: 1.35, pale: 1 },
       mot: { mode: 10, amp: 0.8, waves: 0, c0: 0, beat: 3, idle: 1.5 },
-      beh: { kind: 'walk', n: [3, 6], spread: 2.2, speed: [0.03, 0.07], walk: 'wander' }, size: [0.65, 1.1] },
+      beh: { kind: 'walk', n: [5, 9], spread: 2.6, speed: [0.03, 0.07], walk: 'wander' }, size: [1.05, 1.5] },
     // swimming: legs trailing along the flanks, driven by the flattened tail, between the surface and the rocks
-    iguanaSwim: { ...IGUANA, iguana: { swim: true, crest: 1 },
+    iguanaSwim: { ...IGUANA, iguana: { swim: true, crest: 1.3, limb: 1.35 },
       mot: { mode: 0, amp: 0.1, waves: 1.15, c0: 0.04, beat: 1.25, idle: 0.5 },
-      beh: { ...POD, n: [1, 3], speed: [0.35, 0.6], zone: 'surface', alt: [1, 3], dist: [5, 18], routes: { cross: 2, oncoming: 1, along: 1 } }, size: [0.7, 1.1] },
+      beh: { ...POD, n: [1, 3], speed: [0.35, 0.6], zone: 'surface', alt: [1, 3], dist: [3, 10], routes: { cross: 2, oncoming: 1, along: 1 } }, size: [0.95, 1.4] },
     // Galápagos penguin: about half a metre, black above and white below, a thin white line round the side of the head
     // and a dark band along the flank; flies through the water in small fast groups
     galPenguin: merge(S.emperorPenguin, {
       col: C(0x15181c, 0xf2f2ee, 0xf2f2ee, 0x15181c, 0x15181c, 0x3a3230), pat: [8, 0.135, 0.012], pat2: [12, -0.42, 0.07], cs: [0.0, 0.9],
-      mot: { beat: 1.9 }, hemi: null, size: [0.46, 0.53],
-      beh: { kind: 'pod', n: [3, 8], speed: [2.2, 3.6], zone: 'surface', alt: [1, 4], dist: [5, 22], dart: 1, routes: { cross: 2, oncoming: 1, escort: 1 } },
+      mot: { beat: 1.9 }, hemi: null, size: [0.46, 0.53], swarm: 2,
+      beh: { kind: 'pod', n: [4, 9], speed: [2.2, 3.6], zone: 'surface', alt: [1, 4], dist: [3, 12], dart: 1, routes: { cross: 2, oncoming: 1, escort: 1 } },
     }),
     // Galápagos sea lion: built like the California sea lion, a little smaller
-    galSeaLion: merge(S.seaLion, { col: C(0x664832, 0x8a6c4c, 0, 0x473220), size: [1.4, 2.0], hemi: null, interest: 0.85 }),
+    // (in twos to fours, passing close: across the bow, head-on, and coming up alongside from behind)
+    galSeaLion: merge(S.seaLion, { col: C(0x664832, 0x8a6c4c, 0, 0x473220), size: [1.4, 2.0], hemi: null, interest: 0.9, swarm: 2, // (two pods at once)
+      beh: { n: [2, 4], speed: [1.3, 2.4], dist: [3, 12], routes: { cross: 3, oncoming: 3, escort: 1, overtake: 2 } } }),
     // black-striped salema: a slender silvery grunt with dark stripes along the back and flanks, in dense schools
     galSalema: merge(S.sardine, {
       body: { depth: 0.23, width: 0.5, tm: 0.36, nose: 0.85 },
       fins: { dorsal: [{ t0: 0.3, t1: 0.42, h: 0.07, shape: 'tri' }, { t0: 0.46, t1: 0.68, h: 0.045, shape: 'long' }], caudal: { shape: 'forked', size: 0.21 } },
       col: C(0x6f8a94, 0xf0f3f2, 0x14181c, 0x9aa6a4), pat: [2, 9, 0.36], cs: [0.3, 0.5], sheen: 0.85,
-      beh: { kind: 'bait', n: [300, 460], speed: [0.8, 1.3], zone: 'mid', spread: 1 }, size: [0.16, 0.26],
+      beh: { kind: 'bait', n: [320, 480], speed: [0.8, 1.3], zone: 'mid', spread: 1, dist: [4, 12] }, size: [0.17, 0.27],
     }),
     // razor surgeonfish: grey, a dark bar through the eye, a bright yellow tail; grazes the rocks in large schools
     galSurgeon: merge(S.bluetang, {
       body: { depth: 0.5, nose: 0.75 },
       col: C(0x7d888e, 0xaab2b4, 0x17191d, 0x6c767c, 0xf2d21c, 0x17191d), pat: [8, 0.1, 0.028], pat2: [23, 0.8, 0], finEdge: 0.2, sheen: 0.3,
-      beh: { ...SHOAL, n: [14, 40], alt: [0.3, 1.8], spread: 6, speed: [0.25, 0.5] }, size: [0.22, 0.34],
+      beh: { ...SHOAL, n: [22, 52], alt: [0.3, 1.8], spread: 6, speed: [0.25, 0.5] }, size: [0.24, 0.36],
     }),
     // king angelfish: dark blue, a white bar down the flank behind the head, yellow-orange tail, blue fin margins
     galKingAngel: merge(S.emperorAngel, {
       col: C(0x1b2850, 0x232f58, 0xf4f4f0, 0x1b2850, 0xf2a41c, 0x3f84ff), pat: [8, 0.31, 0.017], pat2: [23, 0.79, 0], finEdge: 0.6,
-      beh: { ...SOLO, n: [1, 2], speed: [0.25, 0.5] }, size: [0.22, 0.34],
+      beh: { ...SOLO, n: [1, 3], speed: [0.25, 0.5], dist: [3, 12] }, size: [0.24, 0.36],
     }),
     // Mexican hogfish (initial phase): reddish, yellow toward the tail, a dark stripe along the upper flank
     galHogfish: merge(S.sheephead, {
@@ -78,10 +82,10 @@ export default function pack(kit) {
     galCrab: { plan: 'crab', det: 1, ...WALKER, crab: { w: 0.3, l: 0.26, span: 0.62 },
       col: C(0xd8431c, 0x9cc2e2, 0xf2c244, 0xd9521c, 0, 0x8c1c10), pat: [25, 30, 0.5], cs: [-0.3, 0.3], iris: 0.2,
       mot: { mode: 10, amp: 0.8, waves: 0, c0: 0, beat: 8, idle: 0.1 },
-      beh: { kind: 'walk', n: [4, 9], spread: 3, speed: [0.08, 0.2], walk: 'wander' }, size: [0.14, 0.2] },
+      beh: { kind: 'walk', n: [6, 12], spread: 3, speed: [0.08, 0.2], walk: 'wander' }, size: [0.18, 0.26] },
   };
   // the same fish as a long travelling school (the bait-ball form mills in place and is the one hunters strike)
-  species.galSalemaRun = merge(species.galSalema, { beh: { ...SCHOOL, n: [110, 240], speed: [0.6, 1.0], zone: 'mid', routes: { along: 2, cross: 2, hold: 1 } } });
+  species.galSalemaRun = merge(species.galSalema, { beh: { ...SCHOOL, n: [140, 280], speed: [0.6, 1.0], zone: 'mid', dist: [3, 12], routes: { along: 2, cross: 2, hold: 1, swirl: 1 } } });
   const names = {
     marineIguana: 'Marine iguana', iguanaSwim: 'Marine iguana', galPenguin: 'Galápagos penguin', galSeaLion: 'Galápagos sea lion',
     galSalema: 'Black-striped salema', galSalemaRun: 'Black-striped salema', galSurgeon: 'Razor surgeonfish', galKingAngel: 'King angelfish',
@@ -103,7 +107,8 @@ export default function pack(kit) {
     galCowray: 'Golden cownose rays are often found in schools.',
     galCrab: 'Sally Lightfoot crabs have been seen picking ticks off marine iguanas.',
   };
-  const diel = { marineIguana: 'day', iguanaSwim: 'day', galPenguin: 'day', galSalema: 'day', galSalemaRun: 'day', galSurgeon: 'day',
+  // ('sun': not at all after dark; iguanas spend the night ashore and penguins hunt by sight)
+  const diel = { marineIguana: 'sun', iguanaSwim: 'sun', galPenguin: 'sun', galSeaLion: 'sun', galSalema: 'day', galSalemaRun: 'day', galSurgeon: 'day',
     galKingAngel: 'day', galHogfish: 'day', galParrot: 'day', galDamsel: 'day' };
   return {
     species, names, facts, diel,
