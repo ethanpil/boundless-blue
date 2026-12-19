@@ -33,8 +33,10 @@ if (mode !== 'direct') {
   const DX = 1.5;
   for (const st of styles) {
     window.__ruinsStyle = st;
-    DOME_LOG.length = 0;
+    // audited per seed: a template's site floor is read live from `shape`, which the next seed replaces
+    const s = { templates: 0, dome: 0, prang: 0, fallen: 0, fail: [], minCarried: 1, maxGap: -Infinity };
     for (const seed of seeds) {
+      DOME_LOG.length = 0;
       seq = new BiomeSequence(seed * 101 + st.length * 7 + st.charCodeAt(0), 'ruins', 20000 + seed * 3000); shape = new WorldShape(seq);
       const g = seq.segs[0];
       for (let idx = Math.ceil(g.start / 64); idx * 64 < g.end + 60; idx++) {
@@ -47,8 +49,10 @@ if (mode !== 'direct') {
         };
         for (const pop of term.populators) { const r = pop(ctx); if (r) r.dispose(); }
       }
+      const a = auditAll();
+      s.templates += a.templates; s.dome += a.dome; s.prang += a.prang; s.fallen += a.fallen; s.fail.push(...a.fail);
+      s.minCarried = Math.min(s.minCarried, a.minCarried); s.maxGap = Math.max(s.maxGap, a.maxGap);
     }
-    const s = auditAll();
     bad += s.fail.length;
     console.log(`pipeline ${st.padEnd(8)} ${fmt(s)}`);
   }
