@@ -993,7 +993,8 @@ export function registerPlan(name, build, { speck = false } = {}) { PLAN_EXT.set
 export function buildSpecies(sp, lod = 0) {
   if (lod < -1 && !hasSpeck(sp)) lod = -1;
   const ext = PLAN_EXT.get(sp.plan);
-  if (ext) return ext(sp, lod);
+  if (ext) return ext(sp, Math.max(lod, -3)); // (registered plans have no card: see hasCard)
+  if (lod <= -4 && hasCard(sp)) return buildCard(sp);
   switch (sp.plan) {
     case 'jelly': return buildJelly(sp, lod);
     case 'siphon': return buildSiphonophore(sp);
@@ -1008,4 +1009,65 @@ export function buildSpecies(sp, lod = 0) {
     case 'cassiopea': return buildCassiopea(sp, lod);
     default: return buildFish(sp, lod);
   }
+}
+
+// ---------- card (LOD -4): the impostor below the speck ----------
+// Fish-like plans a few pixels long. Two four-point rings (the side and the top silhouette, at the body's fullest
+// station and at the tail stock) closed at the nose and the tail, plus the caudal fin or flukes as one two-sided
+// plate: 20 triangles against the speck's ~100. It is a closed body with smooth normals and the same aG parts, so
+// the creature material draws it unchanged: colour, countershading, the tail beat, the spine bend and the flash
+// that runs through a school. No eyes, no median or paired fins (under a pixel at this size). Rays have no caudal
+// and their wings are body width: 16 triangles. Used by encounter.js (_lodTick, _bgLod) and by farschool.js.
+export const hasCard = (sp) => hasSpeck(sp) && !PLAN_EXT.has(sp.plan) && !!sp.body;
+export function buildCard(sp) {
+  const gb = new GB(), B = sp.body, prof = bodyProfile(B), o = {}, q = [0, 0, 0];
+  const parts = B.parts;
+  const partOf = (t) => { if (parts) for (const [a, b, p] of parts) if (t >= a && t <= b) return p; return 0; };
+  // the fullest station (depth, or width for rays) and one at the tail stock
+  let tm = prof.tLast * 0.35, best = -1;
+  for (let i = 3; i <= 12; i++) {
+    const t = (prof.tLast * i) / 20;
+    prof(t, o);
+    const a = o.top + o.bot + o.wid;
+    if (a > best) { best = a; tm = t; }
+  }
+  const T = [0, tm, tm + (prof.tLast - tm) * 0.64, prof.tLast], rings = [];
+  for (let i = 0; i < 4; i++) {
+    const t = T[i], z = 0.5 - t, part = partOf(t);
+    prof(t, o);
+    if (i === 0 || i === 3) { rings.push(new Array(4).fill(gb.v(0, o.yc, z, part, 0, 0, 0))); continue; }
+    const ring = [];
+    for (let j = 0; j < 4; j++) {
+      section(o, (j / 4) * PI * 2, q);
+      ring.push(gb.v(q[0], q[1], z, part, q[2], o.wid > 0 ? q[0] / o.wid : 0, 0));
+    }
+    rings.push(ring);
+  }
+  for (let i = 0; i < 3; i++) { // (winding as loft(); the end caps skip the degenerate half)
+    const A = rings[i], R = rings[i + 1];
+    for (let j = 0; j < 4; j++) {
+      const j1 = (j + 1) % 4;
+      if (i > 0) gb.tri(A[j], R[j], A[j1]);
+      if (i < 2) gb.tri(A[j1], R[j], R[j1]);
+    }
+  }
+  const C = (sp.fins || {}).caudal;
+  if (C) { // one plate from the root to the lobe tips (a rounded tail keeps 70% of its length at the corners)
+    const sh = CAUDAL[C.shape] || CAUDAL.forked;
+    const te = prof.tEnd - (C.inset ?? 0.012);
+    prof(te, o);
+    const z0 = 0.5 - te, horiz = C.shape === 'fluke' || C.horiz;
+    const hp = (horiz ? o.wid : Math.max(o.top, o.bot)) * sh.root * (C.root ?? 1);
+    const ycc = o.yc + (C.lift ?? 0), tilt = C.tilt ?? 0, hMax = Math.max(...sh.H) * 0.7;
+    fin(gb, {
+      nU: 1, nW: 1, pn: horiz ? [0, 1, 0] : [1, 0, 0], part: PART.CAUDAL, vN: 0, thick: 0,
+      root: (u) => (horiz ? [(u - 0.5) * 2 * hp, ycc, z0] : [0, ycc + (u - 0.5) * 2 * hp, z0]),
+      dir: (u) => {
+        const a = sh.a0 + (sh.a1 - sh.a0) * u + tilt;
+        return horiz ? [Math.sin(a), 0, -Math.cos(a)] : [0, Math.sin(a), -Math.cos(a)];
+      },
+      H: (u) => C.size * Math.max(ctrl(sh.H, u), hMax),
+    });
+  }
+  return gb.finish();
 }

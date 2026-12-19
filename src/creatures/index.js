@@ -11,6 +11,7 @@ import { commonName, FACTS } from './species.js';
 import { FX } from './fx.js';
 import { Separation } from './sep.js';
 import { Background } from './background.js'; // --- farlife ---
+import { FarSchools } from './farschool.js';
 
 const _v = new THREE.Vector3();
 const TAU = Math.PI * 2;
@@ -46,6 +47,9 @@ export class Creatures {
     // director, separation, camera subjects and audio never walk, and its own animal / triangle totals, so the director
     // budgets exactly as before; the background gives way to keep the sum within the tier's maxTris
     this.bg = []; this.bgLife = new Background(this); this.bgBuild = 0; this.bgInst = 0; this.bgTris = 0;
+    // far schools (farschool.js): big distant schools drawn wholly on the GPU; scenery with its own budget, outside
+    // every list above (?far=0 turns them off, ?far=torus|ribbon|ball forces a shape)
+    this.far = new FarSchools(this, qs.get('far'));
     this.sep = new Separation(this);
     this.frustum = new THREE.Frustum();
     this._pm = new THREE.Matrix4();
@@ -139,6 +143,7 @@ export class Creatures {
   reset() {
     for (const e of this.enc) e.dispose();
     for (const e of this.bg) e.dispose();
+    this.far.reset();
     this.enc.length = 0; this.bg.length = 0; this.bgLife.reset(); this.instances = 0; this.trisTotal = 0; this.bgInst = 0; this.bgTris = 0; this.nearActive = 0;
     this.lodQueue.clear();
     this.fx.clear();
@@ -384,6 +389,7 @@ export class Creatures {
       }
       if (e.visible) { bgVis++; bgTris += e.tris; }
     }
+    if (!this._resetPending) this.far.update(dt, time, c);
     if (dt > 0) this.sep.run(c, dt); // personal space: no two animals inside each other
     this._ambientFx(dt, c);
     this.fx.update(dt, c.s);

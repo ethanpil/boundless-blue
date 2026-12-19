@@ -114,7 +114,8 @@ env.camDirector = director; // signature moments steer the camera (creatures/mom
 const background = new Background(); scene.add(background.mesh);
 const surface = new Surface(); scene.add(surface.mesh);
 const snow = new MarineSnow(); scene.add(snow.mesh);
-post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa });
+// ?sharpen=0 turns the sharpen-on-upscale off (A/B); 0..1 scales it
+post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa, sharpen: num('sharpen') ?? 1 });
 window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
@@ -666,7 +667,34 @@ function precompile(obj) {
   try { return renderer.compileAsync(obj, camera, scene).catch(() => {}); } catch (e) { return Promise.resolve(); } finally { renderer.setRenderTarget(prev); }
 }
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
-terrain.onBuilt = (group) => { precompile(group); };
+// ---------- overdraw ----------
+// Opaque draw order (?osort=). three's default groups by material to save state changes, which draws the seabed
+// (created first, so the lowest material id, and the most expensive shader) before the props that stand on it.
+//   0  three's order            1  front to back            2  front to back, the seabed after the props (default)
+// groupOrder and renderOrder always come first (backdrop, creatures). `__ocean.osort(mode)` switches at run time.
+// Measured in software GL only (SwiftShader, low tier, 1280x720, same frames): mode 2 against mode 0 is 7% faster
+// on the reef and 4-11% in kelp; the picture is the same (every opaque material writes depth).
+const OSORTS = [
+  null,
+  (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id,
+  (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder
+    || (a.material === terrain.floorMat) - (b.material === terrain.floorMat) || a.z - b.z || a.id - b.id,
+];
+const osort = (mode) => { const k = OSORTS[mode] ? mode : 0; renderer.setOpaqueSort(OSORTS[k]); return k; };
+osort(num('osort', parseInt) ?? 2);
+// ?zpre=1: a depth-only copy of each chunk's seabed, drawn before everything else, so the seabed's own shader and
+// the props behind a rise are rejected by the depth test. Off by default: on top of mode 2 it gained another 6%
+// on the reef and nothing in kelp (software GL), for 18k more triangles per chunk; not measured on a real GPU.
+const ZPRE = num('zpre', parseInt) === 1;
+const zpreMat = ZPRE ? new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : null;
+function zpreAdd(group) {
+  const floor = group.children.find((m) => m.material === terrain.floorMat);
+  if (!floor || group.userData.zpre) return;
+  const m = new THREE.Mesh(floor.geometry, zpreMat); // shares the geometry: the chunk disposes it
+  m.renderOrder = -500; m.position.copy(floor.position); m.name = 'zpre';
+  group.userData.zpre = m; group.add(m);
+}
+terrain.onBuilt = (group) => { if (ZPRE) zpreAdd(group); precompile(group); };
 
 // ---------- zone jump without reloading ----------
 let jumping = false;
@@ -775,6 +803,7 @@ window.__ocean.advance = (seconds, step = 1 / 30) => {
   for (let t = 0; t < seconds; t += step) tick(step, t + step * 12 >= seconds);
 };
 // Debug: GPU benchmark at a fixed size (ms per rendered frame, synchronous).
+window.__ocean.osort = osort;
 window.__ocean.bench = (w = 1280, h = 720, n = 20) => {
   res.enabled = false; renderer.setPixelRatio(1); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize();
