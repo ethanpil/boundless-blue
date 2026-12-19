@@ -60,6 +60,12 @@ export const GEO = {
   },
 };
 const COUNT = { rocks: 18, mound: 8, pinnacle: 6, bigRocks: 7, tpRock: 12, ventRock: 10 };
+// Other modules share pools of their own the same way (reef.js: coral heads, knolls and colonies). `count` is the
+// full pool size; the swap accepts a segment's pool from 4 templates on. Call before captureBase().
+export function sharePool(name, count) {
+  if (!SHARED.includes(name)) SHARED.push(name);
+  COUNT[name] = count;
+}
 
 // ---------- providers (biome -> pools with job makers) ----------
 // make(seg, k, tier) -> iterator returning a Template (or null to skip the slot); lower prio runs first
@@ -135,12 +141,19 @@ function pump(ms, cur, onlyCur = false) {
       if (qi < 0) { if (onlyCur) break; qi = 0; }
     }
     const j = queue[qi], ts = performance.now();
-    if (j.warm) { // a step of its own: the support raycast grid and contact hull layouts would build lazily
-      if (j.warm.support) j.warm._buildRay();
-      if (j.warm.supportProxy) j.warm.supportProxy._buildRay();
-      void j.warm.footFew;
-      j.pal.pools[j.pool].push(j.warm); stats.made++;
-      queue.splice(qi, 1); qi = -1; j.pal.left--;
+    if (j.warm) { // steps of their own: the support raycast grids and contact hull layouts would build lazily
+      const w = j.warm, ws = j.ws = (j.ws || 0) + 1;
+      if (ws === 1 && w.support) w._buildRay();
+      else if (ws <= 2 && (w.supTpl || w.supportProxy)) { // a coral head's ray grid alone took 7.6 ms with these in one step
+        j.ws = 2;
+        if (w.supTpl && w.supTpl !== w) w.supTpl._buildRay();
+        if (w.supportProxy) w.supportProxy._buildRay();
+      } else {
+        void w.footFew;
+        { const ref = base[j.pool] && base[j.pool][0]; if (ref && ref.flex && !w.flex) w.flex = ref.flex; } // natural shapes vary per placement (scatter.putAt)
+        j.pal.pools[j.pool].push(w); stats.made++;
+        queue.splice(qi, 1); qi = -1; j.pal.left--;
+      }
     } else {
       if (!j.it) j.it = j.make(j.pal.seg, j.k, j.tier);
       if (!j.it) { queue.splice(qi, 1); qi = -1; j.pal.left--; continue; } // provider skips this slot (tier)

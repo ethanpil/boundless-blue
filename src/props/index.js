@@ -117,6 +117,12 @@ function flagTemplates() {
   const set = (keys, f) => { for (const k of keys) if (T[k]) for (const x of Array.isArray(T[k]) ? T[k] : [T[k]]) x[f] = true; };
   set(['rocks', 'mound', 'pinnacle', 'coralMound', 'boulder', 'brain', 'tpRock', 'ventRock', 'caveBlock', 'steps', 'container'], 'support');
   set(['rubble', 'grit', 'algae', 'pebbles', 'mat', 'burrows', 'tpBarnacle', 'tpMussel', 'tpLimpet', 'ventMussels', 'sandDollar'], 'drape');
+  // living and natural shapes: scatter.putAt varies their proportions and, where nothing rests on them, deforms
+  // each placement (core.flexFor). Supports (rocks, coral heads) only get the wider proportions.
+  const flex = (keys, v) => { for (const k of keys) if (T[k]) for (const x of Array.isArray(T[k]) ? T[k] : [T[k]]) x.flex = v; };
+  flex(['stag', 'reefStag', 'elkhorn', 'finger', 'pillar', 'lettuce', 'plateC', 'soft', 'leather', 'whip', 'tubeSp', 'vase',
+    'rocks', 'mound', 'pinnacle', 'coralMound', 'boulder', 'brain', 'tpRock'], 1);
+  flex(['table', 'barrel', 'fan'], 0.65);
 }
 
 // common names for the "i" overlay

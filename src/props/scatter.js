@@ -1,8 +1,9 @@
 // Placement helpers shared by the biome populators.
 // Everything placed on the ground is seated on its real contact band (template.foot) over the chunk's
 // composite ground (floor mesh + support props), so nothing floats; ceiling props hang by their top band.
-import { orient, propClear, rotY, TAU, TUBE, poi, tierK, ceilSampler } from './core.js';
+import { orient, propClear, rotY, rotZ, mul3, TAU, TUBE, poi, tierK, ceilSampler, flexFor, flexReach } from './core.js';
 import { noise2 } from '../noise.js';
+import { sv } from '../biomes.js';
 
 export function pickW(rng, list) {
   let tot = 0;
@@ -62,32 +63,51 @@ export function ceilY(ctx, x, s, tpl, R, sx, sy, sz) {
 //         embed (may sit deep in a slope: its uphill side buried), straddle (m it may sink below the floor
 //         at its centre on a slope, default 0.3; broad low patches set into a slope need more),
 //         fullFoot (seat on the whole contact band: small things set on bumpy coral heads) }
-// Every placement also gets mild default non-uniform scale, lean and a per-instance texture-key offset.
+//         demo (size classes: many small, fewer mid-sized, a few big ones, instead of an even spread),
+//         flex (0..1 per-placement deformation: lean, bend and lumps, see core.flexFor; default tpl.flex),
+//         states { dead, bleach, pale } (chance of each colony condition, clustered by place: colonyState),
+//         topple (chance that a table is found overturned, usually dead), across (stands broadside to
+//         the segment's current: sea fans) }
+// Every placement also gets mild default non-uniform scale, lean and a per-instance texture-key offset; natural
+// templates (tpl.flex) get wider proportions and, unless something rests on them, a shape of their own.
 // Returns the placed scale, or 0 if rejected.
 export function putAt(ctx, batch, spec, x, y, s, nx, ny, nz, rng, sizeK = 1, fs = null) {
   const tpl = Array.isArray(spec.tpl) ? spec.tpl[(rng() * spec.tpl.length) | 0] : spec.tpl;
   if (spec.maxSlope && ny < spec.maxSlope) return 0;
   const support = !!(spec.support ?? tpl.support), drape = !!(spec.drape ?? tpl.drape) && !!(fs && fs.fs);
   if (drape && fs.onSupport(x, s)) return 0; // patches live on the bare floor
-  let sc = (spec.scale[0] + (spec.scale[1] - spec.scale[0]) * Math.pow(rng(), 1.3)) * sizeK;
+  const u0 = rng(), a0 = spec.scale[0], a1 = spec.scale[1];
+  // demo: 50 % small, 35 % mid-sized, 15 % large over 0.7 a0 .. 1.45 a1 (a slightly larger mean than the plain
+  // draw, so the cover does not thin out, with three times its spread)
+  let sc = (spec.demo ? a0 * 0.7 + (a1 * 1.45 - a0 * 0.7) * (u0 < 0.5 ? u0 * 0.6 : u0 < 0.85 ? 0.3 + (u0 - 0.5) * 0.914 : 0.62 + (u0 - 0.85) * 2.533)
+    : a0 + (a1 - a0) * Math.pow(u0, 1.3)) * sizeK;
   const giant = spec.giant && rng() < spec.giant;
   if (giant) sc *= 2.2 + rng() * 0.8;
-  const ys = spec.ys ? spec.ys[0] + (spec.ys[1] - spec.ys[0]) * rng() : drape ? 1 : 0.85 + rng() * 0.32;
-  const minSc = spec.scale[0] * (spec.minK ?? 0.35);
-  const zs = drape ? 1 : 1 + (rng() - 0.5) * (spec.xz ?? 0.3);
+  const nat = drape ? 0 : spec.flex ?? tpl.flex ?? 0; // a living or natural shape: proportions vary more
+  const ys = spec.ys ? spec.ys[0] + (spec.ys[1] - spec.ys[0]) * rng() : drape ? 1 : nat ? 0.76 + rng() * 0.52 : 0.85 + rng() * 0.32;
+  const minSc = a0 * (spec.demo ? 0.7 : 1) * (spec.minK ?? 0.35);
+  const zs = drape ? 1 : 1 + (rng() - 0.5) * (spec.xz ?? (nat ? 0.5 : 0.3));
   const top = ctx.surfaceY - 0.08;
   const tilt = spec.tilt ?? ((spec.follow ?? 0.6) >= 0.95 ? 0.03 : 0.14);
-  const yaw = spec.yaw !== undefined ? spec.yaw + (rng() - 0.5) * (spec.yawJ ?? 0.15) : rng() * TAU;
+  const uy = rng();
+  const yaw = spec.yaw !== undefined ? spec.yaw + (uy - 0.5) * (spec.yawJ ?? 0.15) : spec.across ? Math.PI / 2 + currentYaw(ctx, s) + (uy - 0.5) * 0.7 : uy * TAU;
   // never lean further than ~37 deg into a steep face: the base then always sinks into the surface
   // (seated vertically) instead of tipping over onto its edge
   let ox = nx, oy = ny, oz = nz;
   if (oy < 0.8) { const h = Math.hypot(ox, oz) || 1; ox = ox / h * 0.6; oz = oz / h * 0.6; oy = 0.8; }
-  const R = spec.R || (support || drape ? rotY(yaw) : orient(ox, oy, oz, spec.follow ?? 0.6, yaw, (rng() - 0.5) * tilt, (rng() - 0.5) * tilt));
+  const hp = spec.states || spec.topple ? placeHash(x, s) : 0;
+  // toppled: overturned, the plate lying on its face with the stalk up (seated on its lowest band, as lying things are)
+  const fallen = spec.topple && !spec.R && !support && hp > 1 - spec.topple;
+  const R = spec.R || (fallen ? mul3(rotY(yaw), rotZ(2.4 + ((hp * 131) % 1) * 0.55))
+    : support || drape ? rotY(yaw) : orient(ox, oy, oz, spec.follow ?? 0.6, yaw, (rng() - 0.5) * tilt, (rng() - 0.5) * tilt));
   const lean = Math.sqrt(R[1] * R[1] + R[7] * R[7]), up = Math.max(0.2, R[4]); // tilted items reach sideways
+  // per-placement shape (not for supports, drapes, fixed or fallen poses, or authored obstacle capsules)
+  const df = nat && !support && !spec.R && !fallen && !tpl.obs && !spec.rigid ? flexFor(x, s, nat) : null;
+  const reach = df ? flexReach(df) : null, rk = reach ? 1 + reach[1] : 1, hk = reach ? 1 + 0.5 * reach[1] : 1, lk = reach ? reach[0] : 0;
   let ok = false;
   for (let t = 0; t < 4; t++) {
-    const h = tpl.maxY * sc * ys;
-    if (y + h * up < top && propClear(ctx, x, s, y, y + h * up + tpl.r * sc * lean, tpl.r * sc * Math.max(1, zs) + h * lean, spec.sway || spec.soft)) { ok = true; break; }
+    const h = tpl.maxY * sc * ys * hk;
+    if (y + h * up < top && propClear(ctx, x, s, y, y + h * up + tpl.r * sc * lean, tpl.r * sc * Math.max(1, zs) * rk + h * (lean + lk), spec.sway || spec.soft)) { ok = true; break; }
     sc *= 0.65;
     if (sc < minSc) break;
   }
@@ -95,7 +115,12 @@ export function putAt(ctx, batch, spec, x, y, s, nx, ny, nz, rng, sizeK = 1, fs 
   // footprint occupancy: big props do not interpenetrate
   const occR = spec.occ && fs && fs.free ? Math.max(tpl.footBox[2] - tpl.footBox[0], tpl.footBox[3] - tpl.footBox[1], tpl.r * 0.5) * 0.5 * sc * Math.max(1, zs) * spec.occ : 0;
   if (occR && !fs.free(x, s, occR, spec.layer || 0)) return 0;
-  const c = spec.tint ? spec.tint(rng) : [1, 1, 1];
+  let c = spec.tint ? spec.tint(rng) : [1, 1, 1];
+  // condition: dead and turfed over (also most fallen tables), bleached white, or pale
+  const cond = fallen && (hp * 53) % 1 < 0.7 ? 1 : spec.states ? colonyState(spec.states, x, s, hp) : 0;
+  if (cond === 1) { const k = 0.8 + ((hp * 389) % 1) * 0.3; c = [0.4 * k, 0.39 * k, 0.29 * k]; }
+  else if (cond === 2) { const k = 0.95 + ((hp * 389) % 1) * 0.2; c = [1.05 * k, 1.05 * k, k]; }
+  else if (cond === 3) c = [(c[0] + 1) * 0.5, (c[1] + 1) * 0.5, (c[2] + 1) * 0.5];
   let sink = (spec.sink ?? 0.04) * sc * ys + (1 - ny) * tpl.r * sc * 0.5;
   if (fs) { // seat on the ground under the whole contact band, then embed slightly
     const hgt = (tpl.box[4] - tpl.box[1]) * sc * ys;
@@ -109,6 +134,8 @@ export function putAt(ctx, batch, spec, x, y, s, nx, ny, nz, rng, sizeK = 1, fs 
   const it = batch.last;
   if (fs) it.g = 1;
   if (drape) { it.drape = fs.fs; it.s0 = ctx.s0; }
+  if (df) it.df = df;
+  if (cond === 1) it.dead = 1;
   const base = spec.lbl || tpl.label, label = giant && base ? (/^giant /i.test(base) ? base : 'Giant ' + base.charAt(0).toLowerCase() + base.slice(1)) : null;
   batch.tag(rng(), label, spec.fact);
   if (spec.lbl && !giant) it.name = spec.lbl; // regional species name for a shared template
@@ -116,6 +143,30 @@ export function putAt(ctx, batch, spec, x, y, s, nx, ny, nz, rng, sizeK = 1, fs 
   if (occR) fs.occupy(x, s, occR, spec.layer || 0);
   if (giant) { const h = tpl.maxY * sc * ys; poi(ctx, 'giant', x, y + h * 0.5, s, Math.max(h, tpl.r * sc), { name: label }); }
   return sc;
+}
+
+// 0..1 from a position (states and poses are drawn from the place, not from the layout's rng stream)
+export function placeHash(x, s) {
+  let h = (Math.imul(Math.floor(x * 50), 0x27d4eb2f) ^ Math.imul(Math.floor(s * 50), 0x165667b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+// Colony condition by place: 0 healthy, 1 dead (skeleton under algal turf), 2 bleached, 3 pale. Mortality and
+// bleaching come in patches, so the chances st = { dead, bleach, pale } are scaled by a 25 m stress field (about
+// 0.3x in healthy stretches to 2.5x in the worst) and neighbours often share a fate.
+export function colonyState(st, x, s, h = placeHash(x, s)) {
+  const stress = Math.min(1, Math.max(0, 0.5 + 0.9 * noise2(x / 25, s / 25, 311))), k = 0.3 + 2.2 * stress * stress;
+  let p = (st.dead || 0) * k; if (h < p) return 1;
+  p += (st.bleach || 0) * k; if (h < p) return 2;
+  p += (st.pale || 0) * k; if (h < p) return 3;
+  return 0;
+}
+// Prevailing current of the stretch at s, as an angle off the shared surge axis (world x, see materials.js
+// pSurge): one direction per segment, within about 35 degrees of the surge.
+export function currentYaw(ctx, s) {
+  let g = ctx.segments[0];
+  for (const q of ctx.segments) if (s >= q.start && s < q.end) { g = q; break; }
+  return (sv(g, 61) - 0.5) * 1.2;
 }
 
 export function putFloor(ctx, fs, batch, spec, x, s, rng, sizeK = 1) {

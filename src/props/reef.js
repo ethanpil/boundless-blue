@@ -6,6 +6,7 @@ import { putAt, putFloor, pickW, tintFrom, spot, bendX, microDetail, microSteps,
 import { MAT } from './materials.js';
 import { acroThicket, cullBase, canopyNormals } from './reef_shapes.js';
 import { mulberry32, noise2 } from '../noise.js';
+import { provide, sharePool } from './rock_gen.js';
 import { habitat } from '../biomes.js';
 
 // ---------- reef-specific templates ----------
@@ -127,24 +128,31 @@ function lettuceCoral(seed) {
 
 function brainCoral(seed) {
   const b = new Builder(), rng = mulberry32(seed), sq = 0.5 + rng() * 0.4, lob = 0.05 + rng() * 0.22, ex = 0.8 + rng() * 0.5, key = 0.62 + rng() * 0.76;
+  const st = colonyStyle(rng), sd = seed % 9973, dst = st && st.dead ? { dead: st.dead, flat: 0 } : null;
   b.blob(4, (x, y, z, o) => {
-    const d = 1 + lob * fbm3(x * 1.4 + seed, y * 1.4, z * 1.4, 2, seed);
-    const py = y >= 0 ? y * sq : y * 0.15;
+    let d = 1 + lob * fbm3(x * 1.4 + seed, y * 1.4, z * 1.4, 2, seed);
+    if (st) d += 0.8 * humAt(st, x, y, z, sd);
+    const py = y >= 0 ? y * sq * (st ? st.tall : 1) : y * 0.15;
     o[0] = x * d * ex; o[1] = (py + 0.08) * d; o[2] = z * d / Math.sqrt(ex);
     const ao = 0.35 + 0.65 * sstep(-0.15, 0.5, y);
     o[3] = o[4] = o[5] = ao; o[6] = 0; o[7] = key;
+    if (dst) { const dk = deadAt(dst, x, y, z, sd); o[3] = ao * lerp(1, 0.5, dk); o[4] = ao * lerp(1, 0.5, dk); o[5] = ao * lerp(1, 0.32, dk); }
   });
   const t = b.build(); t.label = 'Brain coral'; return t;
 }
 
 function boulderCoral(seed) {
-  const b = new Builder(), rng = mulberry32(seed), lumps = 0.2 + rng() * 0.25, fr = 0.9 + rng() * 1.2, h = 0.6 + rng() * 0.5;
+  const b = new Builder(), rng = mulberry32(seed), lumps = 0.2 + rng() * 0.25, fr = 0.9 + rng() * 1.2, h0 = 0.6 + rng() * 0.5;
+  const st = colonyStyle(rng), sd = seed % 9973, h = h0 * (st ? st.tall : 1);
   b.blob(4, (x, y, z, o) => {
-    const d = 1 + lumps * fbm3(x * fr + seed, y * fr, z * fr, 3, seed) + 0.08 * vn3(x * 4, y * 4, z * 4, seed + 1);
+    let d = 1 + lumps * fbm3(x * fr + seed, y * fr, z * fr, 3, seed) + 0.08 * vn3(x * 4, y * 4, z * 4, seed + 1);
+    if (st) d += humAt(st, x, y, z, sd);
     let py = y * d; if (py < -0.15) py = -0.15 + (py + 0.15) * 0.15;
+    if (st && st.flat && py > st.flat) py = st.flat - 0.04 * (py - st.flat); // microatoll
     o[0] = x * d * 1.25; o[1] = (py + 0.15) * h; o[2] = z * d * 1.05;
     const ao = 0.35 + 0.65 * sstep(-0.1, 0.6, y);
     o[3] = o[4] = o[5] = ao; o[6] = 0.35; o[7] = 2;
+    if (st) { const dk = deadAt(st, x, y, z, sd); if (dk > 0) { o[3] = ao * lerp(1, 0.5, dk); o[4] = ao * lerp(1, 0.5, dk); o[5] = ao * lerp(1, 0.32, dk); o[6] = lerp(0.35, 0.6, dk); } }
   });
   const t = b.build(); t.label = 'Massive Porites coral'; return t;
 }
@@ -223,16 +231,57 @@ function coralHead(sd) {
 // and no encrusting growth (living tissue stays clean). Every colony's base sits at y = -0.03, level with
 // the dead-framework pad, so the whole contact band touches the ground and nothing overhangs a gap.
 const BASE_Y = -0.03;
-const pickC = (rng, pal) => pal[(rng() * pal.length) | 0];
+// ---------- per-segment growth character ----------
+// The startup pools are built once with STYLE = null (the old shapes). While a segment's own pools are generated
+// (segPools below) STYLE holds that segment's character, so its heads, knolls and colonies share a look that
+// the next segment does not: hummocky or smooth heads, stacked growth tiers, microatolls (flat dead tops with a
+// living rim), how much of each colony is dead and turfed over, the typical colony size and build, and two
+// or three colours that lead its palette.
+let STYLE = null;
+function styleOf(seg) {
+  const r = mulberry32((seg.seed ^ 0x5eedc0de) >>> 0);
+  return {
+    hum: r() < 0.65 ? 0.1 + r() * 0.18 : 0.03, skirt: r() < 0.5 ? 0.07 + r() * 0.11 : 0, flat: r() < 0.35 ? 0.1 + r() * 0.2 : 0.03,
+    dead: 0.05 + r() * 0.17, size: 0.95 + r() * 0.4, tall: 0.82 + r() * 0.5, dom: 1 + Math.floor(r() * 6), dom2: 1 + Math.floor(r() * 3),
+  };
+}
+// one colony's draw from the segment's character (null at startup: the plain dome)
+function colonyStyle(rng) {
+  const S = STYLE;
+  if (!S) return null;
+  return {
+    hum: rng() < 0.75 ? S.hum * (0.5 + rng()) : 0, hf: 2.1 + rng() * 1.9, skirt: rng() < 0.6 ? S.skirt * (0.5 + rng()) : 0, bands: 2 + Math.floor(rng() * 3), ph: rng() * TAU,
+    flat: rng() < S.flat ? 0.42 + rng() * 0.3 : 0, dead: rng() < S.dead ? 0.1 + rng() * 0.3 : 0, turf: PAD[(rng() * PAD.length) | 0],
+    size: S.size * (0.8 + 0.55 * Math.pow(rng(), 1.5)), tall: S.tall * (0.8 + 0.45 * rng()),
+  };
+}
+// radial change of a massive colony's surface: billowing hummocks with creases between them, growth tiers
+const humAt = (st, nx, ny, nz, sd) => (st.hum ? st.hum * (1.6 * Math.abs(vn3(nx * st.hf + sd, ny * st.hf + 7, nz * st.hf, sd + 3)) - 0.45) : 0)
+  + (st.skirt && ny > 0 ? st.skirt * Math.sin(ny * st.bands * Math.PI + st.ph) * (1 - ny) : 0);
+// dead, algae-turfed part of a colony (0..1): a noise patch, and the flat top of a microatoll
+const deadAt = (st, nx, ny, nz, sd) => Math.max(st.dead ? sstep(1 - st.dead, 1.12 - st.dead, 0.5 + 0.5 * vn3(nx * 1.7 + sd + 31, ny * 1.7, nz * 1.7, sd + 9)) : 0,
+  st.flat ? sstep(st.flat + 0.04, st.flat + 0.16, ny) : 0);
+// a segment's palette leads with two or three of its colours
+const pickC = (rng, pal) => {
+  const i = (rng() * pal.length) | 0;
+  return STYLE && rng() < 0.35 ? pal[(STYLE.dom + (i % 3) * STYLE.dom2) % pal.length] : pal[i];
+};
 // massive dome (Porites, favids, brain corals): a hemisphere, gently lobed (lump), on a flat base
-function domeInto(b, rng, x, z, r, h, detail, col, key, lump = 0.12, freq = 1.3) {
-  const sd = (rng() * 9973) | 0, ex = 0.85 + rng() * 0.3;
+// (keep: the caller stacks or abuts domes by r and h, so the segment's size and build are not applied)
+function domeInto(b, rng, x, z, r, h, detail, col, key, lump = 0.12, freq = 1.3, keep = false) {
+  const sd = (rng() * 9973) | 0, ex = 0.85 + rng() * 0.3, st = colonyStyle(rng);
+  if (st && !keep) { r *= Math.sqrt(st.size); h *= st.tall * Math.sqrt(st.size); }
   return b.blob(detail, (nx, ny, nz, o) => {
-    const d = 1 + lump * fbm3(nx * freq + sd, ny * freq, nz * freq, 2, sd);
-    const up = ny > 0 ? ny : 0;
+    let d = 1 + lump * fbm3(nx * freq + sd, ny * freq, nz * freq, 2, sd), up = ny > 0 ? ny : 0, dk = 0;
+    if (st) {
+      d += humAt(st, nx, ny, nz, sd);
+      dk = deadAt(st, nx, ny, nz, sd);
+      if (st.flat && up > st.flat) { up = (st.flat - 0.05 * (up - st.flat)) * (1 + 0.2 * (d - 1)) / d; } // microatoll: growth stopped at the low-tide line
+    }
     o[0] = x + nx * r * d * ex; o[1] = BASE_Y + up * h * d; o[2] = z + nz * r * d / ex;
     const ao = 0.5 + 0.5 * sstep(0, 0.6, ny);
     o[3] = col[0] * ao; o[4] = col[1] * ao; o[5] = col[2] * ao; o[6] = 0; o[7] = key;
+    if (dk > 0) for (let c = 0; c < 3; c++) o[3 + c] = lerp(o[3 + c], st.turf[c] * (0.55 + 0.4 * ao), dk);
   });
 }
 // corymbose / bushy colony (Acropora, Pocillopora): a flat-topped cushion of knobs; the surface mode 9
@@ -355,14 +404,15 @@ const SOLID = new Set(['dome', 'brain', 'bush']);
 // the camera's grazing view than colonies scattered on bare floor.
 function knoll(sd, fam, lo = false) {
   const b = new Builder(), rng = mulberry32(sd * 7349 + 11), mix = FAMS[fam];
-  const Rx = 2.4 + rng() * 0.8, Rz = 1.8 + rng() * 0.6, pad = new Builder(), padC = pickC(rng, PAD);
+  const S = STYLE, kS = S ? S.size * (0.78 + 0.5 * Math.pow(rng(), 1.6)) : 1, liveP = S ? 0.9 - S.dead * 0.5 : 0.8; // a segment's knolls: small to broad, more or less overgrown
+  const Rx = (2.4 + rng() * 0.8) * kS, Rz = (1.8 + rng() * 0.6) * kS, pad = new Builder(), padC = pickC(rng, PAD);
   rockInto(pad, sd, { detail: 2, sx: Rx, sy: 0.38 + rng() * 0.22, sz: Rz, rough: 0.5, flat: 0.25, growth: 0, col: [1, 1, 1] });
   // the mosaic: nearest of 9-13 jittered centres; ~1/5 of the cells are bare framework under turf and
   // coralline algae (PAD colours). One surface mode everywhere (9: knobbly living cover, no sediment; the
   // smooth polyp mode made 5 m mounds read as pastel slabs), so no other material mode is ever
   // interpolated across a triangle.
   const cells = Array.from({ length: 9 + Math.floor(rng() * 5) }, () => {
-    const a = rng() * TAU, q = Math.sqrt(rng()) * 0.9, live = rng() < 0.8;
+    const a = rng() * TAU, q = Math.sqrt(rng()) * 0.9, live = rng() < liveP;
     return { x: Math.cos(a) * Rx * q, z: Math.sin(a) * Rz * q, live, col: live ? pickC(rng, MOSAIC) : padC };
   });
   pad.paint(0, (i, x, y, z, nx, ny, nz, o) => {
@@ -436,22 +486,22 @@ function pavement(sd) {
 // Reef coral head (bommie core): one great massive colony or a knot of them, coral-shaped (smooth lobed
 // domes, brain boulders, columns) and coloured by species rather than rock with algae on it.
 function reefHead(sd) {
-  const b = new Builder(), rng = mulberry32(sd * 4421 + 5), kind = sd % 4;
+  const b = new Builder(), rng = mulberry32(sd * 4421 + 5), kind = sd % 4, hi = STYLE && STYLE.hi ? 1 : 0; // hi: one more subdivision, to carry the hummocks
   let f = 'dome', sup = null; // sup: the support proxy when a thin part (a foot cup) is added last
   if (kind === 0) { // great Porites dome: a lobed helmet or hummock, with a smaller colony at its foot
-    domeInto(b, rng, 0, 0, 1.0 + rng() * 0.15, 0.7 + rng() * 0.35, 3, pickC(rng, HEADP), 2, 0.16 + rng() * 0.1, 1.6 + rng() * 0.8);
+    domeInto(b, rng, 0, 0, 1.0 + rng() * 0.15, 0.7 + rng() * 0.35, 3 + hi, pickC(rng, HEADP), 2, 0.16 + rng() * 0.1, 1.6 + rng() * 0.8);
     const a = rng() * TAU;
     if (rng() < 0.5) { sup = b.build(); cupInto(b, rng, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.4, 0, pickC(rng, TURB)); }
     else bushInto(b, rng, Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.36, 0.3, 1, pickC(rng, ACRO), pickC(rng, ACRO_TIP));
   } else if (kind === 1) { // brain coral boulder
     f = 'brain';
-    domeInto(b, rng, 0, 0, 0.95 + rng() * 0.15, 0.62 + rng() * 0.25, 3, pickC(rng, BRAINP), 0.62 + rng() * 0.76, 0.05);
+    domeInto(b, rng, 0, 0, 0.95 + rng() * 0.15, 0.62 + rng() * 0.25, 3 + hi, pickC(rng, BRAINP), 0.62 + rng() * 0.76, 0.05);
   } else if (kind === 2) { // a knot of fused colonies, each its own species and colour
     const n = 2 + (rng() < 0.5 ? 1 : 0), a0 = rng() * TAU;
     for (let k = 0; k < n; k++) {
       const a = a0 + k * TAU / n, d = k ? 0.6 : 0.15, r = k ? 0.5 + rng() * 0.15 : 0.75, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (rng() < 0.6) domeInto(b, rng, x, z, r, r * (0.8 + rng() * 0.3), 2, pickC(rng, PORITES), 2, 0.14, 1.6);
-      else domeInto(b, rng, x, z, r, r * (0.7 + rng() * 0.2), 2, pickC(rng, BRAINP), 0.62 + rng() * 0.76, 0.05);
+      if (rng() < 0.6) domeInto(b, rng, x, z, r, r * (0.8 + rng() * 0.3), 2 + hi, pickC(rng, PORITES), 2, 0.14, 1.6, true);
+      else domeInto(b, rng, x, z, r, r * (0.7 + rng() * 0.2), 2 + hi, pickC(rng, BRAINP), 0.62 + rng() * 0.76, 0.05, true);
     }
   } else { // columnar massive coral: a clump of fat, blunt, knobbly columns
     const col = pickC(rng, HEADP), n = 6 + Math.floor(rng() * 4);
@@ -479,7 +529,7 @@ function towerHead(sd) {
   let y = 0, r = 1.35 + rng() * 0.25, cx = 0, cz = 0;
   for (let k = 0; k < tiers; k++) {
     const c = new Builder(), h = r * (0.85 + rng() * 0.3), pal = k % 2 ? BRAINP : HEADP, key = k % 2 ? 0.62 + rng() * 0.76 : 2;
-    domeInto(c, rng, cx, cz, r, h, k ? 3 : 4, pickC(rng, pal), key, 0.16 + rng() * 0.08, 1.4 + rng() * 0.8);
+    domeInto(c, rng, cx, cz, r, h, k ? 3 : 4, pickC(rng, pal), key, 0.16 + rng() * 0.08, 1.4 + rng() * 0.8, true);
     c.xform(0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0, y, 0);
     cullBase(c, y + BASE_Y + 0.01);
     b.append(c);
@@ -528,6 +578,58 @@ export function initReef() {
   T.linckia = R(4, (s) => seastar(s, { arms: 5, fat: 5, thin: 0.6, curl: 0.02, col: [0.25, 0.45, 1.2] }));
   T.cots = R(4, (s) => seastar(s, { arms: 13 + (s % 4), fat: 3.5, thin: 0.8, curl: 0.05, spines: 70, col: [0.65, 0.45, 0.5] }));
   T.urchin = R(8, (s) => urchin(s, { len: 0.6 + (s % 5) * 0.5, spines: 30 + (s % 4) * 10, body: s % 3 ? [0.16, 0.13, 0.17] : [0.32, 0.26, 0.34] }));
+  segPools();
+}
+
+// ---------- per-segment pools (rock_gen.js) ----------
+// Every segment of a coral zone grows its own heads, towers, knolls, pavement and colony shapes in that
+// segment's character (STYLE), so the camera does not meet the same dome, table and thicket all session. The
+// jobs run lazily ahead of the camera (one template per job: 0.3-2 ms in Node, see the build notes in
+// CLAUDE.md); rock_gen swaps the shared pools in place per chunk, and the startup pools above are the fallback
+// until a segment's own are ready. Consumers must hold the pool arrays live (spec.tpl = T.table), never a copy,
+// and must not index them with a fixed number (a segment's pool is smaller than the startup one).
+const SEG_POOLS = { // pool: [templates per segment, build(seed, k)]
+  reefHead: [12, (sd, k) => reefHead(sd - (sd % 4) + (k % 2 ? (k >> 1) % 4 : STYLE.dom % 4))], // half of a segment's heads share one growth form
+  reefTower: [4, (sd) => towerHead(sd)],
+  knollMixed: [6, (sd) => knoll(sd, 'mixed')], knollBranchy: [6, (sd) => knoll(sd, 'branchy')],
+  knollMassive: [6, (sd) => knoll(sd, 'massive')], knollPlating: [6, (sd) => knoll(sd, 'plating')],
+  knollLo: [6, (sd) => knoll(sd, 'mixed', true)],
+  reefPave: [6, (sd) => pavement(sd)],
+  reefStag: [8, (sd) => acroThicket(sd, ACRO_TIP[sd % ACRO_TIP.length])], stag: [6, (sd) => staghorn(sd)],
+  elkhorn: [4, (sd) => elkhorn(sd)], finger: [5, (sd) => fingerCoral(sd)], pillar: [4, (sd) => pillarCoral(sd)],
+  table: [6, (sd) => tableCoral(sd)], plateC: [5, (sd) => plateCoral(sd)], lettuce: [4, (sd) => lettuceCoral(sd)],
+  brain: [6, (sd) => brainCoral(sd)], boulder: [6, (sd) => boulderCoral(sd)], coralMound: [8, (sd) => coralHead(sd)],
+};
+const FRAME_POOLS = ['reefHead', 'knollMixed', 'knollBranchy', 'knollMassive', 'knollPlating', 'knollLo'];
+const POOL_USERS = { // zone -> the shared coral pools its populators read
+  reef: [...FRAME_POOLS, 'reefTower', 'reefPave', 'reefStag', 'elkhorn', 'finger', 'pillar', 'table', 'plateC', 'lettuce', 'brain', 'boulder', 'coralMound'],
+  wall: [...FRAME_POOLS, 'stag', 'finger', 'table', 'plateC', 'brain', 'boulder', 'coralMound'],
+  softcoral: ['table', 'brain', 'coralMound'],
+  anemone: ['finger', 'pillar', 'plateC', 'brain', 'boulder'],
+  bluehole: ['stag', 'elkhorn', 'pillar', 'table', 'plateC', 'brain', 'boulder', 'coralMound'],
+  champagne: ['finger', 'pillar', 'brain', 'boulder', 'coralMound'],
+  whaleshark: ['brain', 'boulder', 'coralMound'],
+  whalefall: ['boulder', 'coralMound'],
+  ruins: ['brain'],
+};
+function segPools() {
+  for (const f of Object.keys(FAMS)) T['knoll' + f[0].toUpperCase() + f.slice(1)] = T.knoll[f]; // flat aliases (the same arrays) for the pool swap
+  const names = Object.keys(SEG_POOLS);
+  for (const p of names) sharePool(p, SEG_POOLS[p][0]);
+  for (const [zone, pools] of Object.entries(POOL_USERS)) for (const p of pools) {
+    const [n, build] = SEG_POOLS[p], salt = Math.imul(names.indexOf(p) + 1, 0x85ebca6b);
+    provide(zone, p, n, (seg, k, tier) => (function* () {
+      const sd = ((seg.seed ^ Math.imul(k + 1, 0x9e3779b1) ^ salt) >>> 0) % 999983, ref = T[p] && T[p][0];
+      STYLE = styleOf(seg); STYLE.hi = tier !== 'low';
+      try {
+        const t = build(sd, k);
+        // what the startup pool's templates were given after they were built (index.js: flagTemplates, nameAll)
+        if (ref) { if (ref.support) t.support = true; if (ref.flex) t.flex = ref.flex; }
+        if (!t.label) { const named = T[p].find((x) => x.label && x.label !== 'Reef rock'); if (named) { t.label = named.label; t.fact = t.fact || named.fact; } }
+        return t;
+      } finally { STYLE = null; }
+    })(), 4);
+  }
 }
 
 // ---------- palettes (saturated so colour survives blue water) ----------
@@ -584,6 +686,12 @@ function specs() {
     xmas: { tpl: T.xmas, scale: [1.4, 2.4], follow: 0.9, sway: true, fullFoot: true, maxSlope: 0.85, grow: [1, 1], tint: tintFrom([[1.1, 0.25, 0.15], [1.1, 0.7, 0.1], [0.2, 0.5, 1.1], [1.0, 1.0, 1.0], [0.8, 0.2, 0.9], [0.2, 0.9, 0.6]], 0.15) },
     duster: { tpl: T.duster, scale: [1.0, 1.8], follow: 0.8, sway: true, fullFoot: true, maxSlope: 0.85, grow: [1, 1], tint: tintFrom([[1.0, 0.55, 0.45], [0.95, 0.85, 0.6], [0.7, 0.45, 0.9], [1.0, 1.0, 0.95]], 0.15) },
   });
+  // demographics and condition (scatter.putAt): hard corals come in size classes (many recruits and small
+  // colonies, a few old giants) and a few stand dead under turf, bleached or pale, more so in stressed patches;
+  // now and then a table lies overturned; sea fans stand broadside to the segment's current
+  for (const k of ['stag', 'elkhorn', 'finger', 'pillar', 'plateC', 'lettuce', 'table', 'brain', 'boulder']) { REEF[k].demo = 1; REEF[k].states = { dead: 0.045, bleach: 0.012, pale: 0.035 }; }
+  for (const k of ['vase', 'tubeSp', 'barrel', 'soft', 'leather', 'fan', 'whip']) REEF[k].demo = 1;
+  REEF.table.topple = 0.06; REEF.fan.across = true;
   REEF.topList = [
     { w: 1.2, k: 'elkhorn' }, { w: 1.2, k: 'finger' }, { w: 0.7, k: 'pillar' }, { w: 1.4, k: 'plateC' }, { w: 1, k: 'lettuce' }, { w: 0.9, k: 'vase' },
     { w: 3, k: 'stag' }, { w: 2.6, k: 'table' }, { w: 1.4, k: 'brain' }, { w: 2.4, k: 'fan', sway: true },
@@ -677,8 +785,13 @@ function commTint(spec, comm, rng) {
   return [c[0] * m[0], c[1] * m[1], c[2] * m[2]];
 }
 
-let headR0 = 0;
-const headR = () => headR0 || (headR0 = T.reefHead.reduce((a, t) => a + t.r, 0) / T.reefHead.length); // mean reef-head radius
+// mean reef-head radius of the pool in use (the pool is swapped per segment: rock_gen.js)
+let headR0 = 0, headRn = 0, headRt = null;
+const headR = () => {
+  const L = T.reefHead;
+  if (headRt !== L[0] || headRn !== L.length) { headRt = L[0]; headRn = L.length; headR0 = L.reduce((a, t) => a + t.r, 0) / L.length; }
+  return headR0;
+};
 
 // small, delicate species are 'near' LOD (gone beyond ~70 m, where fog makes them sub-pixel smudges);
 // structural colonies (tables, plates, staghorn, brains, barrels...) stay 'mid'
@@ -818,7 +931,7 @@ export function layoutReef(ctx) {
   if (pres <= 0) return null;
   const R = specs(), rng = ctx.rng, fs = floorSampler(ctx), bk = budgetK(ctx, 'reef'), tk = tierK(ctx), comm = reefCommunity(ctx);
   const st = new Batch(MAT.static, 26000 * bk);                       // coral heads, arches, ledges
-  const frame = new Batch(MAT.static, 56000 * bk, 'mid');            // reef framework knolls
+  const frame = new Batch(MAT.static, 62000 * bk, 'mid');            // reef framework knolls (56k dropped about one per chunk once a segment's knolls could come out broad)
   const ck = Math.sqrt(tk); // colonies are the reef: low tiers thin them less than other props
   const mid = { st: new Batch(MAT.static, 64000 * bk * ck, 'mid'), sw: new Batch(MAT.sway, 42000 * bk * tk, 'mid') };
   const near = { st: new Batch(MAT.static, 30000 * bk * tk, 'near'), sw: new Batch(MAT.sway, 36000 * bk * tk, 'near') }; // small life, worms

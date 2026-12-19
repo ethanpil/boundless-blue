@@ -90,6 +90,13 @@ vec3 pTriW(vec3 n) { vec3 w = n * n; w *= w; return w / (w.x + w.y + w.z + 1e-5)
 vec4 pTri(vec3 p, vec3 w, float P) {
   return texture2D(uNoiseTex, p.yz / P) * w.x + texture2D(uNoiseTex, p.xz / P) * w.y + texture2D(uNoiseTex, p.xy / P) * w.z;
 }
+// The same at an explicit mip level. Magnified, the 256 px noise shows its texels (a contour or a bump built on it
+// came out blocky: the brain-coral maze looked printed on with a dot-matrix printer), so relief fields read a
+// blurred level instead: lod 3 of a 4 m tile has smooth features from about 12 cm up. The caller passes
+// max(wanted level, the level the pixel footprint asks for), so distant surfaces still minify cleanly.
+vec4 pTriL(vec3 p, vec3 w, float P, float lod) {
+  return textureLod(uNoiseTex, p.yz / P, lod) * w.x + textureLod(uNoiseTex, p.xz / P, lod) * w.y + textureLod(uNoiseTex, p.xy / P, lod) * w.z;
+}
 vec3 pBump(vec3 sp, vec3 sn, vec2 dH, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, sn), r2 = cross(sn, sx);
@@ -113,8 +120,17 @@ pA = mix(vec4(0.5), pA, 1.0 - smoothstep(0.04, 0.14, pFw));
 float pH = pA.r * 0.5 + pB.g * 0.5;
 float pBumpK = 0.035;
 float pMode = vFx.y;
+float pLod = log2(max(pFw, 1e-4) * 256.0);   // mip level of a 1 m tile whose texel matches the pixel footprint
 diffuseColor.rgb *= 0.7 + 0.6 * (pA.g * 0.55 + pB.r * 0.45);
 diffuseColor.rgb *= 1.0 + (pA.rgb - 0.5) * vec3(0.32, 0.22, 0.28);   // natural hue mottling
+// Where it stands: slow fields over the seabed (64 m tile, features of 2-15 m) shift value and hue and, below,
+// the encrusting growth, so two copies of one template differ by their place. One tap, medium and up.
+#if WQ > 0
+vec4 pL = clamp((texture2D(uNoiseTex, vWPos.xz * 0.015625 + vec2(0.13, 0.57)) - 0.5) * 2.4 + 0.5, 0.0, 1.0);
+diffuseColor.rgb *= (0.86 + 0.28 * pL.r) * (1.0 + (pL.gbr - 0.5) * vec3(0.16, 0.1, 0.14));
+#else
+vec4 pL = vec4(0.5);
+#endif
 {
   float pL = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
   float pD = smoothstep(10.0, 38.0, length(vWPos - cameraPosition));
@@ -124,24 +140,37 @@ diffuseColor.rgb *= 1.0 + (pA.rgb - 0.5) * vec3(0.32, 0.22, 0.28);   // natural 
 
 const COLOR_STATIC = COLOR_COMMON + /* glsl */`
 if (pMode > 0.5 && pMode < 1.5) {
-  // brain coral: contour lines of smooth noise make meandering grooves (periods 2-8 m: a 16 m period drew
-  // 20-40 cm cartoon meanders across big heads)
+  // Brain coral: a maze of ridges and valleys with real relief. The maze is a gyroid (three sine products, no
+  // texture): its level lines on a curved surface meander, fork and close like the valleys of a brain coral, and
+  // it is smooth at any magnification. Contours of the noise texture were tried first and showed its texels as
+  // stair steps (a blurred mip too: the steps only grew). Whole cycles per metre (8-12, by colony key: a ridge
+  // every 8-12 cm, several times life size so the maze still reads from 6-8 m, where a true 2 cm one is under a
+  // pixel) keep it still across a floating-origin rebase; two slow sine warps (2 and 5 cycles per metre) bend it
+  // so it is not a regular weave. Warping it with the noise taps shredded the ridges at the taps' texel
+  // size. Crests are pale, valleys darker and greener, and the bump is the same profile.
   float gk = pMode - 1.0;
-  vec4 pC = pTri(vWPos + vec3(gk * 9.0), pW, gk < -0.13 ? 2.0 : (gk < 0.13 ? 4.0 : 8.0));
-  float q = pC.r * (5.0 + 6.0 * fract(gk * 7.3 + 0.5)) + pC.g * 2.5;
-  float l = abs(fract(q) - 0.5) * 2.0;
-  float groove = 1.0 - smoothstep(0.12, 0.5, l);
-  groove = mix(groove, 0.4, smoothstep(0.25, 0.7, fwidth(q)));
-  diffuseColor.rgb *= 1.0 - 0.32 * groove; // low-contrast grooves (no black squiggles)
-  pH = -groove * 0.8 + pB.g * 0.2;
-  pBumpK = 0.05;
+  float gn = 8.0 + floor(fract(gk * 7.3 + 0.5) * 5.0);
+  vec3 gp = vWPos + vec3(gk * 9.0, gk * 5.0, gk * 3.0);
+  gp += 0.04 * sin(fract(gp.yzx * 2.0) * 6.2831853) + 0.015 * sin(fract(gp.zxy * 5.0) * 6.2831853);
+  gp = fract(gp * gn) * 6.2831853;
+  float q = dot(sin(gp), cos(gp.yzx));
+  float rid = mix(smoothstep(-0.75, 0.75, q), 0.5, smoothstep(0.5, 1.3, fwidth(q)));
+  diffuseColor.rgb *= mix(vec3(0.7, 0.78, 0.68), vec3(1.1, 1.08, 1.04), rid);
+  pH = rid * 0.85 + pB.g * 0.15;
+  pBumpK = 0.018;
 } else if ((pMode > 1.5 && pMode < 2.5) || (pMode > 7.5 && pMode < 8.5)) {
-  // massive coral polyps / rough sponge pores / clam mantle spots: two scales of rugosity
-  vec4 pC = mix(vec4(0.5), pTri(vWPos, pW, 0.5), 1.0 - smoothstep(0.005, 0.018, pFw));
-  float d = smoothstep(0.42, 0.68, pC.a);
-  diffuseColor.rgb *= 0.8 + 0.34 * d;
-  pH = d * 0.6 + pA.r * 0.3 + pB.a * 0.3;
-  pBumpK = 0.045;
+  // Massive coral / rough sponge / clam mantle: hummocky growth (lumps of 8-20 cm from a smooth tap: this is what
+  // turns a plastic dome into a colony under the downwelling light) with the fine polyp speckle on top. Low reads
+  // the lumps from the 4 m tap it already has.
+#if WQ > 0
+  float lump = clamp((pTriL(vWPos, pW, 2.0, max(2.5, pLod - 1.0)).r - 0.5) * 3.2 + 0.5, 0.0, 1.0);
+#else
+  float lump = clamp((pA.r - 0.5) * 2.0 + 0.5, 0.0, 1.0);
+#endif
+  float d = smoothstep(0.42, 0.68, pB.a);
+  diffuseColor.rgb *= (0.84 + 0.28 * d) * mix(0.8, 1.1, lump);
+  pH = lump * 0.7 + d * 0.3;
+  pBumpK = 0.042;
 } else if (pMode > 3.5 && pMode < 4.5) {
   // rusty steel: vertical rust streaks + scaling
   float st = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.5, vWPos.y / 16.0)).r;
@@ -183,19 +212,26 @@ if (pMode > 0.5 && pMode < 1.5) {
   diffuseColor.rgb *= 0.62 + 0.76 * n;
   float sp = step(0.7, pB.b) * step(fract(rk * 11.0), 0.45);           // granite speckle
   diffuseColor.rgb *= 1.0 + sp * 0.35 - step(pB.a, 0.18) * 0.2;
-  float band = sin(vWPos.y * (5.0 + rk * 12.0) + r1.r * 5.0);         // strata
-  diffuseColor.rgb *= 1.0 - step(0.55, fract(rk * 2.3)) * 0.13 * band;
+  // strata: bedding that steps in and out (softer beds weather back), on about half the rock types; the bands
+  // ease out once they are a few pixels apart
+  float bandF = 5.0 + rk * 12.0;
+  float strata = step(0.55, fract(rk * 2.3)) * (1.0 - smoothstep(0.3, 0.9, pFw * bandF));
+  float band = sin(vWPos.y * bandF + r1.r * 5.0);
+  diffuseColor.rgb *= 1.0 - strata * 0.16 * band;
   float crack = smoothstep(0.9, 0.975, pTri(vWPos + vec3(rk * 3.0), pW, 2.0).a) * (1.0 - smoothstep(0.02, 0.07, pFw));
   diffuseColor.rgb *= 1.0 - crack * 0.6;
-  pH = n * 0.8 - crack * 0.7 + pB.g * 0.2;
-  pBumpK = 0.055;
+  float pit = 1.0 - smoothstep(0.1, 0.24, pB.a);                       // pitting (the dark specks above, as hollows)
+  pH = n * 0.8 - crack * 0.7 + pB.g * 0.2 - strata * 0.3 * smoothstep(-0.2, 0.6, band) - pit * 0.35;
+  pBumpK = 0.07;
 }
 if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)) {
   // encrusting growth (algae, coralline, sponges) on up-facing surfaces
-  float g = vFx.x * smoothstep(-0.15, 0.6, pN.y + (pA.b - 0.5) * 0.9) * smoothstep(0.4, 0.62, pA.a * 0.75 + pB.b * 0.45);
+  // (how much, and which growth leads, also follows the place: heavier in some stretches, bare in others; green
+  // turf here, coralline pink or ochre sponge there)
+  float g = vFx.x * (0.55 + 0.9 * pL.g) * smoothstep(-0.15, 0.6, pN.y + (pA.b - 0.5) * 0.9) * smoothstep(0.4, 0.62, pA.a * 0.75 + pB.b * 0.45);
   g = clamp(g, 0.0, 1.0);
-  vec3 gc = mix(vec3(0.17, 0.25, 0.08), vec3(0.6, 0.3, 0.42), smoothstep(0.5, 0.72, pB.a));
-  gc = mix(gc, vec3(0.78, 0.55, 0.2), smoothstep(0.66, 0.82, pA.b) * 0.8);
+  vec3 gc = mix(vec3(0.17, 0.25, 0.08), vec3(0.6, 0.3, 0.42), smoothstep(0.5, 0.72, pB.a + (pL.b - 0.5) * 0.3));
+  gc = mix(gc, vec3(0.78, 0.55, 0.2), smoothstep(0.66, 0.82, pA.b + (pL.a - 0.5) * 0.24) * 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, gc * (0.6 + 0.7 * pB.r), g);
   pH += g * pB.a;
   // weathering shared by every hard prop: settled sediment on up-facing faces, darker wet crevices.

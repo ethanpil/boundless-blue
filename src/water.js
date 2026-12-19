@@ -182,7 +182,7 @@ vec3 causticRGB(vec3 wp) {
   vec4 lf = texture2D(uNoiseTex, p * 0.0078125);
   vec2 w = (lf.rg - 0.5) * 1.8;
   vec2 uv = p * 0.125 + w;
-  vec2 d = vec2(0.002, 0.0);   // dispersion: 1.6 cm between the red and blue images, a hint of colour on the lines
+  vec2 d = vec2(0.0012, 0.0);  // dispersion: about 1 cm between the red and blue images, a hint of colour on the lines
 #if WQ == 0
   vec3 c = vec3(dot(texture2D(uCaustics, uv).rg, sel));   // low: one tap, no dispersion (invisible at low res)
 #else
@@ -200,6 +200,12 @@ vec3 causticRGB(vec3 wp) {
   }
 #endif
   c *= 0.4 + 0.5 * c;   // crisper filaments: bright cores, darker cells
+  // A shoulder on the cores: at midday in the shallows the brightest ran to many times the lit level, so every
+  // near surface was crossed by white-hot lines with red and blue fringes that hid its shape and colour. Ordinary
+  // lines keep about their level (c = 1 -> 0.93), bright ones lose a quarter, the rare peaks about half; the
+  // fringes keep 45 % of their colour (at 60 % a surface a metre from the lens still showed rainbow bars).
+  c = c * 1.08 / (1.0 + 0.16 * c);
+  c = mix(vec3(dot(c, vec3(0.3333))), c, 0.45);
   // under cloud the sky light is diffuse and the network washes out; in crystal water it is at its sharpest
   c = mix(vec3(0.5), c, clamp(1.2 - 0.85 * uCloud, 0.3, 1.15));
   float m = texture2D(uCaustics, p / 21.333333 + vec2(0.37, 0.61), 2.0).b;
