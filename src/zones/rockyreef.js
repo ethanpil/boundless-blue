@@ -198,7 +198,7 @@ export const zone = {
       // (no soft-coral-crowned rock: its pastel crowns sat on the boulders like ice cream, and belong to warm reefs)
       far: [K(3, r.pile, [1.1, 2.0], { tint: rockTint(KEY, 0.75), big: 2.2 }), K(2, r.outcrop, [1.0, 1.7], { tint: rockTint(KEY, 0.75) }), K(1.5, kp.turfRock, [1.0, 1.6])],
       kinds: [
-        K(3, kp.turfRock, [0.8, 1.7], { n: [1, 3] }), K(1.5, c.sponge, [0.8, 1.5], { n: [2, 4] }), K(1.5, r.algae, [0.8, 1.5], { n: [1, 3] }), K(2.4, r.pile, [0.8, 1.7], { tint: rockTint(KEY, 0.75), big: 2.2 }),
+        K(3.5, kp.turfRock, [0.8, 1.7], { n: [1, 3] }), K(1.5, c.sponge, [0.8, 1.5], { n: [2, 4] }), K(2.4, r.pile, [0.8, 1.7], { tint: rockTint(KEY, 0.75), big: 2.2 }),
         K(2, r.rock, [0.7, 1.8], { tint: rockTint(KEY, 0.75) }), K(1.4, r.outcrop, [0.8, 1.4], { tint: rockTint(KEY, 0.75) }),
       ] };
   },

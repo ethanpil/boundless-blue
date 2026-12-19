@@ -28,8 +28,8 @@ const KEY = 'rockyreef';
 const Z = {};
 // (dark: the sway material adds the glow of thin blades against the sun)
 const STIPE = [0.16, 0.1, 0.035], BLADE = [0.27, 0.15, 0.028];
-// NOT on screen yet: these facts wait for a source check (their source pages could not be opened from the build
-// environment; docs/FACTS_PENDING.md lists the claimed sources). Until then every label here passes no fact.
+// NOT on screen yet: these facts wait for a source check. No source page for them has been opened and read (the
+// build environment could not reach any), and none is recorded yet. Until then every label here passes no fact.
 export const PENDING_FACT = {
   kelp: 'Golden kelp is the dominant seaweed of the Great Southern Reef, some 8,000 km of temperate reef around southern Australia.',
   jewel: 'Jewel anemones multiply by splitting in two, so they are found packed together in close groups.',
@@ -596,9 +596,12 @@ function* layoutB(ctx) {
     return ub ? iput(ctx, ub, Pp[0], Pp[1], Pp[2], R, sc, sc * (0.9 + rng() * 0.2), sc, pick(rng, URCH), sup) : put(ctx, st, t, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, URCH), 1, sup);
   };
   // pressed onto a rock's flank (p: a spot of itemSpots), or seated on its top
-  const onFlank = (R0, p, tpl, sc, batch, col, fa, embed, soft) => {
+  // (deep: every base point must still be inside the rock 2.5 cm further in. Over a crack between a slab's blocks, or
+  // past its edge, the nearest face can pass a point that hangs in the open: one cushion in several thousand floated)
+  const onFlank = (R0, p, tpl, sc, batch, col, fa, embed, soft, deep) => {
     const R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
     if (!pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, embed) || !grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at)) return false;
+    if (deep && !grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, [at[0] - p.n[0] * 0.025, at[1] - p.n[1] * 0.025, at[2] + p.n[2] * 0.025], 0)) return false;
     if (soft && !clearBox(pc, at[0], at[2], at[1] - 0.4, at[1] + 0.4, (tpl.nbR || tpl.r) * sc, SOFT)) return false;
     return put(ctx, batch, tpl, at[0], at[1], at[2], R, sc, sc, sc, col, fa, { item: R0.item });
   };
@@ -619,7 +622,8 @@ function* layoutB(ctx) {
     for (let q = 0; q < n; q++) {
       const a = rng() * TAU, d = q ? 0.13 + rng() * 0.3 : 0, ca = Math.cos(a) * d, sa = Math.sin(a) * d, kc = 0.84 + rng() * 0.32;
       const pq = q ? { x: p.x + t1[0] * ca + t2[0] * sa, y: p.y + t1[1] * ca + t2[1] * sa, s: p.s - (t1[2] * ca + t2[2] * sa), n: nn } : p;
-      if (onFlank(R0, pq, pick(rng, Z.jewel), sc0 * (0.8 + rng() * 0.5), an, [c0[0] * kc, c0[1] * kc, c0[2] * kc], 0, 0.006, false)) ok++;
+      if (q && pq.y < fs.at(pq.x, pq.s) + 0.03) continue; // (the buried part of the rock)
+      if (onFlank(R0, pq, pick(rng, Z.jewel), sc0 * (0.8 + rng() * 0.5), an, [c0[0] * kc, c0[1] * kc, c0[2] * kc], 0, 0.006, false, true)) ok++;
     }
     return ok;
   };
@@ -648,7 +652,7 @@ function* layoutB(ctx) {
       const u = rng();
       if (u < 0.24) { // encrusting sponge on a flank (on a flat top a sheet of it sat like a red lid)
         const p = is < side.length ? side[is++] : null;
-        if (p) onFlank(R0, p, pick(rng, Z.crust), 0.6 + rng() * 0.7, st, pick(rng, rc.sponge), 0, 0.012, false);
+        if (p && rng() < 0.6) onFlank(R0, p, pick(rng, Z.crust), 0.45 + rng() * 0.45, st, pick(rng, rc.sponge), 0, 0.012, false); // (small: a big one is a flat coloured polygon from 5 m)
       } else if (u < 0.24 + 0.2 * cm.sponge) { // finger or vase sponge standing on the top
         if (iu >= up.length) continue;
         const vase = rng() < 0.3;
@@ -682,7 +686,7 @@ function* layoutB(ctx) {
   const sp = new Space(), labels = [];
   for (const R0 of P.rocks) sp.add(R0.x, R0.s, R0.tpl.r * R0.sc * 0.85);
   const nCar = Math.round((low ? 26 : med ? 40 : 64) * bk * Math.min(1.3, rc0.cm.anem));
-  for (let k = 0, n = 0; k < nCar * 8 && n < nCar; k++) {
+  for (let k = 0, n = 0; k < nCar * 14 && n < nCar; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + 2 + rng() * (CHUNK - 4), g = segFor(ctx, s, KEY);
     if (!g || rng() > ctx.weightOf(s, KEY)) continue;
@@ -691,7 +695,7 @@ function* layoutB(ctx) {
     const x = onBank ? pc.x(s) + side * (BANK0 + (0.12 + rng() * 0.76) * 1.5 * Hb) : pc.x(s) + (rng() < 0.5 ? -1 : 1) * (2.5 + rng() * 11.5);
     if (rrGutter(x, s) > 0.6) continue;
     fs.at(x, s);
-    if (fs.ny > (onBank ? 0.86 : 0.82)) continue;
+    if (fs.ny > (onBank ? 0.86 : 0.85)) continue; // (a face of 30 degrees and more; on gentler rock a carpet is a stain)
     const rc = recipeOf(g);
     n++;
     for (let q = 0, m = 9 + ((rng() * 9) | 0); q < m; q++) {

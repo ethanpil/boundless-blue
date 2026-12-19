@@ -1,5 +1,5 @@
 // Southern Reef cast (zones/rockyreef.js): the temperate rocky reefs of southern Australia.
-// Plans 'seadragon' and 'giantcuttle' are in plans/rockyreef.js. Facts: parked (pendingFacts, docs/FACTS_PENDING.md).
+// Plans 'seadragon' and 'giantcuttle' are in plans/rockyreef.js. Facts: parked (pendingFacts), no source recorded yet.
 export default function pack(kit) {
   const { merge, fish, C, ST, SHARK, SHOAL, SCHOOL, SOLO, HOVER, S } = kit;
   const species = {
@@ -152,8 +152,8 @@ export default function pack(kit) {
       leatherjacket: 'Horseshoe leatherjacket', senatorWrasse: 'Senator wrasse', bullseye: 'Rough bullseye', rockLobster: 'Southern rock lobster',
       ausSeaLion: 'Australian sea lion', smoothRay: 'Smooth stingray', calamari: 'Southern calamari', maoriOcto: 'Maori octopus', pilchard: 'Australian sardine',
     },
-    // NOT on screen yet: these facts wait for a source check (their source pages could not be opened from the build
-    // environment; docs/FACTS_PENDING.md lists the claimed sources). The species hook ignores `pendingFacts`.
+    // NOT on screen yet: these facts wait for a source check. No source page for them has been opened and read (the
+    // build environment could not reach any), and none is recorded yet. The species hook ignores `pendingFacts`.
     pendingFacts: {
       giantCuttle: 'Each winter, giant Australian cuttlefish gather in their tens of thousands to breed on reefs near Point Lowly, South Australia.',
       giantCuttleMale: 'Small male giant cuttlefish can pass as females to slip past a big male guarding his mate.',
