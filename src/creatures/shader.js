@@ -33,6 +33,10 @@ flat varying float vFade;
 flat varying float vExc;
 flat varying vec4 vVar;
 flat varying vec4 vVar2;
+flat varying float vSail;
+// --- bluechase --- aAnim.y carries the tail-beat amplitude, plus 16 x k for animals with an excitement level
+// (Encounter.SAIL: k = 1..15 for 0..1; k = 0 for all others)
+float crAY() { return aAnim.y - 16.0 * floor(aAnim.y * 0.0625); }
 
 void crRotZ(inout vec3 p, inout vec3 n, float x0, float th) {
   float cs = cos(th), sn = sin(th);
@@ -71,7 +75,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
   float mode = aMot.x;
   float part = aG.x;
   float ph = aAnim.x;
-  float A = aMot.y * aAnim.y;
+  float A = aMot.y * crAY();
   float K = aMot.z * 6.2831853;
   float c0 = aMot.w;
   float tt = clamp(0.5 - p.z, 0.0, 1.4);
@@ -87,6 +91,15 @@ void crDeform(inout vec3 p, inout vec3 n) {
   bool isPaired = part > 1.5 && part < 2.5;
   bool isFlipper = part > 6.5 && part < 7.5;
   bool isArm = part > 5.5 && part < 6.5;
+  // --- bluechase --- a folding dorsal fin (aG.y = 1.5 + its root height, build.js), turned about the root back along
+  // the body as the excitement drops (up: 1 raised .. 0 folded into the groove); the fin's sweep is 0.25 as built
+  if (isMedian && aG.y > 1.25) {
+    float k = floor(aAnim.y * 0.0625), fo = k > 0.5 ? 1.0 - (k - 1.0) / 14.0 : 0.0;
+    float th = fo * 1.38, cs = cos(th), sn = sin(th), sc = 1.0 - 0.3 * fo;
+    float dy = p.y - (aG.y - 1.5), dz = -0.25 * dy;
+    p.y += (dy * cs + dz * sn) * sc - dy; p.z += (dz * cs - dy * sn) * sc - dz;
+    n.yz = vec2(n.y * cs + n.z * sn, n.z * cs - n.y * sn);
+  }
   if (mode < 0.5) {
     // lateral travelling wave (fish, sharks, eels, phocid seals)
     float env = c0 + (1.0 - c0) * tt * tt;
@@ -100,7 +113,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
       // sculling: a hovering fish fans its pectorals (left and right out of phase, ~1.5 Hz), fading out with way on
       // bony fish only (no-gill-cover flag, low byte of aCol2.w >= 8): seals hold their fore flippers to the body and
       // sharks' pectorals are stiff planes
-      float rest = (1.0 - smoothstep(0.45, 1.1, aAnim.y)) * (1.0 - step(7.5, aCol2.w - floor(aCol2.w / 256.0) * 256.0));
+      float rest = (1.0 - smoothstep(0.45, 1.1, crAY())) * (1.0 - step(7.5, aCol2.w - floor(aCol2.w / 256.0) * 256.0));
       // (9.400234 = 6128 x 2 pi / 4096: whole cycles per uTime wrap, so the fins do not pop once an hour)
       p.z += aG.w * 0.04 * rest * sin(uTime * 9.400234 + sign(p.x) * 1.7 + aVar.x * 23.0);
     }
@@ -111,7 +124,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
       // breathing: the gill covers swell and close just behind the eye, ~1 Hz (2 pi rad/s: whole cycles per uTime
       // wrap), strongest at rest. Bony fish only (low byte of aCol2.w >= 8 marks no gill cover: sharks, eels, seals)
       float gb = aCol2.w - floor(aCol2.w / 256.0) * 256.0;
-      float br = (1.0 - step(7.5, gb)) * (1.0 - smoothstep(0.45, 1.1, aAnim.y)) * smoothstep(0.1, 0.17, tt0) * (1.0 - smoothstep(0.2, 0.3, tt0));
+      float br = (1.0 - step(7.5, gb)) * (1.0 - smoothstep(0.45, 1.1, crAY())) * smoothstep(0.1, 0.17, tt0) * (1.0 - smoothstep(0.2, 0.3, tt0));
       p.x *= 1.0 + 0.08 * br * (0.5 + 0.5 * sin(uTime * 6.2831853 + aVar.x * 17.0));
     }
     if (isFlipper) crRotZ(p, n, aG.z, 0.25 * sin(ph * 0.5) * sign(p.x) - 0.3 * clamp(bend, -1.0, 1.0));
@@ -137,7 +150,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
     n.z -= A * f * c * K * n.y;
     // gliding: a faint slow wave still runs out along the wing and back (tips trailing the root), fading with the
     // stroke (pi rad/s = whole cycles per uTime wrap)
-    p.y += w * w * 0.05 * (1.0 - smoothstep(0.4, 1.0, aAnim.y)) * sin(uTime * 3.1415927 - 1.5 * tt - 4.0 * w + aVar.x * 11.0);
+    p.y += w * w * 0.05 * (1.0 - smoothstep(0.4, 1.0, crAY())) * sin(uTime * 3.1415927 - 1.5 * tt - 4.0 * w + aVar.x * 11.0);
     float tail = smoothstep(0.35, 1.0, tt);
     p.x += tail * 0.02 * sin(ph * 0.5 - tt * 6.0);
   } else if (mode < 3.5) {
@@ -150,7 +163,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
     }
     if (isPaired) p.y += aG.w * 0.03 * sin(ph + 1.5);
     if (mode > 3.0 && tt > 0.6) { // sea lion / penguin trunk flex
-      p.y += 0.02 * aAnim.y * (tt - 0.6) * sin(ph);
+      p.y += 0.02 * crAY() * (tt - 0.6) * sin(ph);
     }
   } else if (mode < 4.5) {
     // jellyfish: bell pulse + lagging tentacles (local +y is the bell apex)
@@ -266,6 +279,7 @@ flat varying float vFade;
 flat varying float vExc;
 flat varying vec4 vVar;
 flat varying vec4 vVar2;
+flat varying float vSail;
 uniform sampler2DArray uPatTex;   // baked pattern fields (patfield.js)
 uniform float uCrGrade;           // colour grade for sunlit water (main.js)
 float crPH = 0.0;                 // relief height written by a pattern (turtle scutes), in body lengths
@@ -494,7 +508,7 @@ vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 5
 }
 crDeform(crPos, objectNormal);
 objectNormal = normalize(objectNormal);
-vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = aAnim.y; vVar = vec4(aVar.x, crGi, crFs, aVar.w); vVar2 = aVar2;
+vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = crAY(); vSail = aAnim.y > 31.5 ? (floor(aAnim.y * 0.0625) - 1.0) / 14.0 : 0.0; vVar = vec4(aVar.x, crGi, crFs, aVar.w); vVar2 = aVar2;
 `;
 
 const FRAG_COLOR = /* glsl */`
@@ -567,6 +581,14 @@ if (crFin) {
   crCol = mix(crCol, cP2, m2.x);
   crCol *= 1.0 - m2.y * 0.85;
   crSheen *= 1.0 - 0.6 * max(m1.x, m2.x);
+}
+if (vSail > 0.0) { // --- bluechase --- a hunting billfish or dorado lights up: the back darkens, the bars / flecks flare
+  // in the pattern colour and the fins turn electric (no texture taps)
+  float ex = vSail * vSail;
+  crCol = mix(crCol, crCol * 0.5, ex * dors * 0.55);
+  crCol = mix(crCol, cP * 1.25 + 0.01, ex * m1.x * 0.85);
+  if (crFin) crCol = mix(crCol, cA * 0.9, ex * 0.6 * smoothstep(0.05, 0.5, vGv.w));
+  crGlow += cP * ex * m1.x * 0.06;
 }
 if (crPart == 4.0) {            // eye: glossy black pupil, iris ring
   float c = vGv.y;

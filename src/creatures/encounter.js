@@ -432,6 +432,9 @@ export class Encounter {
     this.w0 = this.baseSize < 1 || this.kind === 'hover' ? 0.12 : 0.03;
     this.slip = clamp(2 + this.baseSize * 0.6, 2.5, 5); // sideslip decay rate (1/s): the body leads, the path follows
     this.SPIN = beh.corkscrew || sp.mot.mode === 2 ? new Float32Array(n) : null; // barrel rolls / corkscrews
+    // --- bluechase --- excitement of billfish and dorado (packs/bluechase.js `sail`): [current x n, target x n]; the shader
+    // raises a folding dorsal fin and lights the markings up with it (high bits of aAnim.y, see _writeAll)
+    this.SAIL = sp.sail ? new Float32Array(n * 2).fill(sp.sail.cruise ?? 0) : null;
     this.worstPen = 0; this.regCount = -1; this.simSkip = 0; this.simAcc = 0;
     this.event = null; this.threats = null; this.nThreat = 0; this.lookCam = 0;
     if (this.kind === 'school') { this.HB = new Float32Array(64); this.hbI = 0; this.hbT = 0; this.DLY = new Uint8Array(n); }
@@ -3225,6 +3228,14 @@ export class Encounter {
     if (H.length > 14) this.BV[0] += (H[14] - this.BV[0]) * w; else this.BV[0] *= 1 - w; // (scenes/animals.js poses the arch too)
     this.AMP[0] += (H[11] - this.AMP[0]) * w; this.BANK[0] += (H[12] - this.BANK[0]) * w;
   }
+  // --- bluechase --- aAnim.y for an animal with SAIL: the tail-beat amplitude (< 16) plus 16 x k, k = 1..15 the
+  // excitement in 14 steps (k = 0, every other animal, leaves the shader's fold and flash alone). Eased toward the
+  // target (and to 1 while the group has an event: a strike raises the sail).
+  _sailK(i, n, dt) {
+    const S = this.SAIL, t = this.event !== null ? 1 : S[n + i];
+    S[i] += (t - S[i]) * Math.min(1, dt * (t > S[i] ? 3 : 1.2));
+    return Math.min(this.AMP[i], 15.9) + 16 * (1 + Math.round(clamp(S[i], 0, 1) * 14));
+  }
   _writeAll(dt) {
     if (this.HOLD !== null && this.HOLD[13] > 0) this._holdPose(); // --- whalefall ---
     const { n, P, F, SZ, BANK } = this;
@@ -3303,7 +3314,7 @@ export class Encounter {
         M[o + 12] = px; M[o + 13] = py; M[o + 14] = pz; M[o + 15] = 1;
       }
       const a = i * 4;
-      A[a] = this.PH[i]; A[a + 1] = this.AMP[i]; A[a + 2] = this.mot.mode === 6 ? this.BEND[i] : packBend(this.BEND[i], this.BT[i], this.BV[i]); A[a + 3] = this.IFD ? this.fade * this.IFD[i] : this.fade;
+      A[a] = this.PH[i]; A[a + 1] = this.SAIL === null ? this.AMP[i] : this._sailK(i, n, dt); A[a + 2] = this.mot.mode === 6 ? this.BEND[i] : packBend(this.BEND[i], this.BT[i], this.BV[i]); A[a + 3] = this.IFD ? this.fade * this.IFD[i] : this.fade;
       const px = P[i3], py = P[i3 + 1], pz = P[i3 + 2];
       if (px < mnx) mnx = px; if (px > mxx) mxx = px; if (py < mny) mny = py; if (py > mxy) mxy = py; if (pz < mnz) mnz = pz; if (pz > mxz) mxz = pz;
     }
