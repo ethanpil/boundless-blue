@@ -89,3 +89,17 @@ Props (`PENDING_FACT` in `z_rockyreef.js`):
 | `jewel` (Jewel anemones) | Jewel anemones multiply by splitting in two, so they are found packed together in close groups. | none recorded |
 | `tulip` (Sea tulip) | A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it. | none recorded |
 | `ground` (Cuttlefish ground) | Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females. | none recorded |
+
+## Coral Triangle Pass (`src/creatures/packs/ctpass.js`)
+
+Drafted from general knowledge in the 2026-12-20 build: no page has been opened for these yet, so each needs a source found
+and read before it can go on screen. The zone's props reuse existing templates and their existing (sourced) facts; the
+zone adds no prop facts.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `ctpAnthias` | Sea goldies live in harems: when the male dies, the largest female changes sex and takes his place. | none yet |
+| `ctpFusilier` | Fusiliers feed on plankton in mid water by day and shelter in the reef at night. | none yet |
+| `ctpBarracuda` | Chevron barracuda gather by day in large, slowly circling schools. | none yet |
+| `giantTrevally` | Giant trevally are the largest of the trevallies and hunt fish around reefs and channels, often in small groups. | none yet |
+| `ctpGreyReef` | Grey reef sharks often gather on the current-swept outer edges of reefs and channels. | none yet |
