@@ -44,7 +44,7 @@ export const RIG_PENDING_FACTS = PENDING_FACT;
 // ---------------------------------------------------------------- colours (linear)
 const C = {
   musD: L(0x1c212e), musB: L(0x3b3026), barn: L(0xd2cabb), scal: L(0xe07028), rust: L(0x7a4a32), steel: L(0x66605c),
-  straw: [L(0xff4a80), L(0xe8203a), L(0xff7a30), L(0xd884e8), L(0xff62b0)],
+  straw: [L(0xff4a80), L(0xe8203a), L(0xff7a30), L(0xff3c22), L(0xff62b0)],
   metr: [L(0xf6f2ea), L(0xf0dcbc), L(0xffb870), L(0xe8e6e0)],
   spon: [L(0xffd02a), L(0xff7a1c), L(0xe8b040)],
   turf: L(0x6a5a32),
@@ -67,7 +67,7 @@ function lifeAt(x, y, z, up, k, o) {
     // deeper and on upward faces, sponge spots, and a little bare turf
     const deep = sstep(7, 14, d);
     const si = ((n3 * 2.1 + k * 1.7) % 1 + 1) % 1, sc = C.straw[Math.floor(si * C.straw.length) % C.straw.length];
-    const mt = sstep(0.05, 0.3, -n3 * 0.8 + 0.2 * n2 + 0.35 * sstep(12, 24, d) + 0.25 * up - 0.25);
+    const mt = sstep(0.05, 0.3, -n3 * 0.8 + 0.2 * n2 + 0.35 * sstep(12, 24, d) + 0.25 * up - 0.08);
     const mc = C.metr[Math.floor(((n1 * 3.1 + k) % 1 + 1) % 1 * C.metr.length) % C.metr.length];
     col = mixc(sc, C.turf, sstep(-0.35, -0.6, n2) * 0.8, _c);
     mixc(col, mc, mt, col);
@@ -78,12 +78,21 @@ function lifeAt(x, y, z, up, k, o) {
     mixc(m, C.barn, sstep(0.55, 0.75, n2) * 0.6, m);
     mixc(m, C.scal, sstep(0.62, 0.72, n1 * 0.6 + n2 * 0.6) * 0.9, m);
     mixc(col, m, mus, col);
-    lump = mus * (0.1 + 0.13 * Math.max(0, n2 + 0.3)) + (1 - mus) * (0.03 + 0.08 * mt * Math.max(0.2, n2 + 0.5));
+    // growth relief: big mounds (blobs of 1-2 m) and clumps on top, mussel beds lumpy all over: the silhouette of a
+    // leg is a ragged column of life, not a pipe
+    const big = sstep(-0.15, 0.55, vn3(x * 0.62 + k, y * 0.45, z * 0.62, k + 11)), clump = sstep(0.1, 0.6, n2);
+    const knob = sstep(0.0, 0.7, vn3(x * 3.3 + k, y * 2.6, z * 3.3, k + 13)); // (knobs of ~30 cm: clumps of one colony)
+    lump = mus * (0.14 + 0.16 * Math.max(0, n2 + 0.4) + 0.12 * big + 0.1 * knob) + (1 - mus) * (0.05 + 0.28 * big + 0.2 * clump * (0.5 + mt) + 0.16 * knob);
+    // white plumose crowns on the knobs, the carpet colour darker in the hollows between (colour follows the relief,
+    // so it reads as relief even where the vertices are sparse)
+    mixc(col, C.metr[0], knob * sstep(0.3, 0.8, n1 + 0.4 * mt + 0.3 * deep) * (1 - mus) * 0.8, col);
     // (graded for the water as the reef palettes are: red dies first over the light path)
-    const v = 1.0 + 0.15 * n2;
-    col[0] *= v * (1 + 0.45 * (1 - mus)); col[1] *= v * (1 - 0.08 * (1 - mus)); col[2] *= v * 0.96;
+    const v = (1.0 + 0.15 * n2) * (0.62 + 0.38 * sstep(0.04, 0.3, lump));
+    // (more with depth: the colour has to survive the light path down and back through green coastal water)
+    const rl = (0.5 + 0.05 * Math.min(d, 20)) * (1 - mus);
+    col[0] *= v * (1 + rl); col[1] *= v * (1 - 0.1 * (1 - mus)); col[2] *= v * (1 - 0.12 * (1 - mus));
   }
-  o[3] = col[0]; o[4] = col[1]; o[5] = col[2]; o[6] = d < 1.1 ? 0.15 : 0.08; o[7] = d < 1.1 ? 4 : 2;
+  o[3] = col[0]; o[4] = col[1]; o[5] = col[2]; o[6] = d < 1.1 ? 0.15 : 0; o[7] = d < 1.1 ? 4 : 8; // (8: matte hummocks with polyp speckle, no wet sheen)
   return lump;
 }
 
@@ -123,8 +132,8 @@ function member(b, A, B, r, rad, dy, k, spots, spotEvery, yOf) {
   }
   return L0;
 }
-const DET = { low: { rad: 8, dy: 1.5, brad: 6, bdy: 2.6 }, medium: { rad: 10, dy: 1.0, brad: 7, bdy: 1.8 },
-  high: { rad: 11, dy: 0.9, brad: 8, bdy: 1.4 }, ultra: { rad: 14, dy: 0.65, brad: 9, bdy: 1.1 } };
+const DET = { low: { rad: 12, dy: 0.8, brad: 8, bdy: 1.2 }, medium: { rad: 13, dy: 0.8, brad: 9, bdy: 1.1 },
+  high: { rad: 14, dy: 0.75, brad: 9, bdy: 1.0 }, ultra: { rad: 17, dy: 0.5, brad: 11, bdy: 0.75 } };
 const YID = (p) => p[1];
 const LEGB = [-20, -26, -32, -38, -46]; // bottom depths of the leg templates
 const LEGS = new Map(), BRACES = new Map();
@@ -135,7 +144,7 @@ function legTpl(cls, v, tier) {
   if (t) return t;
   const D = DET[tier] || DET.medium, b = new Builder(), spots = [], yb = LEGB[cls];
   member(b, [0, yb, 0], [0, 1.6, 0], 1, D.rad, D.dy, 3.1 + v * 17.3 + cls * 5.1, spots, 3, YID);
-  b.obs = [[0, yb, 0, 0, 1.6, 0, 1.22]];
+  b.obs = [[0, yb, 0, 0, 1.6, 0, 1.45]]; // (radius 1 plus up to ~0.43 of growth)
   b.label = v >= 2 ? NAME.cond : NAME.leg;
   t = b.build(); t.spots = Float32Array.from(spots); t.yb = yb;
   LEGS.set(key, t);
@@ -149,7 +158,7 @@ function braceTpl(Lc, q1, q2, r, v, tier) {
   const D = DET[tier] || DET.medium, b = new Builder(), spots = [], y1 = q1 * 2, y2 = q2 * 2;
   const yOf = (p) => y1 + (y2 - y1) * (p[0] / Lc + 0.5) + p[1];
   member(b, [-Lc / 2, 0, 0], [Lc / 2, 0, 0], r, D.brad, D.bdy, 7.7 + v * 13.1 + Lc * 0.71 + q1 * 1.3, spots, 2, yOf);
-  b.obs = [[-Lc / 2, 0, 0, Lc / 2, 0, 0, r + 0.15]];
+  b.obs = [[-Lc / 2, 0, 0, Lc / 2, 0, 0, r + 0.35]];
   b.label = NAME.brace;
   t = b.build(); t.spots = Float32Array.from(spots);
   BRACES.set(key, t);
@@ -189,6 +198,42 @@ function metridium(seed, { h = 0.3, det = 1 } = {}) {
   t.solid = false;
   return t;
 }
+// A clump of life to stand off the steel (static, matte): a lumpy base mound with, by kind, a crowd of small white
+// plumose crowns ('metr'), a heaped strawberry-anemone carpet of one colour with paler oral discs ('straw') or
+// rounded sponge lobes ('sponge'). Base at y = 0, about 0.5-0.8 m across: these give the legs their ragged outline.
+function lifeClump(seed, kind, det) {
+  const b = new Builder(), rng = mulberry32(seed * 389 + 17), ph = rng() * 9, rx = 0.26 + 0.1 * rng(), rz = rx * (0.75 + 0.4 * rng());
+  const b0 = kind === 'straw' ? C.straw[seed % C.straw.length] : kind === 'sponge' ? C.spon[seed % C.spon.length] : C.straw[(seed + 2) % C.straw.length];
+  const base = [b0[0] * 1.8, b0[1] * 0.92, b0[2] * 0.88]; // (lifted for the water, as the carpet on the steel is)
+  const hB = kind === 'sponge' ? 0.12 : 0.1;
+  b.blob(1, (x, y, z, o) => {
+    const l = 1 + 0.3 * vn3(x * 2.6 + ph, y * 2.6, z * 2.6, seed) + 0.12 * vn3(x * 7 + ph, y * 7, z * 7, seed + 1);
+    o[0] = x * rx * l; o[1] = (y < 0 ? y * 0.05 : y * hB * l * 1.6) - 0.02; o[2] = z * rz * l;
+    const spot = sstep(0.25, 0.55, vn3(x * 9 + ph, y * 9, z * 9, seed + 2));
+    const k = 0.75 + 0.35 * sstep(-0.2, 0.9, y);
+    o[3] = (base[0] * (1 - 0.35 * spot) + 0.95 * 0.35 * spot) * k; o[4] = (base[1] * (1 - 0.35 * spot) + 0.75 * 0.35 * spot) * k; o[5] = (base[2] * (1 - 0.35 * spot) + 0.7 * 0.35 * spot) * k;
+    o[6] = 0; o[7] = 8;
+  });
+  if (kind === 'metr' || kind === 'sponge') {
+    const n = kind === 'metr' ? 4 + (seed % 4) : 3 + (seed % 3);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + rng() * 0.8, rr0 = (0.2 + 0.5 * rng()), cx = Math.cos(a) * rx * rr0, cz = Math.sin(a) * rz * rr0;
+      const h = kind === 'metr' ? 0.2 + 0.3 * rng() : 0.06 + 0.1 * rng(), cr = kind === 'metr' ? 0.09 + 0.06 * rng() : 0.08 + 0.05 * rng();
+      const lean = (rng() - 0.5) * 0.3, mc = kind === 'metr' ? C.metr[(seed + i) % C.metr.length] : C.spon[(seed + i) % C.spon.length], q = rng() * 9;
+      if (kind === 'metr') b.lathe(det ? 6 : 5, 2, (v) => [cr * 0.45 * (1.1 - 0.25 * v), v * h + hB * 0.6], null, (v, aa, x, y, z, o) => { o[3] = mc[0] * 0.8; o[4] = mc[1] * 0.8; o[5] = mc[2] * 0.8; o[6] = 0; o[7] = 8; });
+      b.blob(det, (x, y, z, o) => {
+        const lobe = 1 + 0.3 * Math.sin(Math.atan2(z, x) * 5 + q) + 0.15 * vn3(x * 4 + q, y * 4, z * 4, seed + i);
+        o[0] = cx + x * cr * lobe + lean * h; o[1] = (kind === 'metr' ? h + hB * 0.6 : hB * 0.8) + (y > 0 ? y * cr * 0.8 : y * cr * 0.35); o[2] = cz + z * cr * lobe;
+        const c = y > 0 ? 1.08 : 0.85;
+        o[3] = mc[0] * c; o[4] = mc[1] * c; o[5] = mc[2] * c; o[6] = 0; o[7] = 8;
+      });
+    }
+  }
+  b.label = kind === 'metr' ? NAME.metr : kind === 'sponge' ? NAME.sponge : NAME.straw;
+  if (kind !== 'sponge') b.fact = FACT[kind === 'metr' ? 'metr' : 'straw'];
+  const t = b.build(); t.solid = false;
+  return t;
+}
 // rock scallop: a rough, cemented shell with the orange mantle showing at the gape
 function scallop(seed) {
   const b = new Builder(), rng = mulberry32(seed * 131 + 1), w = 1 + 0.2 * rng();
@@ -197,7 +242,7 @@ function scallop(seed) {
     o[0] = x * w * rough; o[1] = (y > 0 ? y * 0.35 : y * 0.12) * rough + 0.12; o[2] = z * rough;
     const gape = sstep(0.12, 0.0, Math.abs(y)) * sstep(0.2, 0.7, z + 0.6);
     const sh = 0.55 + 0.25 * vn3(x * 3, y * 3, z * 3, seed + 2);
-    o[3] = lerp(sh * 0.8, 0.85, gape); o[4] = lerp(sh * 0.7, 0.38, gape); o[5] = lerp(sh * 0.62, 0.12, gape); o[6] = 0.3; o[7] = 2;
+    o[3] = lerp(sh * 0.8, 0.85, gape); o[4] = lerp(sh * 0.7, 0.38, gape); o[5] = lerp(sh * 0.62, 0.12, gape); o[6] = 0; o[7] = 8;
   });
   const t = b.build();
   t.solid = false;
@@ -216,7 +261,7 @@ function debris(seed, beam) {
   for (let i = 0; i < b.vc; i++) {
     const x = b.P[i * 3], y = b.P[i * 3 + 1], z = b.P[i * 3 + 2];
     lifeAt(x, -16 - y * 3, z, Math.max(0, b.N[i * 3 + 1]), k, o);
-    b.C[i * 3] = o[3]; b.C[i * 3 + 1] = o[4]; b.C[i * 3 + 2] = o[5]; b.F[i * 2] = 0.2; b.F[i * 2 + 1] = 2;
+    b.C[i * 3] = o[3]; b.C[i * 3 + 1] = o[4]; b.C[i * 3 + 2] = o[5]; b.F[i * 2] = 0; b.F[i * 2 + 1] = 8;
   }
   b.label = beam ? NAME.beam : NAME.pipe;
   return b.build();
@@ -229,7 +274,7 @@ function anode(seed) {
   b.box(Lh * 2, 0.2, 0.24, null, 0, 0.24, 0);
   for (let i = 0; i < b.vc; i++) {
     const g = 0.55 + 0.12 * vn3(b.P[i * 3] * 4 + seed, b.P[i * 3 + 1] * 4, b.P[i * 3 + 2] * 4, seed);
-    b.C[i * 3] = g; b.C[i * 3 + 1] = g * 0.98; b.C[i * 3 + 2] = g * 0.93; b.F[i * 2] = 0.12; b.F[i * 2 + 1] = 2;
+    b.C[i * 3] = g; b.C[i * 3 + 1] = g * 0.98; b.C[i * 3 + 2] = g * 0.93; b.F[i * 2] = 0; b.F[i * 2 + 1] = 8;
   }
   b.label = NAME.anode;
   const t = b.build(); t.solid = false; return t;
@@ -242,7 +287,7 @@ function farJacket(seed) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) legs.push([sx, sz]);
   if (rng() < 0.5) legs.push([-1, 0], [1, 0]);
   const at = (sx, sz, y) => [sx * (W + bt * (H - y)), y, sz * (Ls + bt * 0.6 * (H - y))];
-  for (const [sx, sz] of legs) b.tube([at(sx, sz, -0.3), at(sx, sz, H)], [0.75, 0.75], 6, null);
+  for (const [sx, sz] of legs) { const pts = [], rr = []; for (let j = 0; j <= 6; j++) { pts.push(at(sx, sz, -0.3 + (H + 0.3) * j / 6)); rr.push(0.75); } b.tube(pts, rr, 6, null); }
   const lv = [0.8, 5.2, 9.2];
   for (const y of lv) {
     for (const sz of [-1, 1]) b.tube([at(-1, sz, y), at(1, sz, y)], [0.3, 0.3], 4, null);
@@ -251,18 +296,19 @@ function farJacket(seed) {
   for (const sx of [-1, 1]) { b.tube([at(sx, -1, lv[0]), at(sx, 1, lv[1])], [0.25, 0.25], 4, null); b.tube([at(sx, 1, lv[1]), at(sx, -1, lv[2])], [0.25, 0.25], 4, null); }
   for (let i = 0; i < b.vc; i++) {
     const x = b.P[i * 3], y = b.P[i * 3 + 1], z = b.P[i * 3 + 2];
-    lifeAt(x, -24 + y * 2.3, z, Math.max(0, b.N[i * 3 + 1]), seed, o);
-    b.C[i * 3] = o[3]; b.C[i * 3 + 1] = o[4]; b.C[i * 3 + 2] = o[5]; b.F[i * 2] = 0.1; b.F[i * 2 + 1] = 2;
+    const lump = lifeAt(x, -24 + y * 2.3, z, Math.max(0, b.N[i * 3 + 1]), seed, o) * 0.8;
+    b.P[i * 3] += b.N[i * 3] * lump; b.P[i * 3 + 2] += b.N[i * 3 + 2] * lump;
+    b.C[i * 3] = o[3]; b.C[i * 3 + 1] = o[4]; b.C[i * 3 + 2] = o[5]; b.F[i * 2] = 0; b.F[i * 2 + 1] = 8;
   }
   const t = b.build(); t.solid = false; return t;
 }
 function farPile(seed) {
   const b = new Builder(), rng = mulberry32(seed * 17 + 3), o = [0, 0, 0, 0, 0, 0, 0, 0], r = 0.55 + 0.3 * rng();
-  b.tube([[0, -0.3, 0], [0, 3, 0], [0, 6.5, 0], [0, 10, 0]], [r, r, r, r], 6, null);
+  { const pts = [], rr = []; for (let j = 0; j <= 8; j++) { pts.push([0, -0.3 + 10.3 * j / 8, 0]); rr.push(r); } b.tube(pts, rr, 6, null); }
   for (let i = 0; i < b.vc; i++) {
     const x = b.P[i * 3], y = b.P[i * 3 + 1], z = b.P[i * 3 + 2], lump = lifeAt(x, -24 + y * 2.3, z, 0, seed, o);
     b.P[i * 3] += b.N[i * 3] * lump; b.P[i * 3 + 2] += b.N[i * 3 + 2] * lump;
-    b.C[i * 3] = o[3]; b.C[i * 3 + 1] = o[4]; b.C[i * 3 + 2] = o[5]; b.F[i * 2] = 0.1; b.F[i * 2 + 1] = 2;
+    b.C[i * 3] = o[3]; b.C[i * 3 + 1] = o[4]; b.C[i * 3 + 2] = o[5]; b.F[i * 2] = 0; b.F[i * 2 + 1] = 8;
   }
   const t = b.build(); t.solid = false; return t;
 }
@@ -273,7 +319,7 @@ function farMound(seed, { rx = 1.8, h = 0.5, det = 1, pal }) {
     o[0] = x * rx * l; o[1] = (y < 0 ? y * 0.08 : y) * h * l; o[2] = z * rx * 0.8 * l;
     const c = pal[Math.floor((vn3(x * 2.5, y * 2.5, z * 2.5 + ph, seed + 1) * 0.5 + 0.5) * pal.length * 0.999)] || pal[0];
     const kk = 0.6 + 0.4 * sstep(-0.1, 0.8, y);
-    o[3] = c[0] * kk; o[4] = c[1] * kk; o[5] = c[2] * kk; o[6] = 0.2; o[7] = 2;
+    o[3] = c[0] * kk; o[4] = c[1] * kk; o[5] = c[2] * kk; o[6] = 0; o[7] = 8;
   });
   cullBase(b, 0.005);
   const t = b.build(); t.solid = false; return t;
@@ -291,6 +337,8 @@ function init(tier) {
   G.spined = [0, 1].map((i) => lab(seastar(9165 + i, { arms: 5, fat: 2.4, curl: 0.05, thin: 1, detail: 2, spines: hi ? 14 : 6 }), NAME.spined, null));
   G.sunflower = [0, 1].map((i) => lab(seastar(9170 + i, { arms: 16 + i * 4, fat: 2.6, curl: 0.03, thin: 0.8, detail: hi ? 3 : 2 }), NAME.sunflower, null));
   G.anode = [0, 1].map((i) => anode(9175 + i));
+  const cd = hi ? 1 : 0;
+  G.clump = { metr: [0, 1, 2, 3].map((i) => lifeClump(9300 + i, 'metr', cd)), straw: [0, 1, 2, 3, 4].map((i) => lifeClump(9310 + i, 'straw', cd)), sponge: [0, 1].map((i) => lifeClump(9320 + i, 'sponge', cd)) };
   G.pipe = [0, 1].map((i) => debris(9180 + i, false));
   G.beam = [0, 1].map((i) => debris(9185 + i, true));
   // far field (zones/rigreef.js far(kit) reads kit.T.rig)
@@ -326,7 +374,7 @@ function jacketElements(J, pc, floorAt, surf) {
     const y0 = fl - 1.2;
     const A = legAt(J, c, r, y0, [0, 0]), B = legAt(J, c, r, yTop, [0, 0]);
     const pts = [];
-    for (let q = 0; q <= 8; q++) { const t = q / 8, y = y0 + (yTop - y0) * t; pts.push(A[0] + (B[0] - A[0]) * t, y, A[1] + (B[1] - A[1]) * t, J.legR + 0.25); }
+    for (let q = 0; q <= 8; q++) { const t = q / 8, y = y0 + (yTop - y0) * t; pts.push(A[0] + (B[0] - A[0]) * t, y, A[1] + (B[1] - A[1]) * t, J.legR * 1.45 + 0.1); }
     const clear = clearSpine(pc, pts, 0, 0.4);
     ok.set(id(c, r), clear);
     legPts.set(id(c, r), { A: [A[0], y0, A[1]], B: [B[0], yTop, B[1]], fl });
@@ -348,10 +396,18 @@ function jacketElements(J, pc, floorAt, surf) {
   };
   const rb = 0.32 + 0.12 * J.legR, rx = rb * 0.85;
   const levelsSide = hasB ? [yT, yM, yB] : [yT, yM];
-  // faces along the route (each row): horizontals at every level, X braces between levels
+  // faces along the route: the two aisle rows the camera flies between keep only their top and bottom horizontals and
+  // one X panel in the lower half, in every other bay (the jacket still reads as a jacket, but the walls beside the
+  // route are open); the conductor bay's outer row is fully braced
   for (const r of rows) for (let c = 0; c + 1 < J.ncol; c++) {
-    for (const y of levelsSide) brace(c, r, y, c + 1, r, y, rb);
-    for (let q = 0; q + 1 < levelsSide.length; q++) { brace(c, r, levelsSide[q], c + 1, r, levelsSide[q + 1], rx); brace(c, r, levelsSide[q + 1], c + 1, r, levelsSide[q], rx); }
+    if (r === 2) {
+      for (const y of levelsSide) brace(c, r, y, c + 1, r, y, rb);
+      for (let q = 0; q + 1 < levelsSide.length; q++) { brace(c, r, levelsSide[q], c + 1, r, levelsSide[q + 1], rx); brace(c, r, levelsSide[q + 1], c + 1, r, levelsSide[q], rx); }
+    } else {
+      brace(c, r, yT, c + 1, r, yT, rb);
+      if (hasB) brace(c, r, yB, c + 1, r, yB, rb);
+      if (hasB && ((c + r + J.seed) & 1) === 0) { brace(c, r, yM, c + 1, r, yB, rx); brace(c, r, yB, c + 1, r, yM, rx); }
+    }
   }
   // faces across the aisle: top and bottom only; across the conductor bay: every level with X braces
   const inner = J.side < 0 ? 0 : 1; // the aisle row on the bay's side
@@ -361,8 +417,8 @@ function jacketElements(J, pc, floorAt, surf) {
     for (const y of levelsSide) brace(c, inner, y, c, 2, y, rb);
     for (let q = 0; q + 1 < levelsSide.length; q++) { brace(c, inner, levelsSide[q], c, 2, levelsSide[q + 1], rx); brace(c, inner, levelsSide[q + 1], c, 2, levelsSide[q], rx); }
   }
-  // plan bracing over the aisle (at the top level) and in the conductor bay
-  for (let c = 0; c + 1 < J.ncol; c++) { brace(c, c & 1, yT, c + 1, 1 - (c & 1), yT, rx); if (hasB) brace(c, inner, yB, c + 1, 2, yB, rx); }
+  // plan bracing in the conductor bay only (the aisle stays open overhead)
+  for (let c = 0; c + 1 < J.ncol; c++) if (hasB) brace(c, inner, yB, c + 1, 2, yB, rx);
   // conductor pipes: a grid in the bay, guided at each level
   const uIn = rowU(J, inner), uOut = rowU(J, 2), nx = J.cond.nx, ns = J.cond.ns;
   const span = colT(J, J.ncol - 1) - colT(J, 0);
@@ -438,10 +494,10 @@ function* layoutA(ctx) {
     if (E.ok.get(cMid * 4 + rOut)) {
       legAt(J, cMid, rOut, pyc, _p);
       const toward = Math.sign(pc.x(_p[1]) - _p[0]) || 1;
-      pois.push({ type: 'rig-leg', x: _p[0] + toward * (J.legR + 1.2), y: pyc, s: _p[1], r: J.legR + 1, data: { name: NAME.leg, brace: E.yM, legR: J.legR } });
+      pois.push({ type: 'rig-leg', x: _p[0] + toward * (J.legR + 1.2), y: pyc, s: _p[1], r: J.legR + 1, data: { name: NAME.leg, brace: E.yM, legR: J.legR, cd: 8 } });
     }
     // the silvery school milling in the aisle above the route
-    pois.push({ type: 'rig-mill', x: J.ax, y: Math.min(pyc + 2.5, E.yT - 2), s: J.sc + J.span * 0.5, r: J.w, data: { name: 'Rig' } });
+    pois.push({ type: 'rig-mill', x: J.ax, y: Math.min(pyc - 0.3, E.yT - 2), s: J.sc + J.span * 0.5, r: J.w, data: { name: 'Rig', cd: 8 } });
     // cormorants: a dive at an outer corner of the aisle row away from the conductor bay (outside the corner, where
     // no brace runs: open water on two sides), 8-11 m from the route
     const cc = rng() < 0.5 ? 0 : J.ncol - 1, rc = J.side < 0 ? 1 : 0;
@@ -449,7 +505,7 @@ function* layoutA(ctx) {
       legAt(J, cc, rc, -6, _p);
       const du = Math.sign(rowU(J, rc)), dt = Math.sign(colT(J, cc)) || 1, D = J.legR + 2.4;
       const x = _p[0] + du * D * 0.72, s = _p[1] + dt * D * 0.72;
-      pois.push({ type: 'rig-dive', x, y: -6, s, r: 2, data: { name: 'Cormorant dive', legR: 0.25, yLo: Math.max(E.yB, E.legPts.get(cc * 4 + rc).fl + 2.5) } });
+      pois.push({ type: 'rig-dive', x, y: pyc, s, r: 2, data: { name: 'Cormorant dive', legR: 0.25, cd: 10, yLo: Math.max(E.yB, E.legPts.get(cc * 4 + rc).fl + 2.5) } });
     }
     // the shell mound beside the route
     {
@@ -466,7 +522,7 @@ function* layoutA(ctx) {
       const s = (Js[i].s1 + Js[i + 1].s0) / 2 + 5;
       if (s < ctx.s0 || s >= ctx.s0 + CHUNK || ctx.weightOf(s, KEY) < 0.6) continue;
       const side = rng() < 0.5 ? -1 : 1, x = pc.x(s) + side * (7 + rng() * 2), y = pc.y(s) + 0.5;
-      pois.push({ type: 'rig-play', x, y, s, r: 4.5, data: { name: 'Sea lions', yLo: Math.max(y - 6, fs.at(x, s) + 3), yHi: Math.min(-2.5, y + 6) } });
+      pois.push({ type: 'rig-play', x, y, s, r: 4.5, data: { name: 'Sea lions', cd: 10, yLo: Math.max(y - 6, fs.at(x, s) + 3), yHi: Math.min(-3.5, y + 4) } });
     }
   }
   return { batches: [st], labels, pois };
@@ -481,9 +537,9 @@ function* layoutB(ctx) {
   if (!g0) return null;
   init(ctx.tier);
   const lk = lowK(ctx), bk = budgetK(ctx, KEY), pc = pathCache(ctx), fs = nbFloor(ctx), rng = chunkRng(ctx, 0x51a2), low = ctx.tier === 'low';
-  const mk = ctx.tier === 'medium' ? 0.6 : ctx.tier === 'low' ? 1 : 0.55;
+  const mk = ctx.tier === 'medium' ? 0.6 : ctx.tier === 'low' ? 1 : 0.48, ck = ctx.tier === 'medium' ? 0.8 : ctx.tier === 'low' ? 1 : 0.75;
   const sw = new Batch(MAT.sway, 90000 * bk * lk); sw.lod = 'near'; sw.soft = true;
-  const st = new Batch(MAT.static, 70000 * bk * lk); st.lod = 'near';
+  const st = new Batch(MAT.static, 140000 * bk * lk); st.lod = 'near';
   const pk = Math.abs((ctx.s0 / 64) | 0);
   const mus = new IBatch(G.mussel[pk % 3], MAT.static, low ? 150 : 320, 'near');
   const stars = new IBatch(G.bat[pk % 3], MAT.static, low ? 90 : 160, 'near');
@@ -500,6 +556,33 @@ function* layoutB(ctx) {
     if (!pressOn(it, ctx.s0, tpl, R, sc, PP, n, embed)) return false;
     return b instanceof Batch ? put(ctx, b, tpl, PP[0], PP[1], PP[2], R, sc, sc, sc, col, fa, { item: it }) : iput(ctx, b, PP[0], PP[1], PP[2], R, sc, sc, sc, col, { item: it });
   };
+  // clumps of life standing off the steel near the route: white plumose crowds, heaped strawberry carpets, sponges
+  // (below the mussel band); they give the legs and braces their ragged, living outline
+  const CL = G.clump;
+  for (const e of P.els) {
+    if (!e.item) continue;
+    const it = e.item, S = it.tpl.spots;
+    if (!S || !S.length) continue;
+    const dpath = Math.abs(e.anchor[0] - pc.x(e.anchor[1]));
+    if (dpath > (low ? 18 : 28)) continue;
+    const Rh = it.R, nS = S.length / 6, near = dpath < 14;
+    let want = Math.round((e.kind === 'leg' ? (low ? 20 : 30) : e.kind === 'cond' ? 4 : (low ? 3 : 5)) * (near ? 1 : 0.45) * ck);
+    for (let q = 0; q < want * 3 && want > 0; q++) {
+      if (Y.over()) { yield; Y.reset(); }
+      const i = ((rng() * nS) | 0) * 6;
+      const px = S[i] * it.sx, py = S[i + 1] * it.sy, pz = S[i + 2] * it.sz, a0 = S[i + 3] / it.sx, a1 = S[i + 4] / it.sy, a2 = S[i + 5] / it.sz;
+      const n0 = Rh[0] * a0 + Rh[1] * a1 + Rh[2] * a2, n1 = Rh[3] * a0 + Rh[4] * a1 + Rh[5] * a2, n2 = Rh[6] * a0 + Rh[7] * a1 + Rh[8] * a2;
+      const nl = Math.hypot(n0, n1, n2) || 1, n = [n0 / nl, n1 / nl, n2 / nl];
+      if (n[1] < -0.55) continue; // (not hanging from undersides)
+      const x = Rh[0] * px + Rh[1] * py + Rh[2] * pz + it.x, y = Rh[3] * px + Rh[4] * py + Rh[5] * pz + it.y, s = ctx.s0 - (Rh[6] * px + Rh[7] * py + Rh[8] * pz + it.z);
+      if (y > -4.5 || y < fs.at(x, s) + 0.4) continue;
+      const tx = pc.x(s) - x;
+      if (rng() > 0.25 + 0.75 * (n[0] * Math.sign(tx) + 1) * 0.5) continue;
+      const u = rng(), tpl = u < 0.46 ? pick(rng, CL.metr) : u < 0.86 ? pick(rng, CL.straw) : pick(rng, CL.sponge);
+      const sc = (e.kind === 'leg' ? 1.4 + rng() * 1.0 : 0.75 + rng() * 0.45) * (-y > 14 ? 1.15 : 1);
+      if (onSteel(it, st, tpl, upTo(n, rng() * TAU), sc, x, y, s, n, [0.9 + rng() * 0.2, 0.9 + rng() * 0.2, 0.9 + rng() * 0.2], 0, 0.05)) want--;
+    }
+  }
   for (const e of P.els) {
     if (!e.item) continue;
     const it = e.item, t = it.tpl, S = t.spots;
@@ -507,7 +590,7 @@ function* layoutB(ctx) {
     const mx = e.anchor[0], ms = e.anchor[1], dpath = Math.abs(mx - pc.x(ms));
     if (dpath > (low ? 16 : 26)) continue;
     const near = dpath < 13, kind = e.kind, Rh = it.R;
-    const per = (kind === 'leg' ? (low ? 0.16 : 0.4) : kind === 'cond' ? 0.2 : (low ? 0.15 : 0.3)) * mk;
+    const per = (kind === 'leg' ? (low ? 0.13 : 0.28) : kind === 'cond' ? 0.16 : (low ? 0.12 : 0.22)) * mk;
     const nS = S.length / 6, want = Math.round(nS * per * (near ? 1 : 0.5) * bk);
     let anodes = kind === 'leg' && near ? (rng() < 0.7 ? 1 : 0) + (rng() < 0.3 ? 1 : 0) : 0;
     for (let q = 0; q < want + anodes * 4; q++) {
