@@ -79,7 +79,10 @@ export function putAt(ctx, batch, spec, x, y, s, nx, ny, nz, rng, sizeK = 1, fs 
   const u0 = rng(), a0 = spec.scale[0], a1 = spec.scale[1];
   // demo: 50 % small, 35 % mid-sized, 15 % large over 0.7 a0 .. 1.45 a1 (a slightly larger mean than the plain
   // draw, so the cover does not thin out, with three times its spread)
+  // supports (rocks, coral heads) without demo: a long tail, as rock sizes run in nature (many small, a few big:
+  // 0.85 a0 .. 1.25 a1, the median near the old low end; same mean cover within ~10 %)
   let sc = (spec.demo ? a0 * 0.7 + (a1 * 1.45 - a0 * 0.7) * (u0 < 0.5 ? u0 * 0.6 : u0 < 0.85 ? 0.3 + (u0 - 0.5) * 0.914 : 0.62 + (u0 - 0.85) * 2.533)
+    : (spec.support ?? tpl.support) ? a0 * 0.85 + (a1 * 1.25 - a0 * 0.85) * Math.pow(u0, 2.4)
     : a0 + (a1 - a0) * Math.pow(u0, 1.3)) * sizeK;
   const giant = spec.giant && rng() < spec.giant;
   if (giant) sc *= 2.2 + rng() * 0.8;
