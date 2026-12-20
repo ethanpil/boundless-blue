@@ -600,10 +600,11 @@ function* layoutB(ctx) {
   // pressed onto a rock's flank (p: a spot of itemSpots), or seated on its top
   // (deep: every base point must still be inside the rock 2.5 cm further in. Over a crack between a slab's blocks, or
   // past its edge, the nearest face can pass a point that hangs in the open: one cushion in several thousand floated)
+  // (tested at 2.5 and 6 cm: a crack that passes one depth rarely passes both)
   const onFlank = (R0, p, tpl, sc, batch, col, fa, embed, soft, deep) => {
     const R = upTo(p.n, rng() * TAU), at = [p.x, p.y, p.s];
     if (!pressOn(R0.item, ctx.s0, tpl, R, sc, at, p.n, embed) || !grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, at)) return false;
-    if (deep && !grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, [at[0] - p.n[0] * 0.025, at[1] - p.n[1] * 0.025, at[2] + p.n[2] * 0.025], 0)) return false;
+    if (deep) for (let q = 0; q < 2; q++) { const dd = q ? 0.06 : 0.025; if (!grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, [at[0] - p.n[0] * dd, at[1] - p.n[1] * dd, at[2] + p.n[2] * dd], 0)) return false; }
     if (soft && !clearBox(pc, at[0], at[2], at[1] - 0.4, at[1] + 0.4, (tpl.nbR || tpl.r) * sc, SOFT)) return false;
     return put(ctx, batch, tpl, at[0], at[1], at[2], R, sc, sc, sc, col, fa, { item: R0.item });
   };
