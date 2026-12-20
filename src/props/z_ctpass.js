@@ -94,13 +94,13 @@ function* layoutA(ctx) {
   const S = SOFT_T, W = WALL_T, bk = budgetK(ctx, KEY), pc = pathCache(ctx), fs = nbFloor(ctx), rng = chunkRng(ctx, 0x7c71);
   const ti = ctx.tier === 'low' ? 0 : ctx.tier === 'medium' ? 1 : 2;
   const near = new Batch(NBMAT.soft, 50000 * bk); near.lod = 'mid'; near.soft = true;
-  const far = new Batch(NBMAT.soft, 70000 * bk); far.soft = true;
-  const sw = new Batch(MAT.sway, 44000 * bk); sw.lod = 'mid'; sw.soft = true;
+  const far = new Batch(NBMAT.soft, 70000 * bk); far.soft = true; far.noCast = true; // shadow-free on high: see terrain.js
+  const sw = new Batch(MAT.sway, 44000 * bk); sw.lod = 'mid'; sw.soft = true; sw.noCast = true;
   const st = new Batch(MAT.static, 40000 * bk); st.lod = 'mid';
-  const enc = new Batch(MAT.static, 30000 * bk); enc.lod = 'mid';
+  const enc = new Batch(MAT.static, 30000 * bk); enc.lod = 'mid'; enc.noCast = true;
   // tree corals in clusters (clones of one colony share a hue), crowding the face: the detailed build low on the face
   // near the route, the coarse one (~230 triangles) everywhere else; per chunk [low, medium, high]
-  const wantN = Math.round([6, 10, 16][ti] * bk), wantM = Math.round([130, 190, 250][ti] * bk);
+  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([130, 190, 200][ti] * bk);
   let nN = 0, nM = 0;
   for (let k = 0; k < 400 && (nN < wantN || nM < wantM); k++) {
     if (Y.over()) { yield; Y.reset(); }
@@ -123,7 +123,7 @@ function* layoutA(ctx) {
     }
   }
   // splashes of encrusting sponge over the bare rock between the colonies
-  for (let k = 0, want = Math.round([80, 150, 230][ti] * bk), n = 0, kMax = want * 1.6; k < kMax && n < want; k++) {
+  for (let k = 0, want = Math.round([80, 150, 170][ti] * bk), n = 0, kMax = want * 1.6; k < kMax && n < want; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
     if (!g || rng() > ctx.weightOf(s, KEY)) continue;
@@ -134,7 +134,7 @@ function* layoutA(ctx) {
     if (put(ctx, enc, tpl, Pp[0], Pp[1], Pp[2], R, sc, sy, sc, tint(rng, ENC, 0.2))) n++;
   }
   // the rest of the face: fans, whips, sponges, plates, black coral, feather stars
-  const N = Math.round([60, 85, 110][ti] * bk * 1.5);
+  const N = Math.round([60, 85, 92][ti] * bk * 1.5);
   for (let k = 0; k < N; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
@@ -187,7 +187,7 @@ function* layoutB(ctx) {
   const S = SOFT_T, W = WALL_T, bk = budgetK(ctx, KEY), lk = lowK(ctx), pc = pathCache(ctx), fs = nbFloor(ctx), rng = chunkRng(ctx, 0x7c72);
   const st = new Batch(MAT.static, 56000 * bk);
   const sm = new Batch(MAT.static, 20000 * bk); sm.lod = 'mid';
-  const sw = new Batch(MAT.sway, 30000 * bk); sw.lod = 'mid'; sw.soft = true;
+  const sw = new Batch(MAT.sway, 30000 * bk); sw.lod = 'mid'; sw.soft = true; sw.noCast = true;
   const soft = new Batch(NBMAT.soft, 30000 * bk); soft.soft = true;
   const HARD = [
     { t: T.table, w: 'table', sc: [0.8, 1.7], tint: TABLE, b: st, follow: 0.15 },
@@ -207,7 +207,7 @@ function* layoutB(ctx) {
   // the benches and crest: a hard-coral terrace with soft corals, barrels and feather stars between
   // (the lens rides in the channel, below the benches: what it sees of them is the skyline along their lips, so the
   // growth crowds the lips and thins out over the hidden tops)
-  const nB = Math.round((ctx.tier === 'low' ? 140 : ctx.tier === 'medium' ? 95 : 115) * bk * lk);
+  const nB = Math.round((ctx.tier === 'low' ? 140 : ctx.tier === 'medium' ? 95 : 100) * bk * lk);
   for (let k = 0; k < nB; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);

@@ -124,7 +124,7 @@ const setPieces = {
   'ctp-tornado': (d, p) => {
     const sh = d.sys.shape;
     return !!d.spawnAt('ctpBarracuda', p, { kind: 'mill', route: 'hold', vs: 0, zone: 'mid', h0: p.y - sh.pathY(p.s), ringMin: 1.4, spacing: 0.55,
-      n: tierN(d, [55, 80, 110, 130]), interest: 1.05, noSeek: true });
+      n: tierN(d, [55, 80, 90, 110]), interest: 1.05, noSeek: true });
   },
   // the cleaning bommie: one or two mantas circling low over it in the current, cleaner wrasse and anthias on the coral
   'ctp-clean': (d, p) => {
