@@ -14,6 +14,7 @@ import { Builder, Batch, T, TAU, vn3, sstep, lerp, rotX, rotY, mul3, orient, gro
 import { MAT } from './materials.js';
 import { groundY, pickW } from './scatter.js';
 import { rockInto } from './shapes.js';
+import { rockForm } from './rock_recipes.js';
 import { cullBase } from './reef_shapes.js';
 import { REEF_PAL } from './reef.js';
 import { BIOMES, habitat, kelpGrove, seagrassMeadow, sv, whaleFallOf } from '../biomes.js';
@@ -31,12 +32,16 @@ const SURF = 0.4; // tops stay this far under the surface
 const pickC = (rng, pal) => pal[(rng() * pal.length) | 0];
 // Lumpy dome (coral head, framework mound, sponge clump, boulder): icosahedron of `det`, flattened below its
 // equator onto a disc that is culled; vertex colours are a mosaic of `cells` palette patches, darker low down.
-function dome(sd, { rx = 1, rz = rx, h = 0.8, det = 1, pal, cells = 4, mode = 2, lump = 0.18, freq = 1.6, base = 0.55, fx = 0 }) {
+// form (optional, detail >= 1): an outline of rock_recipes.rockForm, e.g. 'shelf' for an undercut, overhanging bommie
+function dome(sd, { rx = 1, rz = rx, h = 0.8, det = 1, pal, cells = 4, mode = 2, lump = 0.18, freq = 1.6, base = 0.55, fx = 0, form = null }) {
   const b = new Builder(), rng = mulberry32(sd * 7919 + 3), ph = rng() * 9;
   const C = Array.from({ length: cells }, () => { const a = rng() * TAU, y = rng() * 0.9, r = Math.sqrt(1 - y * y); return [Math.cos(a) * r, y, Math.sin(a) * r, pickC(rng, pal)]; });
+  const F = det && form && form !== 'round' ? rockForm(form, mulberry32(sd * 1013 + 7), 0) : null, p = [0, 0, 0];
   b.blob(det, (nx, ny, nz, o) => {
     const l = 1 + lump * vn3(nx * freq + ph, ny * freq, nz * freq, sd);
-    o[0] = nx * rx * l; o[1] = (ny < 0 ? ny * 0.08 : ny) * h * l; o[2] = nz * rz * l;
+    p[0] = nx * l; p[1] = ny * l; p[2] = nz * l;
+    if (F && ny > -0.05) F.map(p);
+    o[0] = p[0] * rx; o[1] = (ny < 0 ? ny * 0.08 * l : p[1]) * h; o[2] = p[2] * rz;
     let best = C[0], bd = 9;
     for (const c of C) { const d = (nx - c[0]) ** 2 + (ny - c[1]) ** 2 + (nz - c[2]) ** 2; if (d < bd) { bd = d; best = c; } }
     const k = base + (1 - base) * sstep(-0.1, 0.8, ny);
@@ -46,12 +51,13 @@ function dome(sd, { rx = 1, rz = rx, h = 0.8, det = 1, pal, cells = 4, mode = 2,
 }
 // A dome with 1-3 smaller domes on it (a knoll of framework with colonies; a rock with boulders)
 function mound(sd, o) {
-  const b = dome(sd, o), rng = mulberry32(sd * 131 + 7), n = o.kids ?? 2;
+  const b = dome(sd, o), rng = mulberry32(sd * 131 + 7), n = o.kids ?? 2, rt = o.form && o.det !== 0 ? b.build() : null; // (a form's top is not the dome's)
   for (let k = 0; k < n; k++) {
     const a = rng() * TAU, q = 0.2 + rng() * 0.4, r = (0.3 + rng() * 0.2) * Math.min(o.rx, o.rz ?? o.rx), x = Math.cos(a) * o.rx * q, z = Math.sin(a) * (o.rz ?? o.rx) * q;
     const c = dome(sd * 17 + k, { det: 0, rx: r, h: r * (0.7 + rng() * 0.5), pal: o.kidPal || o.pal, cells: 2, mode: o.kidMode ?? o.mode, lump: 0.1, base: 0.8, fx: o.fx });
     cullBase(c, 0.005);
-    const y = o.h * Math.sqrt(Math.max(0, 1 - q * q)) * 0.85;
+    let y = o.h * Math.sqrt(Math.max(0, 1 - q * q)) * 0.85;
+    if (rt) { const yt = rt.rayDown(x, z); if (yt === -Infinity) continue; y = yt - 0.04 * r; }
     c.xform(0, [1, 0, 0, 0, 1, 0, 0, 0, 1], x, y, z);
     b.append(c);
   }
@@ -194,7 +200,7 @@ const coralT = () => fam('coral', () => {
   return {
     mound: many(8, (s) => { const o = { rx: 2.2 + (s % 3) * 0.3, rz: 1.7 + (s % 2) * 0.3, h: 0.7, pal: vivid(p.MOSAIC.concat(p.PAD), 1.2), cells: 6, mode: 9.08, kidPal: vivid(p.PORITES.concat(p.BRAINP)), kidMode: 2, kids: 2 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 1 }))); }),
     // a big bommie for the haze: a tall lumpy mound crowded with colonies (4-7 m across once scaled)
-    bommie: many(5, (s) => { const o = { rx: 2.0, rz: 1.8, h: 1.8, pal: vivid(p.HEADP.concat(p.MOSAIC), 1.2), cells: 7, mode: 2, lump: 0.28, kids: 4, kidPal: vivid(p.PORITES.concat(p.ACRO)), kidMode: 9.1 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 2 }))); }, 30),
+    bommie: many(5, (s) => { const o = { rx: 2.0, rz: 1.8, h: 1.8, pal: vivid(p.HEADP.concat(p.MOSAIC), 1.2), cells: 7, mode: 2, lump: 0.28, kids: 4, form: formOf(s, ['shelf', 'round', 'split', 'shelf', 'facet']), kidPal: vivid(p.PORITES.concat(p.ACRO)), kidMode: 9.1 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 2 }))); }, 30),
     // a spur of framework running across the slope
     ridge: many(4, (s) => { const o = { rx: 4.2, rz: 1.3, h: 0.9, pal: vivid(p.MOSAIC.concat(p.PAD), 1.2), cells: 8, mode: 9.08, kidPal: vivid(p.BRAINP), kidMode: 2, kids: 3 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 1 }))); }, 40),
     head: many(6, (s) => { const o = { rx: 1.0, h: 0.85, pal: vivid(s % 2 ? p.HEADP : p.BRAINP), cells: 3, mode: s % 2 ? 2 : 0.9, lump: 0.22 }; return withLo(fin(dome(s, o)), fin(dome(s, { ...o, det: 0 }))); }, 50),
@@ -207,7 +213,7 @@ const coralT = () => fam('coral', () => {
     softTree: many(6, (s) => tw((det) => fin(tree(s, { h: 1.0, r: 0.55, pal: soft, mode: 0, det }), false)), 220),
     // a rock smothered in soft-coral trees (the soft-coral garden's bommies)
     softRock: many(6, (s) => { const o = { sx: 1.5, sy: 1.0 + (s % 3) * 0.3, sz: 1.3, col: [0.55, 0.5, 0.52], growth: 0.8, form: formOf(s) }; return withLo(fin(crowned(s, o, 4, tree1), false), fin(crowned(s, { ...o, det: 0 }, 2, tree1), false)); }, 230),
-    crust: many(5, (s) => tw((det) => fin(mound(s, { rx: 1.8, rz: 1.4, h: 0.9, det, pal: vivid([[0.95, 0.38, 0.6], [0.62, 0.32, 0.8], [1.05, 0.5, 0.22], [0.86, 0.72, 0.42], [0.5, 0.42, 0.36]]), cells: 6, mode: 2, kids: 1 + det, kidPal: soft }))), 240),
+    crust: many(5, (s) => tw((det) => fin(mound(s, { rx: 1.8, rz: 1.4, h: 0.9, det, form: formOf(s, ['shelf', 'facet', 'round', 'split', 'block']), pal: vivid([[0.95, 0.38, 0.6], [0.62, 0.32, 0.8], [1.05, 0.5, 0.22], [0.86, 0.72, 0.42], [0.5, 0.42, 0.36]]), cells: 6, mode: 2, kids: 1 + det, kidPal: soft }))), 240),
     carpet: many(6, (s) => withLo(fin(dome(s, { rx: 1.5, rz: 1.2, h: 0.45, pal: anem, cells: 8, mode: 2, lump: 0.25, freq: 3, base: 0.85 })), fin(dome(s, { rx: 1.5, rz: 1.2, h: 0.45, det: 0, pal: anem, cells: 4, mode: 2, base: 0.85 }))), 260),
     // anemones crowding the top of a rubble rock
     anemRock: many(5, (s) => tw((det) => fin(crowned(s, { sx: 1.3, sy: 0.7, sz: 1.1, col: [0.6, 0.56, 0.52], growth: 0.4, det, form: formOf(s, ['shelf', 'round', 'facet']) }, 2 + 2 * det, (sd) => { const c = dome(sd, { rx: 0.45, h: 0.18, det: 0, pal: anem, cells: 2, mode: 2, base: 0.9 }); cullBase(c, 0.005); return c; }), false)), 280),
