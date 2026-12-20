@@ -28,21 +28,30 @@ const SPONGE = [[0.95, 0.28, 0.03], [0.7, 0.05, 0.04], [0.32, 0.06, 0.42], [0.55
 // One prop root, like an arm of an upside-down candelabra: it leaves the trunk above the waterline at a
 // shallow angle, arches out and down in a smooth curve, forks into 2-3 at mid-height, and splays into
 // the mud with small kinks. Thick at the trunk, thinning after each fork.
-export function rootTpl(seed, drop, far) {
-  const b = new Builder(), rng = mulberry32(seed);
+// variant: 'adult' (default); 'young' (a new root: thin, smooth and paler, a single arch without forks, reaching
+// steeply down: young roots grow from the outside of the tree toward the channel); 'crusted' (an old root whose wet
+// part is furred with algae and ringed with barnacles and oysters just below the waterline).
+export function rootTpl(seed, drop, far, variant = 'adult') {
+  const b = new Builder(), rng = mulberry32(seed), young = variant === 'young', crust = variant === 'crusted';
   const radial = far ? 4 : 5, segs = far ? 8 : 12;
-  const age = 0.55 + rng() * 0.9, spread = drop * (0.75 + rng() * 0.65);
+  const age = young ? 0.2 + rng() * 0.25 : 0.55 + rng() * 0.9, spread = drop * (young ? 0.55 + rng() * 0.35 : 0.75 + rng() * 0.65);
   // thick and only gently tapering (a prop root is still 8-12 cm across where it enters the water)
-  const r0 = 0.085 + 0.05 * age, r1 = r0 * (0.68 + rng() * 0.12), zw = (rng() - 0.5) * 0.45 * spread;
+  const r0 = (0.085 + 0.05 * age) * (young ? 0.6 : 1), r1 = r0 * (young ? 0.8 : 0.68 + rng() * 0.12), zw = (rng() - 0.5) * 0.45 * spread;
   const P0 = [0, 0, 0], P1 = [spread * (0.38 + rng() * 0.22), -drop * (0.04 + rng() * 0.2), zw * 0.25];
   const P2 = [spread * (0.82 + rng() * 0.15), -drop * (0.3 + rng() * 0.3), zw * 0.8], P3 = [spread, -drop, zw];
   const paint = (v, a, x, y, z, o) => {
     const ty = sat(-y / drop), wet = sstep(0.18, 0.5, ty), n = 0.82 + 0.36 * vn3(x * 3, y * 3, z * 3, seed + 3);
     const mud = 1 - 0.45 * sstep(0.9, 1.02, ty);
-    o[3] = lerp(0.23, 0.1, wet) * n * mud; o[4] = lerp(0.15, 0.1, wet) * n * mud; o[5] = lerp(0.1, 0.05, wet) * n * mud;
+    let r = lerp(0.23, 0.1, wet), g = lerp(0.15, 0.1, wet), bl = lerp(0.1, 0.05, wet);
+    if (young) { r = lerp(0.3, 0.17, wet); g = lerp(0.18, 0.12, wet); bl = lerp(0.12, 0.07, wet); } // fresh bark, reddish
+    else if (crust) {
+      const alg = wet * (0.55 + 0.45 * vn3(x * 5, y * 5, z * 5, seed + 11)), bar = sstep(0.1, 0.2, ty) * (1 - sstep(0.3, 0.42, ty)) * sstep(-0.2, 0.3, vn3(x * 14, y * 14, z * 14, seed + 13));
+      r = lerp(lerp(r, 0.12, alg), 0.5, bar); g = lerp(lerp(g, 0.15, alg), 0.47, bar); bl = lerp(lerp(bl, 0.05, alg), 0.4, bar);
+    }
+    o[3] = r * n * mud; o[4] = g * n * mud; o[5] = bl * n * mud;
     o[6] = 0.8 * wet; o[7] = 0;
   };
-  const fork = Math.round((0.38 + rng() * 0.2) * segs), nFork = far ? 1 + (rng() < 0.4 ? 1 : 0) : 1 + (rng() < 0.7 ? 1 : 0);
+  const fork = Math.round((0.38 + rng() * 0.2) * segs), nFork = young ? 0 : far ? 1 + (rng() < 0.4 ? 1 : 0) : 1 + (rng() < 0.7 ? 1 : 0);
   const kink = (t, k) => 0.035 * spread * sstep(0.65, 1, t) * vn3(t * 5 + k, k, 0, seed + 5);
   const main = [], rad = [];
   for (let i = 0; i <= segs; i++) {
@@ -89,7 +98,7 @@ export function rootTpl(seed, drop, far) {
     }
   }
   // baked collar sponge hugging the submerged part of some roots
-  if (!far && rng() < 0.6) {
+  if (!far && !young && rng() < 0.6) {
     const i0 = Math.round((0.6 + rng() * 0.2) * segs), col = SPONGE[(rng() * SPONGE.length) | 0];
     const pts = main.slice(i0, i0 + 3), rr = pts.map((p, k) => rad[i0 + k] * (k === 1 ? 1.45 + rng() * 0.35 : 0.96));
     b.tube(pts, rr, 7, (v, a, x, y, z, o) => {
@@ -227,8 +236,10 @@ function cassiopea(seed) {
 
 export function initMangrove() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(700 + i * 13 + o));
-  M.root = DROPS.map((d, i) => R(9, (s) => rootTpl(s, d, false), i * 101));
-  M.rootFar = DROPS.map((d, i) => R(5, (s) => rootTpl(s, d, true), i * 103 + 50));
+  // per drop: six adult roots, two young ones, two crusted old ones (far: three adults, a young and a crusted one)
+  const RV = ['adult', 'adult', 'young', 'adult', 'crusted', 'adult', 'adult', 'young', 'crusted', 'adult'];
+  M.root = DROPS.map((d, i) => R(10, (s) => rootTpl(s, d, false, RV[((s - 700 - i * 101) / 13) % 10]), i * 101));
+  M.rootFar = DROPS.map((d, i) => R(5, (s) => rootTpl(s, d, true, ['adult', 'young', 'adult', 'crusted', 'adult'][((s - 750 - i * 103) / 13) % 5]), i * 103 + 50));
   M.trunk = R(6, trunkTpl);
   M.drop = R(5, dropRootTpl);
   M.pneu = [pneuPatch(1, 26, 0.45), pneuPatch(2, 38, 0.6), pneuPatch(3, 16, 0.3), pneuPatch(4, 30, 0.55)];
