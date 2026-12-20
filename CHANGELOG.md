@@ -2,6 +2,31 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-20]
+
+### Added
+- Five new zones, each with something happening most of the time:
+  - **Coral Triangle Pass**: a fast drift down a current-swept channel between walls of orange, purple, pink and yellow soft coral, with a barracuda tornado in every stretch, mantas at a cleaning station, gorgonian showpiece walls with anthias, fusiliers and grey reef sharks, trevally hunting, and coral heads, fans and whips on the channel floor.
+  - **Sardine Run**: green coastal water where the sardine run streams past, common dolphins herd bait balls, copper sharks rise under them, Cape gannets plunge-dive in white bubble trails, fur seals join in and a Bryde's whale sometimes lunges up through the ball and swallows it.
+  - **Rig Reef**: the legs of an oil platform off southern California, buried in strawberry and plumose anemones, mussels and sponges, with blacksmith and señorita around the legs, rockfish under the braces, sea lions looping round the jacket and cormorants diving down the legs.
+  - **Squid Run**: a night of spawning market squid. Thousands of squid pulse red and white in the lamps over sand covered in white egg capsules; sea lions and blue sharks charge through the swarm and bat rays, angel sharks and horn sharks work the egg beds.
+  - **Blue Chase**: open blue water near the surface. Sailfish raise their sails and light up as they slash through sardine balls, dorado chase flying fish that burst out through the surface, a blue marlin strikes and yellowfin tuna boil.
+- New animals: blue marlin, Cape gannet, cormorant, Bryde's whale, copper shark and others; their names show on screen, and their facts wait for a source check (see `docs/FACTS_PENDING.md`).
+- New colour forms within species where they are real: parrotfish initial phase, female sheephead, black mantas, dark harbour seals, tan and dark sea lions, dark-bellied humpbacks, a darker coral grouper phase.
+
+### Changed
+- Sound is off at every start; turn it on with the Sound button or `A`.
+- Scenery no longer looks like plastic: rock, coral, sand and stone are lit as matte surfaces under water, with stronger relief, crusts, algae on blades, textured rock floors, shading in crevices and at the base, and every placed object gets a colour of its own.
+- Rocks, corals and seagrass vary more in shape: fractured, wedge, undercut, split and stacked-ledge rocks with sharp cut faces; squat, tall and long boulders; oval, off-centre and broken table corals; leaning sponges; seagrass in shoots with young and grazed blades; mostly small sizes with a few big ones.
+- Animal skin is no longer plastic: only silvery fish stay mirror-bright; sharks, rays, turtles and scaled fish are matte with a soft sheen, whales and dolphins wet but not lacquered. Individuals differ in countershading, mottling, juvenile colour, rake marks, turtle scute streaks and algae.
+- Much fainter colour fringing toward the corners of the frame.
+
+### Fixed
+- Set pieces that came up while the number of animal groups was at its limit were lost for good; they now wait for room (every zone).
+
+### Notes
+- Triangle counts per chunk stayed within a few percent on low and medium in the existing zones, and low adds no texture reads. All timings were measured under software rendering on a loaded machine, not on a real GPU.
+
 ## [2026-12-19]
 
 ### Added
