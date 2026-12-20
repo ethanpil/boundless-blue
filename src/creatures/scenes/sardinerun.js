@@ -126,7 +126,7 @@ class SardineRun {
     if (this.due < 0) this.due = this.zt + FIRST[0] + (FIRST[1] - FIRST[0]) * r();
     if (this.zt < this.due || camBusy(dir, this.cam, 0.05)) return false;
     if (this._start(c, r() < 0.22 ? 'brydes' : 'sardineball', false)) return true;
-    this.due = this.zt + 6 + 6 * r(); // no room here (or no budget): a little further on
+    this.due = this.zt + (this.why === 'fit' ? 2 : 6 + 6 * r()); // no budget yet (groups are fading out for it), or no room here: a little further on
     return false;
   }
 
@@ -144,14 +144,19 @@ class SardineRun {
   // a visible table group gives way to the set piece (it fades out): the biggest that is not part of the scene
   _shed(c, need) {
     const sys = this.dir.sys, A = this.act;
-    let best = null, bt = 0;
-    for (const e of sys.enc) {
-      if (e.done || e.dying || e.HOLD || (A && e === A.ball)) continue;
-      const t = (e.tris ?? 0);
-      if (t > bt) { bt = t; best = e; }
+    let freed = 0;
+    for (const e of sys.enc) if (e.dying && !e.done) freed += e.tris ?? 0; // (already on their way out)
+    for (let k = 0; k < 3 && freed < need; k++) {
+      let best = null, bt = 0;
+      for (const e of sys.enc) {
+        if (e.done || e.dying || e.HOLD || (A && e === A.ball)) continue;
+        const t = e.tris ?? 0;
+        if (t > bt) { bt = t; best = e; }
+      }
+      if (!best || !bt) break;
+      best.dying = true; freed += bt;
     }
-    if (best && bt > 0) best.dying = true;
-    return bt >= need;
+    return freed >= need;
   }
   _plan(sp, c, s) {
     const sys = this.dir.sys;
