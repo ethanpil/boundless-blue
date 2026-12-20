@@ -100,7 +100,7 @@ function* layoutA(ctx) {
   const enc = new Batch(MAT.static, 30000 * bk); enc.lod = 'mid'; enc.noCast = true;
   // tree corals in clusters (clones of one colony share a hue), crowding the face: the detailed build low on the face
   // near the route, the coarse one (~230 triangles) everywhere else; per chunk [low, medium, high]
-  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([115, 135, 150][ti] * bk);
+  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([110, 115, 110][ti] * bk);
   let nN = 0, nM = 0;
   for (let k = 0; k < 400 && (nN < wantN || nM < wantM); k++) {
     if (Y.over()) { yield; Y.reset(); }
@@ -134,7 +134,7 @@ function* layoutA(ctx) {
     if (put(ctx, enc, tpl, Pp[0], Pp[1], Pp[2], R, sc, sy, sc, tint(rng, ENC, 0.2))) n++;
   }
   // the rest of the face: fans, whips, sponges, plates, black coral, feather stars
-  const N = Math.round([60, 85, 84][ti] * bk * 1.5);
+  const N = Math.round([60, 75, 75][ti] * bk * 1.5);
   for (let k = 0; k < N; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
@@ -207,7 +207,7 @@ function* layoutB(ctx) {
   // the benches and crest: a hard-coral terrace with soft corals, barrels and feather stars between
   // (the lens rides in the channel, below the benches: what it sees of them is the skyline along their lips, so the
   // growth crowds the lips and thins out over the hidden tops)
-  const nB = Math.round((ctx.tier === 'low' ? 140 : ctx.tier === 'medium' ? 95 : 100) * bk * lk);
+  const nB = Math.round((ctx.tier === 'low' ? 140 : ctx.tier === 'medium' ? 85 : 90) * bk * lk);
   for (let k = 0; k < nB; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
@@ -263,7 +263,7 @@ function* layoutB(ctx) {
     return true;
   };
   const pickFL = () => { let u = rng() * flTot; for (const q of FL) if ((u -= q.w) < 0) return q; return FL[0]; };
-  const nP = Math.round([6, 11, 13][ctx.tier === 'low' ? 0 : ctx.tier === 'medium' ? 1 : 2] * bk * lk);
+  const nP = Math.round([9, 9, 10][ctx.tier === 'low' ? 0 : ctx.tier === 'medium' ? 1 : 2] * bk * lk);
   for (let k = 0; k < nP; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + (k + rng()) * (CHUNK / nP), g = segFor(ctx, s, KEY);
@@ -287,8 +287,8 @@ function* layoutB(ctx) {
               const u = rng(), t2 = u < 0.5 ? pick(rng, S.dMid) : u < 0.82 ? pick(rng, S.enc) : u < 0.96 ? pick(rng, S.crin) : pick(rng, S.anem);
               const sc2 = u < 0.5 ? 0.5 + rng() * 0.5 : u < 0.82 ? 0.6 + rng() * 0.45 : 0.6 + rng() * 0.6, h2 = (t2.maxY - t2.minY) * sc2;
               if (!clearBox(pc, x2, s2, cy, cy + h2, t2.r * sc2, SOFT, 1.3)) continue;
-              if (u >= 0.5 && u < 0.82) { // a flat sponge only where the head's top is flat enough under its whole rim
-                let drop = 0; const rr2 = t2.r * sc2 * 0.85;
+              { // only where the head's top is flat enough under the base (the whole rim, for a flat sponge)
+                let drop = 0; const rr2 = t2.r * sc2 * (u >= 0.5 && u < 0.82 ? 0.85 : 0.35);
                 for (let j = 0; j < 6; j++) { const aj = j * TAU / 6, yj = top.at(x2 + Math.cos(aj) * rr2, s2 + Math.sin(aj) * rr2); drop = Math.max(drop, top.miss ? 1 : cy - yj); }
                 if (drop > 0.05) { top.miss = 0; continue; }
               }

@@ -175,7 +175,7 @@ export const zone = {
   hud: 'reefs',
   // everything big or numerous, close: anthias and fusiliers along the walls, schools of trevally and snapper, reef
   // sharks and turtles; the barracuda tornado, the manta station and the wall's own crowd come with their POIs
-  table: { cover: 5, target: 20, lat: 12, list: [ // (lat 12: beyond that the walls hide them)
+  table: { cover: 4, target: 18, lat: 12, list: [ // (lat 12: beyond that the walls hide them)
     ['ctpAnthias', 9, 10], ['purpleAnthias', 6, 14], ['ctpFusilier', 8, 12], ['ctpFusilierRun', 6, 20], ['chromis', 3, 30], ['bannerfish', 2.5, 50],
     ['butterfly', 2.5, 50], ['moorish', 2, 60], ['emperorAngel', 1.5, 80], ['bluetang', 2.5, 50], ['parrotfish', 2, 60], ['napoleon', 1.2, 140],
     ['sweetlips', 2, 60], ['snapper', 2.5, 50], ['bluefinTrevally', 3, 45], ['giantTrevally', 2.5, 60], ['ctpSilverside', 3.5, 45],
