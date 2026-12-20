@@ -107,9 +107,9 @@ function floorTint(x, s, nn, T, g) {
   if (rk <= 0) return;
   // living cover in patches of a metre or two (the props sit on top): rose and violet sponge, orange and yellow
   // encrusting colonies, coralline pink, dark olive turf; the benches and crest paler and browner (hard coral)
-  const c1 = smoothstep(0.05, 0.4, noise2(x / 5.3, s / 5.3, 918)), c2 = smoothstep(0.1, 0.45, noise2(x / 6.1 + 5.5, s / 6.1, 919));
-  const c3 = smoothstep(0.15, 0.45, noise2(x / 4.4, s / 4.4 + 3.5, 920)), c4 = smoothstep(0.15, 0.5, noise2(x / 7.7 + 2.5, s / 7.7 + 8.5, 921));
-  const c5 = smoothstep(0.2, 0.5, noise2(x / 4.9 + 7.5, s / 4.9 + 1.5, 922)), bench = smoothstep(4, 8, t), k = rk * (1 - 0.5 * bench);
+  const c1 = smoothstep(-0.05, 0.35, noise2(x / 5.3, s / 5.3, 918)), c2 = smoothstep(0.1, 0.45, noise2(x / 6.1 + 5.5, s / 6.1, 919));
+  const c3 = smoothstep(0.05, 0.4, noise2(x / 4.4, s / 4.4 + 3.5, 920)), c4 = smoothstep(0.15, 0.5, noise2(x / 7.7 + 2.5, s / 7.7 + 8.5, 921));
+  const c5 = smoothstep(0.1, 0.45, noise2(x / 4.9 + 7.5, s / 4.9 + 1.5, 922)), bench = smoothstep(4, 8, t), k = rk * (1 - 0.5 * bench) * 1.35; // (strong: a face gets only 2-3 vertex columns)
   T[3] += k * (0.26 * c1 + 0.12 * c2 + 0.3 * c3 - 0.08 * c4 + 0.22 * c5) + rk * 0.06 * bench;
   T[4] += k * (-0.04 * c1 - 0.03 * c2 + 0.1 * c3 + 0.02 * c4 + 0.16 * c5) + rk * 0.05 * bench;
   T[5] += k * (0.1 * c1 + 0.22 * c2 - 0.08 * c3 - 0.06 * c4 - 0.08 * c5) + rk * 0.01 * bench;
@@ -175,12 +175,12 @@ export const zone = {
   hud: 'reefs',
   // everything big or numerous, close: anthias and fusiliers along the walls, schools of trevally and snapper, reef
   // sharks and turtles; the barracuda tornado, the manta station and the wall's own crowd come with their POIs
-  table: { cover: 3, target: 14, lat: 26, list: [
-    ['ctpAnthias', 7, 14], ['purpleAnthias', 5, 18], ['ctpFusilier', 7, 16], ['ctpFusilierRun', 4, 30], ['chromis', 3, 30], ['bannerfish', 2.5, 50],
+  table: { cover: 5, target: 20, lat: 12, list: [ // (lat 12: beyond that the walls hide them)
+    ['ctpAnthias', 9, 10], ['purpleAnthias', 6, 14], ['ctpFusilier', 8, 12], ['ctpFusilierRun', 6, 20], ['chromis', 3, 30], ['bannerfish', 2.5, 50],
     ['butterfly', 2.5, 50], ['moorish', 2, 60], ['emperorAngel', 1.5, 80], ['bluetang', 2.5, 50], ['parrotfish', 2, 60], ['napoleon', 1.2, 140],
     ['sweetlips', 2, 60], ['snapper', 2.5, 50], ['bluefinTrevally', 3, 45], ['giantTrevally', 2.5, 60], ['ctpSilverside', 3.5, 45],
     ['ctpBarracuda', 1.5, 110], ['ctpGreyReef', 3, 55], ['whitetip', 1.5, 90], ['blacktip', 1.2, 110], ['greenTurtle', 2.2, 80], ['hawksbill', 1.8, 90],
-    ['eagleRay', 1, 150], ['manta', 0.7, 240], ['coralGrouper', 1.5, 70], ['moray', 1.2, 80], ['lionfish', 1, 90], ['proc:softcoral', 5, 10],
+    ['eagleRay', 1, 150], ['manta', 0.7, 240], ['coralGrouper', 1.5, 70], ['moray', 1.2, 80], ['lionfish', 1, 90], ['gardenEel', 2, 70], ['proc:softcoral', 5, 10],
   ], night: [['whitetipNight', 2.5, 60], ['morayNight', 2, 60], ['soldierfish', 3, 40], ['sweeper', 3, 45], ['reefSquid', 2.5, 60], ['octopus', 2, 70],
     ['spinyLobster', 2, 60], ['combJelly', 1.5, 90], ['lanternfish', 1, 110]],
   dusk: [['giantTrevally', 3, 50], ['ctpBarracuda', 2.5, 60], ['bluefinTrevally', 2.5, 60]] },

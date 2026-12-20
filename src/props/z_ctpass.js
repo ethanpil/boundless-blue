@@ -100,7 +100,7 @@ function* layoutA(ctx) {
   const enc = new Batch(MAT.static, 30000 * bk); enc.lod = 'mid'; enc.noCast = true;
   // tree corals in clusters (clones of one colony share a hue), crowding the face: the detailed build low on the face
   // near the route, the coarse one (~230 triangles) everywhere else; per chunk [low, medium, high]
-  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([130, 170, 200][ti] * bk);
+  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([115, 135, 150][ti] * bk);
   let nN = 0, nM = 0;
   for (let k = 0; k < 400 && (nN < wantN || nM < wantM); k++) {
     if (Y.over()) { yield; Y.reset(); }
@@ -134,7 +134,7 @@ function* layoutA(ctx) {
     if (put(ctx, enc, tpl, Pp[0], Pp[1], Pp[2], R, sc, sy, sc, tint(rng, ENC, 0.2))) n++;
   }
   // the rest of the face: fans, whips, sponges, plates, black coral, feather stars
-  const N = Math.round([60, 85, 92][ti] * bk * 1.5);
+  const N = Math.round([60, 85, 84][ti] * bk * 1.5);
   for (let k = 0; k < N; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
@@ -230,26 +230,108 @@ function* layoutB(ctx) {
     const col = e.tint ? tint(rng, e.tint, 0.18) : tint(rng, rc.pal, 0.15);
     if (put(ctx, e.b, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, col, e.sway ? sc : 1) && (e.lean || e.fan)) e.b.last.df = downstream(pc, s, R, e.fan ? 0.12 : e.lean * rc.lean, e.fan ? 0.15 : e.lean * 0.7, rng);
   }
-  // the channel floor: mostly open, current-rippled sand; a few heads and fans, rubble along the walls' feet
-  const nF = Math.round(46 * bk * lk);
+  // the channel floor: patches of life on the current-rippled sand. Each patch is rubble with sponges, stars, small
+  // fans and whips round a coral head (often crowned with tree corals and a feather star); between them sea-whip
+  // gardens, and barrels at the walls' feet. Under the route the heads keep their tops >= 1.3 m below the lens
+  // (clearBox's low-prop rule) and the swaying crowns 1.3 m.
+  const FL = [
+    { t: T.rubble, w: 3.2, sc: [0.8, 1.8], col: [[0.86, 0.8, 0.7], [0.78, 0.72, 0.64], [0.92, 0.8, 0.72]], b: sm },
+    { t: S.enc, w: 2.4, sc: [0.7, 1.5], col: ENC, b: sm },
+    { t: T.brain, w: 1.1, sc: [0.3, 0.6], col: MASS, b: st },
+    { t: T.finger, w: 0.7, sc: [0.5, 0.9], col: [[1.05, 0.72, 0.38], [0.86, 0.44, 1.0], [1.1, 0.9, 0.34]], b: sm },
+    { t: T.star, w: 0.4, sc: [0.12, 0.2], col: [[1.0, 0.45, 0.12], [0.25, 0.45, 1.0], [0.95, 0.2, 0.2]], b: sm },
+    { t: T.urchin, w: 0.3, sc: [0.07, 0.11], col: [[1, 1, 1]], b: sm },
+    { t: S.fan, w: 1.4, sc: [0.45, 0.9], col: FANS, b: sw, sway: true, fan: true },
+    { t: W.whip, w: 1.3, sc: [0.5, 0.9], col: WHIPS, b: sw, sway: true },
+    { t: S.leather, w: 0.8, sc: [0.5, 0.9], col: LEATHER, b: sw, sway: true },
+    { t: S.dMid, w: 1.5, sc: [0.5, 1.0], col: null, b: soft, sway: true },
+    { t: S.anem, w: 0.12, sc: [0.7, 1.1], col: [[1, 1, 1]], b: sw, sway: true },
+  ].filter((e) => e.t && e.t.length);
+  let flTot = 0; for (const e of FL) flTot += e.w;
+  const HEADS = [T.brain, T.brain, T.coralMound, T.boulder].filter((t) => t && t.length);
+  const HEADC = [[1.05, 0.6, 0.35], [0.95, 0.45, 0.6], [0.72, 0.8, 0.38], [1.1, 0.85, 0.45], [0.72, 0.5, 0.95]];
+  const floorItem = (e, x, s, rc, scK = 1) => {
+    const y = fs.at(x, s);
+    if (fs.ny < 0.85) return false;
+    const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]) * scK, h = (tpl.maxY - tpl.minY) * sc;
+    const R = e.fan ? mul3(rotY(flowYaw(pc, s) + (rng() - 0.5) * 0.5), rotX(0.06)) : upTo(mix3(UP, [fs.nx, fs.ny, fs.nz], 0.7), rng() * TAU);
+    if (!clearBox(pc, x, s, y, y + h, tpl.r * sc, e.sway ? SOFT : SOLID, e.sway ? 1.3 : 0)) return false;
+    const Pp = [x, y, s];
+    seat(fs, tpl, R, sc, sc, sc, Pp, null, 0.03);
+    const col = e.col ? tint(rng, e.col, 0.18) : tint(rng, rc.pal, 0.15);
+    if (put(ctx, e.b, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, col, e.sway ? sc : 1) && e.sway && !e.t.drape) e.b.last.df = downstream(pc, s, R, e.fan ? 0.12 : 0.3, e.fan ? 0.15 : 0.3, rng);
+    return true;
+  };
+  const pickFL = () => { let u = rng() * flTot; for (const q of FL) if ((u -= q.w) < 0) return q; return FL[0]; };
+  const nP = Math.round([6, 11, 13][ctx.tier === 'low' ? 0 : ctx.tier === 'medium' ? 1 : 2] * bk * lk);
+  for (let k = 0; k < nP; k++) {
+    if (Y.over()) { yield; Y.reset(); }
+    const s = ctx.s0 + (k + rng()) * (CHUNK / nP), g = segFor(ctx, s, KEY);
+    if (!g || rng() > ctx.weightOf(s, KEY)) continue;
+    const rc = recipeOf(g), side = rng() < 0.5 ? -1 : 1, w = ctpWall(g, s, side), d = rng() * Math.max(0.5, w[0] - 1.6), cx = pc.x(s) + side * d;
+    const pr = 1.6 + rng() * 1.6;
+    // the head: a coral mound, brain or boulder, as tall as the room under the lens allows
+    if (HEADS.length && rng() < 0.75) {
+      const tpl = pick(rng, pick(rng, HEADS)), y = fs.at(cx, s), room = pc.y(s) - 1.45 - y, H0 = tpl.maxY - tpl.minY;
+      let sc = Math.min(0.5 + rng() * 0.6, d < 3.2 ? room / H0 : 9);
+      if (sc > 0.35 && fs.ny > 0.8) {
+        const R = rotY(rng() * TAU), Pp = [cx, y, s];
+        if (clearBox(pc, cx, s, y, y + H0 * sc, tpl.r * sc)) {
+          seat(fs, tpl, R, sc, sc, sc, Pp, null, 0.12);
+          if (put(ctx, st, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, tint(rng, HEADC, 0.15))) {
+            const item = st.last, top = itemSupport(tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, true, fs);
+            const nc = 4 + ((rng() * 4) | 0);
+            for (let q = 0; q < nc; q++) {
+              const a = rng() * TAU, r = rng() * tpl.r * sc * 0.6, x2 = Pp[0] + Math.cos(a) * r, s2 = Pp[2] + Math.sin(a) * r, cy = top.at(x2, s2);
+              if (top.miss) { top.miss = 0; continue; }
+              const u = rng(), t2 = u < 0.5 ? pick(rng, S.dMid) : u < 0.82 ? pick(rng, S.enc) : u < 0.96 ? pick(rng, S.crin) : pick(rng, S.anem);
+              const sc2 = u < 0.5 ? 0.5 + rng() * 0.5 : u < 0.82 ? 0.6 + rng() * 0.45 : 0.6 + rng() * 0.6, h2 = (t2.maxY - t2.minY) * sc2;
+              if (!clearBox(pc, x2, s2, cy, cy + h2, t2.r * sc2, SOFT, 1.3)) continue;
+              if (u >= 0.5 && u < 0.82) { // a flat sponge only where the head's top is flat enough under its whole rim
+                let drop = 0; const rr2 = t2.r * sc2 * 0.85;
+                for (let j = 0; j < 6; j++) { const aj = j * TAU / 6, yj = top.at(x2 + Math.cos(aj) * rr2, s2 + Math.sin(aj) * rr2); drop = Math.max(drop, top.miss ? 1 : cy - yj); }
+                if (drop > 0.05) { top.miss = 0; continue; }
+              }
+              const R2 = rotY(rng() * TAU), P2 = [x2, cy, s2];
+              seat(top, t2, R2, sc2, sc2, sc2, P2, null, u >= 0.5 && u < 0.82 ? 0.08 : 0.04); // (flat sponge on a dome: pressed in)
+              if (top.miss) { top.miss = 0; continue; }
+              const bb = u < 0.5 ? soft : u < 0.82 ? sm : sw, col = u < 0.5 ? tint(rng, rc.pal, 0.15) : u < 0.82 ? tint(rng, ENC, 0.15) : u < 0.96 ? tint(rng, CRIN, 0.1) : [1, 1, 1];
+              if (put(ctx, bb, t2, P2[0], P2[1], P2[2], R2, sc2, sc2, sc2, col, bb === sm ? 1 : sc2, { item }) && bb !== sm) bb.last.df = downstream(pc, s2, R2, 0.3, 0.25, rng);
+            }
+          }
+        }
+      }
+    }
+    // the patch round it
+    const nI = 4 + ((rng() * 6) | 0);
+    for (let q = 0; q < nI; q++) {
+      const a = rng() * TAU, r = pr * Math.sqrt(rng()) + 0.6, x = cx + Math.cos(a) * r, s2 = s + Math.sin(a) * r;
+      floorItem(pickFL(), x, s2, rc);
+    }
+  }
+  // sea-whip gardens on the open sand, and barrels and fans at the walls' feet
+  const nG = Math.round(3 * bk * lk), WH = FL.find((e) => e.t === W.whip);
+  for (let k = 0; WH && k < nG; k++) {
+    const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
+    if (!g || rng() > ctx.weightOf(s, KEY)) continue;
+    const rc = recipeOf(g), side = rng() < 0.5 ? -1 : 1, w = ctpWall(g, s, side), cx = pc.x(s) + side * rng() * Math.max(0.5, w[0] - 1.5);
+    for (let q = 0, n = 4 + ((rng() * 6) | 0); q < n; q++) floorItem(WH, cx + (rng() - 0.5) * 3, s + (rng() - 0.5) * 3, rc, 0.8 + rng() * 0.5);
+  }
+  const nF = Math.round(18 * bk * lk);
   for (let k = 0; k < nF; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
     if (!g || rng() > ctx.weightOf(s, KEY)) continue;
-    const side = rng() < 0.5 ? -1 : 1, w = ctpWall(g, s, side), d = 2 + rng() * Math.max(0, w[0] - 1.5), x = pc.x(s) + side * d, y = fs.at(x, s);
-    if (fs.ny < 0.9) continue;
-    const u = rng(), near = d > w[0] - 3; // (the bigger things gather at the walls' feet)
-    let tpl, sc, b = sm, col, fa = 1, R = upTo(mix3(UP, [fs.nx, fs.ny, fs.nz], 0.6), rng() * TAU), sway = false, kind = SOLID;
-    if (u < 0.3 && near && T.barrel && T.barrel.length) { tpl = pick(rng, T.barrel); sc = 0.6 + rng() * 0.7; b = st; col = tint(rng, BARREL, 0.1); }
-    else if (u < 0.5 && T.brain && T.brain.length) { tpl = pick(rng, T.brain); sc = 0.35 + rng() * 0.5; col = tint(rng, MASS, 0.12); }
-    else if (u < 0.7) { tpl = pick(rng, S.fan); sc = 0.5 + rng() * 0.6; b = sw; fa = sc; col = tint(rng, FANS, 0.2); R = mul3(rotY(flowYaw(pc, s) + (rng() - 0.5) * 0.5), rotX(0.06)); sway = true; kind = SOFT; }
-    else if (u < 0.85) { tpl = pick(rng, W.whip); sc = 0.6 + rng() * 0.5; b = sw; fa = sc; col = tint(rng, WHIPS); sway = true; kind = SOFT; }
-    else { tpl = pick(rng, S.leather); sc = 0.6 + rng() * 0.7; b = sw; fa = sc * 0.5; col = tint(rng, LEATHER); sway = true; kind = SOFT; }
-    const h = (tpl.maxY - tpl.minY) * sc;
-    if (!clearBox(pc, x, s, y, y + h, tpl.r * sc, kind, sway ? 1.2 : 0)) continue;
-    const Pp = [x, y, s];
-    seat(fs, tpl, R, sc, sc, sc, Pp, null, b === st ? 0.12 : 0.03);
-    if (put(ctx, b, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, col, fa) && sway) b.last.df = downstream(pc, s, R, 0.25, 0.3, rng);
+    const side = rng() < 0.5 ? -1 : 1, w = ctpWall(g, s, side), x = pc.x(s) + side * (w[0] - 0.6 - rng() * 1.6), y = fs.at(x, s);
+    if (fs.ny < 0.85) continue;
+    const u = rng(), rc = recipeOf(g);
+    if (u < 0.45 && T.barrel && T.barrel.length) {
+      const tpl = pick(rng, T.barrel), sc = 0.6 + rng() * 0.7, R = upTo(mix3(UP, [fs.nx, fs.ny, fs.nz], 0.3), rng() * TAU);
+      if (!clearBox(pc, x, s, y, y + (tpl.maxY - tpl.minY) * sc, tpl.r * sc)) continue;
+      const Pp = [x, y, s];
+      seat(fs, tpl, R, sc, sc, sc, Pp, null, 0.12);
+      put(ctx, st, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, tint(rng, BARREL, 0.1));
+    } else floorItem(u < 0.75 ? FL.find((e) => e.fan) || FL[0] : pickFL(), x, s, rc, 1.3);
   }
   return { batches: [st, sm, sw, soft] };
 }

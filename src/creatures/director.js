@@ -372,8 +372,10 @@ export class Director {
     for (const p of list) {
       const key = p.type + ':' + Math.round(p.x) + ':' + Math.round(p.s);
       if (this.poiDone.has(key)) continue;
-      this.poiDone.set(key, p.s);
+      // near the encounter cap, leave it for a later tick (it stays in the query window for tens of metres): marked
+      // done first, a POI passed while the cap was full was lost for good (--- ctpass ---)
       if (sys.enc.length > sys.maxEnc - 4) continue;
+      this.poiDone.set(key, p.s);
       const cd = this.poiCool || (this.poiCool = {}); // the same kind of set piece at most every ~35 s
       // --- brinepool --- a POI may set its own gap to the last set piece of its type (data.cd, seconds)
       if ((cd[p.type] ?? -1e9) > this.clock - (p.data && p.data.cd !== undefined ? p.data.cd : p.type === 'brine-pool' || p.type === 'ledge' ? 45 : p.type === 'anemone' ? 5 : 25)) continue;
@@ -1090,11 +1092,11 @@ export class Director {
       }
     }
     // the wall: hammerheads out in the blue on the open side, anthias clouds hanging on the wall face
-    const wallW = ws.find((x) => x.key === 'wall');
+    const wallW = ws.find((x) => x.key === 'wall' || x.key === 'ctpass'); // --- ctpass --- (a wall on each side)
     if (wallW && wallW.w > 0.5) {
-      const s0 = plan.s0, px = sh.pathX(s0), side = sh.floorAt(px + 14, s0) > sh.floorAt(px - 14, s0) ? 1 : -1;
+      const s0 = plan.s0, px = sh.pathX(s0), side = wallW.key === 'ctpass' ? (rng() < 0.5 ? 1 : -1) : sh.floorAt(px + 14, s0) > sh.floorAt(px - 14, s0) ? 1 : -1;
       if (beh.open) { plan.l0 = -side * rr([18, 34]); plan.h0 = rr([-7, -1]); }
-      if ((sp.key === 'anthias' || sp.key === 'purpleAnthias') && rng() < 0.7) { plan.face = side; plan.noSeek = true; plan.h0 = rr([-2, 2]); }
+      if ((sp.key === 'anthias' || sp.key === 'purpleAnthias' || sp.key === 'ctpAnthias') && rng() < 0.7) { plan.face = side; plan.noSeek = true; plan.h0 = rr([-2, 2]); }
     }
     // seamount / blue hole: big pelagics patrol out in the blue, off the slope
     const openW = ws.find((x) => x.key === 'seamount' || x.key === 'bluehole');
