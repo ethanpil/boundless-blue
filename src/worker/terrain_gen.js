@@ -149,6 +149,13 @@ function gridData(hgt, rows, x0, NX, isCeil, s0) {
         const sd = (smoothstep(0.004, 0.08, conc) * 0.07 - smoothstep(0.004, 0.08, -conc) * 0.05) * sw;
         cr *= 1 + sd; cg *= 1 + sd; cb *= 1 + sd * 0.8;
       }
+      if (!isCeil && rk > 0.05) {
+        // bare rock varies by stretch as real outcrops do: darker and paler beds and boulders of 5-25 m, warmer
+        // (iron-stained) and cooler (grey) patches, so a slope is not one flat colour
+        const rv = noise2(x / 23, r.s / 23, 13) + 0.5 * noise2(x / 8, r.s / 8, 17), rw = noise2(x / 31, r.s / 31, 19);
+        const kv = 1 + rk * 0.2 * rv, kw = rk * 0.07 * rw;
+        cr *= kv * (1 + kw); cg *= kv; cb *= kv * (1 - kw * 1.2);
+      }
       col[k * 3] = cr * ao * v; col[k * 3 + 1] = cg * ao * v; col[k * 3 + 2] = cb * ao * v;
       if (isCeil) det[k] = ice;
       else {
