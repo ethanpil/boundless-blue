@@ -121,6 +121,8 @@ const CALLS = {
   spinyLobster: 'rasp', seahorse: 'seahorse', sweeper: 'sweeper', kelpRockfish: 'rockfish',
   soldierfish: 'squirrel', picasso: 'drum', arcticCod: 'cod', arcticCodIce: 'cod',
 };
+// zone packs: voices of their own species keys (the same species as a catalogue voice), and their plunge divers
+for (const z of ZONES) if (z.audio) { Object.assign(CALLS, z.audio.calls || {}); for (const k of z.audio.plunge || []) PLUNGE.add(k); }
 // per voice: [audible range (m), seconds between calls while near (lo, hi), seconds the bed ducks under a close call]
 // (gaps shrink while the animal is in view and for bigger groups; fish are quiet, so they are heard only up close)
 const VOICE = {
@@ -760,6 +762,7 @@ export class Ambience {
       else if (ty === 'play') this._water(Math.random() < 0.5 ? 'belch' : 'curtain', t, 0.5, pan, d);
       else if (ty === 'flip' || ty === 'roll') this._water('wake', t, 0.8, pan, d);
       else if (ty === 'splash') this._water('plunge', t, 0.55, pan, d); // --- bluechase --- a flying fish leaving or re-entering the water
+      else if (ty === 'plunge') this._water('plunge', t, 1, pan, d); // a diving bird hitting the surface (scenes/sardinerun.js)
       this._sfx.set(e.uid, now + 4);
       return;
     }

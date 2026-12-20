@@ -8,7 +8,9 @@ import groups from './groups.js';
 import events from './events.js';
 import macro from './macro.js';
 import bluechase from './bluechase.js';
+import sardinerun from './sardinerun.js';
 
 export const SPECIES_PACKS = [blackwater, brinepool, galapagos, rockyreef, groups, events, macro];
 SPECIES_PACKS.push(bluechase);
 SPECIES_PACKS.push(rigreef);
+SPECIES_PACKS.push(sardinerun);

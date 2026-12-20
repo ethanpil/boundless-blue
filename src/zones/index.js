@@ -21,7 +21,9 @@ import { zone as galapagos } from './galapagos.js';
 import { zone as rockyreef } from './rockyreef.js';
 import { zone as bluechase } from './bluechase.js';
 import { zone as rigreef } from './rigreef.js';
+import { zone as sardinerun } from './sardinerun.js';
 
 export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
 ZONES.push(bluechase);
 ZONES.push(rigreef);
+ZONES.push(sardinerun);

@@ -122,3 +122,18 @@ Props (`PENDING_FACT` in `z_rigreef.js`):
 | `mound` (Shell mound) | Mussels and other animals that fall from a platform build a mound of shells on the seabed below it. | none recorded |
 | `mussel` (California mussels) | Mussels dominate the upper legs of the platforms, where the water is warm and full of plankton. | none recorded |
 | `anode` (Sacrificial anode) | Blocks of zinc or aluminium bolted to the steel corrode in its place, protecting the platform from rust. | none recorded |
+
+## Sardine Run (`src/creatures/packs/sardinerun.js`)
+
+Drafted from memory in a build environment that could not open any source page; check every wording.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `srSardine`, `srSardineRun` | Each winter, sardines move north along the coast of South Africa in shoals that can be kilometres long. | none recorded |
+| `srDolphin` | Common dolphins herd sardines into tight bait balls near the surface, where other predators join in. | none recorded |
+| `srCopper` | Copper sharks, also called bronze whalers, follow the sardine run in large numbers. | none recorded |
+| `srDusky` | Dusky sharks are among the large sharks that gather on the sardine shoals. | none recorded |
+| `srFurSeal` | Cape fur seals feed on the sardine shoals close to the coast. | none recorded |
+| `srShad` | Shad, known in South Africa as elf, chase the sardines along the coast. | none recorded |
+| `srBrydes` | Bryde's whales lunge through bait balls with their mouths wide open. | none recorded |
+| `srGannet` | Cape gannets dive into the sea from the air and chase fish a few metres under the surface. | none recorded |
