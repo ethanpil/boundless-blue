@@ -68,7 +68,7 @@ function floorMaterial() {
     key: 'floor',
     vertexHead: 'attribute vec4 aDetail; varying vec4 vDetail;',
     // values shared between the colour, normal and roughness stages of main()
-    fragmentHead: 'varying vec4 vDetail; float fRockH; float fRock; vec4 fN1; vec4 fN2; vec4 fLF; float fSandH; vec4 fRip;',
+    fragmentHead: 'varying vec4 vDetail; float fRockH; float fRock; vec4 fN1; vec4 fN2; vec4 fLF; float fSandH; vec4 fRip; float fFw0; float fCaK = 1.0;\n#define UW_CA_K fCaK\n',
     patch(sh) {
       sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvDetail = aDetail;');
       sh.fragmentShader = sh.fragmentShader
@@ -95,6 +95,7 @@ function floorMaterial() {
             vec4 n3 = texture2D(uNoiseTex, vWPos.xz * 0.5);
             // the finest layers ease to their mean once their features shrink under ~2 px (no sparkle at range)
             float fFw = length(fwidth(vWPos));
+            fFw0 = fFw;
             n3 = mix(vec4(0.5), n3, 1.0 - smoothstep(0.02, 0.07, fFw));
             fRock = clamp(max(vDetail.y, smoothstep(0.35, 0.7, steep)), 0.0, 1.0);
             float sandDet = 0.7 + 0.46 * (fN1.r * 0.45 + fN2.g * 0.35 + n3.b * 0.2);
@@ -123,8 +124,24 @@ function floorMaterial() {
               tri = c / max(tw, 1e-4);
             }
 #endif
-            float rockDet = 0.64 + 0.58 * (tri.r * 0.6 + tri.a * 0.4);
-            rockDet *= 1.0 - 0.32 * smoothstep(0.4, 0.18, tri.a);          // dark, damp crevices
+            // rock albedo: the noise clusters near 0.5, so it is stretched (unstretched, bare rock read as one smooth
+            // colour, a plastic sheet with the caustic net painted on it)
+            float rockN = clamp((tri.r * 0.6 + tri.a * 0.4 - 0.5) * 3.2 + 0.5, 0.0, 1.0);
+            float rockDet = 0.6 + 0.66 * rockN;
+            fCaK = mix(1.0, 0.55 + 0.9 * rockN, fRock);   // rough rock breaks the caustic net up (LIGHT_PATCH)
+            rockDet *= 1.0 - 0.36 * smoothstep(0.4, 0.18, tri.a);          // dark, damp crevices
+            float rockF = 0.5;
+#if WQ >= 1
+            if (fRock > 0.01) {
+              // a finer octave (1 m tile: 3-12 cm grain, chips and pits) in the dominant projection only (one tap),
+              // easing to its mean by pixel footprint before the plane switch or its texels could show
+              vec2 fp = bw.x > bw.y && bw.x > bw.z ? vWPos.zy : (bw.y > bw.z ? vWPos.xz : vWPos.xy);
+              vec4 f4 = texture2D(uNoiseTex, fp + fLF.ba * 3.0);
+              float fk = (1.0 - smoothstep(0.012, 0.04, fFw)) * smoothstep(0.38, 0.6, max(bw.x, max(bw.y, bw.z)));
+              rockF = mix(0.5, f4.g * 0.6 + f4.a * 0.4, fk);
+              rockDet *= 0.8 + 0.4 * clamp((rockF - 0.5) * 2.2 + 0.5, 0.0, 1.0);
+            }
+#endif
             // sedimentary strata on cliffs and walls
             float strata = 0.84 + 0.16 * sin(vWPos.y * 2.6 + tri.g * 6.0) * smoothstep(0.45, 0.85, steep);
             diffuseColor.rgb *= mix(sandDet, rockDet * strata, fRock);
@@ -171,7 +188,7 @@ function floorMaterial() {
 #endif
               diffuseColor.rgb = mix(diffuseColor.rgb, ec * (0.7 + 0.55 * n3.g), pm * vDetail.z);
             }
-            fRockH = tri.a;
+            fRockH = tri.a + (rockF - 0.5) * 0.3 * (1.0 - smoothstep(0.004, 0.012, fFw));
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
@@ -189,7 +206,7 @@ function floorMaterial() {
 #endif
             normal = normalize(normal - mat3(viewMatrix) * g);
             // screen-space bump from the micro-relief: sand grain and triplanar rock height (works at any slope)
-            float H = fSandH * 0.07 * (1.0 - fRock) + (fRockH * 0.22 + fSandH * 0.06) * fRock;
+            float H = fSandH * 0.07 * (1.0 - fRock) + (fRockH * 0.55 * (1.0 - 0.5 * smoothstep(0.015, 0.06, fFw0)) + fSandH * 0.06) * fRock;
             vec2 dH = vec2(dFdx(H), dFdy(H));
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
             vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
@@ -197,7 +214,7 @@ function floorMaterial() {
             normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2));
           }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          roughnessFactor = mix(0.95, 0.55 + 0.3 * fN1.b, fRock);  // slick wet rock catches the light, sand stays matte`)
+          roughnessFactor = mix(0.95, 0.84 + 0.12 * fN1.b, fRock);  // rough stone and matte sand (no wet sheen under water: UW_MATTE)`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #if WQ >= 1
           {

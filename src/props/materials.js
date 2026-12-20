@@ -97,6 +97,8 @@ gl_Position = projectionMatrix * mvPosition;
 
 const F_HEAD = /* glsl */`
 varying vec2 vFx;
+float pCaK = 1.0;
+#define UW_CA_K pCaK
 vec3 pTriW(vec3 n) { vec3 w = n * n; w *= w; return w / (w.x + w.y + w.z + 1e-5); }
 vec4 pTri(vec3 p, vec3 w, float P) {
   return texture2D(uNoiseTex, p.yz / P) * w.x + texture2D(uNoiseTex, p.xz / P) * w.y + texture2D(uNoiseTex, p.xy / P) * w.z;
@@ -128,12 +130,18 @@ vec4 pB = pTri(vWPos, pW, 1.0);
 float pFw = length(fwidth(vWPos));
 pB = mix(vec4(0.5), pB, 1.0 - smoothstep(0.01, 0.035, pFw));
 pA = mix(vec4(0.5), pA, 1.0 - smoothstep(0.04, 0.14, pFw));
-float pH = pA.r * 0.5 + pB.g * 0.5;
-float pBumpK = 0.035;
+// relief: lumps of 12-50 cm (stretched, so the light visibly breaks up on them) and 3-12 cm grain on top
+float pH = clamp((pA.r - 0.5) * 2.5 + 0.5, 0.0, 1.0) * 1.4 + pB.g * 0.32;
+float pBumpK = 0.1;   // relief strength (m per unit of pH): strong enough that the light breaks up on it
 float pMode = vFx.y;
 float pLod = log2(max(pFw, 1e-4) * 256.0);   // mip level of a 1 m tile whose texel matches the pixel footprint
-diffuseColor.rgb *= 0.7 + 0.6 * (pA.g * 0.55 + pB.r * 0.45);
-diffuseColor.rgb *= 1.0 + (pA.rgb - 0.5) * vec3(0.32, 0.22, 0.28);   // natural hue mottling
+// Value breakup at two scales (12-50 cm and 3-12 cm). The noise channels cluster near 0.5, so they are stretched
+// before use, or the surface stays a smooth flat colour (that read as plastic). Hue drifts only a little: a strong
+// low-frequency hue drift (it was +-16 % red) slid each rock through green, violet and gold like an oil film.
+float pV = clamp((pA.g * 0.55 + pB.r * 0.45 - 0.5) * 2.3 + 0.5, 0.0, 1.0);
+diffuseColor.rgb *= 0.64 + 0.72 * pV;
+pCaK = 0.6 + 0.8 * pV;   // caustics broken up by the same grain (LIGHT_PATCH, UW_CA_K)
+diffuseColor.rgb *= 1.0 + (pA.rgb - 0.5) * vec3(0.11, 0.08, 0.1);   // natural hue mottling
 // Where it stands: slow fields over the seabed (64 m tile, features of 2-15 m) shift value and hue and, below,
 // the encrusting growth, so two copies of one template differ by their place. One tap, medium and up.
 #if WQ > 0
@@ -168,7 +176,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   float rid = mix(smoothstep(-0.75, 0.75, q), 0.5, smoothstep(0.5, 1.3, fwidth(q)));
   diffuseColor.rgb *= mix(vec3(0.7, 0.78, 0.68), vec3(1.1, 1.08, 1.04), rid);
   pH = rid * 0.85 + pB.g * 0.15;
-  pBumpK = 0.018;
+  pBumpK = 0.028;
 } else if ((pMode > 1.5 && pMode < 2.5) || (pMode > 7.5 && pMode < 8.5)) {
   // Massive coral / rough sponge / clam mantle: hummocky growth (lumps of 8-20 cm from a smooth tap: this is what
   // turns a plastic dome into a colony under the downwelling light) with the fine polyp speckle on top. Low reads
@@ -181,7 +189,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   float d = smoothstep(0.42, 0.68, pB.a);
   diffuseColor.rgb *= (0.84 + 0.28 * d) * mix(0.8, 1.1, lump);
   pH = lump * 0.7 + d * 0.3;
-  pBumpK = 0.042;
+  pBumpK = 0.16;
 } else if (pMode > 3.5 && pMode < 4.5) {
   // rusty steel: vertical rust streaks + scaling
   float st = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.5, vWPos.y / 16.0)).r;
@@ -195,7 +203,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   vec4 i1 = nrTri(vWPos, pW, 2.0, ik), i2 = nrTri(vWPos, pW, 8.0, ik + 2.0);
   diffuseColor.rgb *= 0.86 + 0.28 * i2.g;
   pH = (1.0 - abs(2.0 * i1.r - 1.0)) * 0.55 + i2.b * 0.45;
-  pBumpK = 0.04;
+  pBumpK = 0.055;
 } else if (pMode > 6.97 && pMode < 7.5) {
   // gold: smooth metal
   diffuseColor.rgb *= 0.92 + 0.16 * pB.g;
@@ -211,7 +219,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   diffuseColor.rgb *= 0.52 + 0.75 * tip;
   diffuseColor.rgb += vec3(0.02, 0.03, 0.05) * tip * fract(pMode) * 4.0;
   pH = tip * 0.9 + pB.g * 0.1;
-  pBumpK = 0.05;
+  pBumpK = 0.07;
 } else if (pMode > 5.5 && pMode < 6.97) {
   // rock / dressed stone: per-template texture key picks scale, offset and channel mix
   float rk = fract(pMode);
@@ -233,7 +241,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   diffuseColor.rgb *= 1.0 - crack * 0.6;
   float pit = 1.0 - smoothstep(0.1, 0.24, pB.a);                       // pitting (the dark specks above, as hollows)
   pH = n * 0.8 - crack * 0.7 + pB.g * 0.2 - strata * 0.3 * smoothstep(-0.2, 0.6, band) - pit * 0.35;
-  pBumpK = 0.07;
+  pBumpK = 0.22;
 }
 if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)) {
   // encrusting growth (algae, coralline, sponges) on up-facing surfaces
@@ -245,17 +253,32 @@ if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)
   gc = mix(gc, vec3(0.78, 0.55, 0.2), smoothstep(0.66, 0.82, pA.b + (pL.a - 0.5) * 0.24) * 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, gc * (0.6 + 0.7 * pB.r), g);
   pH += g * pB.a;
+  // crustose patches on stone and dead skeleton (coralline algae, encrusting sponge, bryozoan film): rounded blots of
+  // 10-60 cm with crisp, slightly darker rims, their colour from the place and the template key. Living coral
+  // tissue (1, 2) carries none. They fade out with pA, which eases to its mean by pixel footprint.
+  if (!(pMode > 0.5 && pMode < 2.5)) {
+    float cz = (pA.a - 0.65) * 1.6 + (pB.b - 0.49) * 0.7 + (pL.r - 0.5) * 0.25 + 0.5;
+    float crust = smoothstep(0.635, 0.66, cz) * (0.35 + 0.65 * clamp(vFx.x * 1.6, 0.0, 1.0));
+    float ck = fract(pL.g * 1.7 + fract(pMode) * 3.0 + pA.g * 0.6);
+    vec3 cc = ck < 0.3 ? vec3(0.56, 0.3, 0.42) : ck < 0.55 ? vec3(0.6, 0.6, 0.54) : ck < 0.8 ? vec3(0.62, 0.4, 0.15) : vec3(0.36, 0.1, 0.08);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cc * (0.78 + 0.44 * pB.g), crust * 0.85);
+    diffuseColor.rgb *= 1.0 - 0.22 * (smoothstep(0.62, 0.64, cz) - smoothstep(0.645, 0.675, cz));
+    pH += crust * 0.25;
+  }
   // weathering shared by every hard prop: settled sediment on up-facing faces, darker wet crevices.
   // Living coral tissue (brain 1, polyps 2) sheds sediment with mucus: only a trace settles there.
-  float dust = smoothstep(0.55, 0.95, pN.y) * smoothstep(0.38, 0.8, pA.b * 0.7 + pB.r * 0.5) * (0.5 - 0.3 * g) * (pMode > 0.5 && pMode < 2.5 ? 0.3 : 1.0);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.6, 0.52) * (0.85 + 0.3 * pB.g), dust);
+  // (patchy and a dull sand colour: a smooth pale cap on every top read from a distance as a glossy highlight)
+  float dust = smoothstep(0.55, 0.95, pN.y) * smoothstep(0.5, 0.75, pA.b * 0.7 + pB.r * 0.5) * (0.38 - 0.25 * g) * (pMode > 0.5 && pMode < 2.5 ? 0.3 : 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.47, 0.4) * (0.8 + 0.4 * pB.g), dust);
   diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(0.08, 0.5, pH));
 }
 `;
 
 const NORMAL_BUMP = /* glsl */`
 #include <normal_fragment_maps>
-normal = pBump(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)) * pBumpK, faceDirection);
+// (the relief eases off as its finer features approach the pixel: derivatives are taken per 2 x 2 pixel quad, so
+// near-pixel relief shades in blocks)
+normal = pBump(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)) * pBumpK * (1.0 - 0.55 * smoothstep(0.008, 0.04, pFw)), faceDirection);
 `;
 
 const EMISSIVE_STATIC = /* glsl */`
@@ -278,13 +301,13 @@ if (pMode > 6.97 && pMode < 7.5) {
 const ROUGH_STATIC = /* glsl */`
 #include <roughnessmap_fragment>
 if (pMode > 4.5 && pMode < 5.5) roughnessFactor = 0.3;
-else if (pMode > 3.5 && pMode < 4.5) roughnessFactor = 0.7;
+else if (pMode > 3.5 && pMode < 4.5) roughnessFactor = 0.88;   // rust scale, not bare steel
 else if (pMode > 6.97 && pMode < 7.5) roughnessFactor = 0.26;
 #if WQ >= 1
 // living coral tissue (brain 1, polyps 2, bushy tips 9) is coated in mucus: up-facing surfaces in the sunlit
 // shallows catch a faint wet sheen
 if ((pMode > 0.5 && pMode < 2.5) || (pMode > 8.5 && pMode < 9.5))
-  roughnessFactor = mix(roughnessFactor, 0.55, smoothstep(0.55, 0.95, pN.y) * (1.0 - smoothstep(5.0, 18.0, uSurfaceY - vWPos.y)) * 0.7);
+  roughnessFactor = mix(roughnessFactor, 0.66, smoothstep(0.55, 0.95, pN.y) * (1.0 - smoothstep(5.0, 18.0, uSurfaceY - vWPos.y)) * 0.7);
 #endif
 `;
 
@@ -293,7 +316,7 @@ if ((pMode > 0.5 && pMode < 2.5) || (pMode > 8.5 && pMode < 9.5))
 // One projection (the sheet's dominant axis), not a triplanar blend: blending pulls the ridged values to
 // their mean and the sheet would stay solid.
 const LATTICE = /* glsl */`
-pBumpK = 0.015;
+pBumpK = 0.03;
 if (pMode > 3.5 && pMode < 4.5) {
   vec3 an = abs(pN);
   vec2 lp = an.x > an.y && an.x > an.z ? vWPos.yz : (an.y > an.z ? vWPos.xz : vWPos.xy);
@@ -301,6 +324,11 @@ if (pMode > 3.5 && pMode < 4.5) {
   float thr = mix(0.7, 0.61, smoothstep(4.0, 22.0, length(vWPos - cameraPosition)));
   if (net < thr) discard;
   diffuseColor.rgb *= 0.5 + 0.65 * smoothstep(thr, thr + 0.07, net); // darker cut edges: axes and branchlets
+} else if (pMode > 0.5 && pMode < 2.5) {
+  // kelp (1) and seagrass (2) blades carry epiphytes: pale bryozoan crusts and a fine dusting of diatoms, in patches
+  float ep = smoothstep(0.64, 0.69, pA.b * 0.6 + pB.a * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.46, 0.38) * (0.8 + 0.4 * pB.r), ep * 0.5);
+  diffuseColor.rgb *= 0.9 + 0.2 * smoothstep(0.3, 0.7, pB.g);
 }
 `;
 
@@ -333,7 +361,7 @@ if (aFx.y > 7.5 && aFx.y < 8.5 && aFx.x != 0.0) {
 
 function propMaterial(key, sway) {
   const m = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: sway ? 0.75 : 0.88, metalness: 0,
+    vertexColors: true, roughness: sway ? 0.84 : 0.94, metalness: 0,
     side: sway ? THREE.DoubleSide : THREE.FrontSide,
   });
   return applyWater(m, {
