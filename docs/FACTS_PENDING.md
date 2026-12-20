@@ -150,3 +150,17 @@ names only and no `PENDING_FACT`.
 | `srAngelShark` | Pacific angel sharks lie buried in sand and ambush passing fish and squid. | none recorded |
 | `srHornShark` | Horn sharks are nocturnal and have a sharp spine in front of each dorsal fin. | none recorded |
 | `srBatRay` | Bat rays feed on the bottom, digging out clams and other animals from the sand. | none recorded |
+
+## Coral Triangle Pass (`src/creatures/packs/ctpass.js`)
+
+Drafted from general knowledge in the 2026-12-20 build: no page has been opened for these yet, so each needs a source found
+and read before it can go on screen. The zone's props reuse existing templates and their existing (sourced) facts; the
+zone adds no prop facts.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `ctpAnthias` | Sea goldies live in harems: when the male dies, the largest female changes sex and takes his place. | none yet |
+| `ctpFusilier` | Fusiliers feed on plankton in mid water by day and shelter in the reef at night. | none yet |
+| `ctpBarracuda` | Chevron barracuda gather by day in large, slowly circling schools. | none yet |
+| `giantTrevally` | Giant trevally are the largest of the trevallies and hunt fish around reefs and channels, often in small groups. | none yet |
+| `ctpGreyReef` | Grey reef sharks often gather on the current-swept outer edges of reefs and channels. | none yet |

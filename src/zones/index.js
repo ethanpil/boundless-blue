@@ -23,9 +23,11 @@ import { zone as bluechase } from './bluechase.js';
 import { zone as rigreef } from './rigreef.js';
 import { zone as sardinerun } from './sardinerun.js';
 import { zone as squidrun } from './squidrun.js';
+import { zone as ctpass } from './ctpass.js';
 
 export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
 ZONES.push(bluechase);
 ZONES.push(rigreef);
 ZONES.push(sardinerun);
 ZONES.push(squidrun);
+ZONES.push(ctpass);

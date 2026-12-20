@@ -438,7 +438,7 @@ export class Terrain {
       try {
         const r = pop(ctx);
         if (r && r.object) {
-          if (this.shadows) r.object.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
+          if (this.shadows) r.object.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = !o.userData.noCast; o.receiveShadow = true; } });
           r.object.traverse((o) => {
             if (o.userData.lod === 'near') chunk.lodNear.push(o);
             else if (o.userData.lod === 'mid') chunk.lodMid.push(o);

@@ -223,6 +223,7 @@ function meshOf(grp) {
   const m = new THREE.Mesh(g, b.mat);
   m.matrixAutoUpdate = false;
   if (b.lod) m.userData.lod = b.lod;
+  if (b.noCast) m.userData.noCast = true; // --- ctpass --- (terrain.js leaves it out of the shadow map)
   if (b.order) m.renderOrder = b.order;
   grp.A = null;
   return m;

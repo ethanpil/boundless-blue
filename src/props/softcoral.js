@@ -12,6 +12,7 @@ import { tintFrom } from './scatter.js';
 import { Space } from './nb3_common.js';
 
 const S = {};
+export const SOFT_T = S; // (the templates, for zones that reuse them: props/z_ctpass.js)
 
 // ---------------------------------------------------------------- Dendronephthya
 // A thick, pale, translucent stalk on a flared holdfast, forking into 3-6 limbs that each end in a

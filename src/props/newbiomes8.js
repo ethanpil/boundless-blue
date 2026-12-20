@@ -9,6 +9,7 @@ import { register as brinepool } from './z_brinepool.js';
 import { register as galapagos } from './z_galapagos.js';
 import { register as rockyreef } from './z_rockyreef.js';
 import { register as rigreef } from './z_rigreef.js';
+import { register as ctpass } from './z_ctpass.js';
 import { register as worms } from './x_worms.js';
 import { register as brinicle } from './x_brinicle.js';
 import { register as halocline } from './x_halocline.js';
@@ -21,7 +22,7 @@ export function registerNewBiomeProps8(terrain, env) {
   initMaterials();
   initNBMaterials();
   initNB4Materials();
-  for (const reg of [blackwater, brinepool, galapagos, rockyreef, rigreef, worms, brinicle, halocline, macro, squidrun]) reg(terrain, env);
+  for (const reg of [blackwater, brinepool, galapagos, rockyreef, rigreef, ctpass, worms, brinicle, halocline, macro, squidrun]) reg(terrain, env);
   const ms = performance.now() - t0;
   NBSTATS.init8 = ms;
   if (typeof window !== 'undefined' && window.__props) window.__props.initNew8 = ms;
