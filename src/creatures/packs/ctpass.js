@@ -9,12 +9,12 @@ export default function pack(kit) {
     // sea goldie (lyretail anthias): orange females in clouds over the wall, a few magenta males among them
     ctpAnthias: merge(S.anthias, {
       col: C(0xff7a2a, 0xffb070, 0xffe08a, 0xff6a24, 0, 0xc23cff), pat: [12, 0.1, 0.06], finEdge: 0.7,
-      beh: { ...SHOAL, n: [60, 140], alt: [0.5, 4.5], spread: 9, speed: [0.3, 0.8] }, size: [0.08, 0.13],
+      beh: { ...SHOAL, n: [35, 80], alt: [0.5, 4.5], spread: 9, speed: [0.3, 0.8] }, size: [0.08, 0.13],
     }),
     // yellowback fusilier: blue below a yellow back and tail, streaming along the walls in the current
     ctpFusilier: merge(S.fusilier, {
       col: C(0x2f74e0, 0xdce8f8, 0xf6cf20, 0xf6cf20, 0xf6cf20, 0x101010), pat: [23, 0.55, 1], pat2: [12, 0.74, 0.12],
-      beh: { ...SCHOOL, n: [80, 170], speed: [0.7, 1.2], zone: 'mid', dist: [3, 12], routes: { along: 3, cross: 1, hold: 1, swirl: 1 } }, size: [0.2, 0.32],
+      beh: { ...SCHOOL, n: [40, 90], speed: [0.7, 1.2], zone: 'mid', dist: [3, 12], routes: { pace: 2, swirl: 2, along: 1, cross: 1, hold: 1 } }, size: [0.2, 0.32],
     }),
     // chevron barracuda: silver with dark chevron bars, in a tight milling column (the tornado) or a slow school
     ctpBarracuda: merge(S.barracuda, {
@@ -36,7 +36,7 @@ export default function pack(kit) {
     ctpSilverside: merge(S.silverside, { beh: { kind: 'bait', n: [240, 400], speed: [0.6, 1.1], zone: 'mid', spread: 1, dist: [4, 12] } }),
   };
   // the fusiliers as a long travelling stream (the main form mills and holds along the walls too)
-  species.ctpFusilierRun = merge(species.ctpFusilier, { beh: { n: [140, 260], speed: [0.9, 1.4], routes: { along: 3, oncoming: 1 } } });
+  species.ctpFusilierRun = merge(species.ctpFusilier, { beh: { n: [70, 140], speed: [0.9, 1.4], routes: { pace: 3, along: 1, oncoming: 1 } } });
   const names = {
     ctpAnthias: 'Sea goldie', ctpFusilier: 'Yellowback fusilier', ctpFusilierRun: 'Yellowback fusilier', ctpBarracuda: 'Chevron barracuda',
     giantTrevally: 'Giant trevally', ctpGreyReef: 'Grey reef shark', ctpSilverside: 'Silverside',
