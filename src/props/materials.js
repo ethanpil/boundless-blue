@@ -189,7 +189,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   float d = smoothstep(0.42, 0.68, pB.a);
   diffuseColor.rgb *= (0.84 + 0.28 * d) * mix(0.8, 1.1, lump);
   pH = lump * 0.7 + d * 0.3;
-  pBumpK = 0.09;
+  pBumpK = 0.16;
 } else if (pMode > 3.5 && pMode < 4.5) {
   // rusty steel: vertical rust streaks + scaling
   float st = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.5, vWPos.y / 16.0)).r;
@@ -267,8 +267,9 @@ if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)
   }
   // weathering shared by every hard prop: settled sediment on up-facing faces, darker wet crevices.
   // Living coral tissue (brain 1, polyps 2) sheds sediment with mucus: only a trace settles there.
-  float dust = smoothstep(0.55, 0.95, pN.y) * smoothstep(0.38, 0.8, pA.b * 0.7 + pB.r * 0.5) * (0.5 - 0.3 * g) * (pMode > 0.5 && pMode < 2.5 ? 0.3 : 1.0);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.6, 0.52) * (0.85 + 0.3 * pB.g), dust);
+  // (patchy and a dull sand colour: a smooth pale cap on every top read from a distance as a glossy highlight)
+  float dust = smoothstep(0.55, 0.95, pN.y) * smoothstep(0.5, 0.75, pA.b * 0.7 + pB.r * 0.5) * (0.38 - 0.25 * g) * (pMode > 0.5 && pMode < 2.5 ? 0.3 : 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.47, 0.4) * (0.8 + 0.4 * pB.g), dust);
   diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(0.08, 0.5, pH));
 }
 `;

@@ -586,7 +586,7 @@ export class Batch {
 //     little paler (the sign of the mean curvature: how far the neighbours along the mesh edges rise above the
 //     vertex's tangent plane), the lowest part of an upright item shaded where it meets the ground, and downward
 //     faces a little darker.
-//   tintItem: each placement shifts value (+-12 %), hue (per-channel +-6 %) and saturation (+-18 %) from its own
+//   tintItem: each placement shifts value (+-16 %), hue (per-channel +-8 %) and saturation (-18 to +8 %) from its own
 //     position (a hash, no rng draw, so no layout changes), with a gentle gradient across the item (one side
 //     paler, as sun-bleached or silted), on top of the populator's tint.
 function _sm(a, b, x) { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); }
@@ -619,9 +619,9 @@ export function tintItem(it, col, ob, tone) {
   if (!tone) { for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; } return; }
   let h = (Math.imul(Math.floor(it.x * 37), 0x9e3779b1) ^ Math.imul(Math.floor(it.z * 37), 0x85ebca6b) ^ Math.imul(Math.floor(it.y * 53) + nv, 0xc2b2ae35)) >>> 0;
   const r = () => { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 - 0.5; };
-  const v = 1 + 0.24 * r(), kr = cr * v * (1 + 0.12 * r()), kg = cg * v * (1 + 0.12 * r()), kb = cb * v * (1 + 0.12 * r());
-  const sat = 1 + 0.36 * r();
-  const bx = t.box, ex = Math.max(1e-3, bx[3] - bx[0], bx[5] - bx[2], bx[4] - bx[1]), ga = r() * 6.2832, gk = 0.2 / ex;
+  const v = 1 + 0.32 * r(), kr = cr * v * (1 + 0.16 * r()), kg = cg * v * (1 + 0.16 * r()), kb = cb * v * (1 + 0.16 * r());
+  const sat = 0.95 + 0.26 * r(); // mostly a little duller: natural colour is seldom more saturated than authored
+  const bx = t.box, ex = Math.max(1e-3, bx[3] - bx[0], bx[5] - bx[2], bx[4] - bx[1]), ga = r() * 6.2832, gk = 0.28 / ex;
   const gx = Math.cos(ga) * gk, gz = Math.sin(ga) * gk, gy = (0.06 + 0.1 * r()) / ex;
   const cx = (bx[0] + bx[3]) * 0.5, cy = (bx[1] + bx[4]) * 0.5, cz = (bx[2] + bx[5]) * 0.5;
   const A = templateTone(t), P = t.pos;
