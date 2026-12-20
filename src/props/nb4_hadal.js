@@ -135,7 +135,7 @@ function seaLily(seed) {
 }
 
 // ---------------------------------------------------------------- templates, providers, recipe
-const HD_ROCKS = [{ r: 'boulder', litho: 'basalt', kind: 'angular', growth: 0 }, { r: 'boulder', litho: 'greenstone', kind: 'block', growth: 0 }, { r: 'cracked', litho: 'slate', growth: 0 }, { r: 'pillow', growth: 0 }, { r: 'boulder', litho: 'basalt', kind: 'round', growth: 0 }];
+const HD_ROCKS = [{ r: 'boulder', litho: 'basalt', kind: 'angular', growth: 0 }, { r: 'boulder', litho: 'greenstone', kind: 'block', growth: 0 }, { r: 'cracked', litho: 'slate', growth: 0 }, { r: 'pillow', growth: 0 }, { r: 'boulder', litho: 'basalt', kind: 'round', growth: 0 }, { r: 'boulder', litho: 'basalt', kind: 'wedge', growth: 0 }, { r: 'boulder', litho: 'greenstone', kind: 'facet', growth: 0 }];
 export const recipeOf = (g) => recipe(g, 'nb4hd', (g) => {
   const u = (k) => sv(g, 490 + k);
   return { xeno: 0.3 + 1.0 * u(0), holo: 0.3 + 1.0 * u(1), mats: u(2) < 0.6 ? 0.4 + u(3) : 0, rocks: 0.5 + 0.9 * u(4), glass: 0.3 + 0.9 * u(5), lily: 0.3 + 0.9 * u(6), ripple: 0.4 + 0.9 * u(7), dir: u(8) * Math.PI };

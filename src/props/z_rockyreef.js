@@ -274,14 +274,16 @@ function urchinLo(seed, body = [0.2, 0.05, 0.24]) {
 
 // ---------------------------------------------------------------- rock sets, recipe, templates, providers
 const GRANITE = {
-  rocks: [{ r: 'boulder', litho: 'granite', growth: 1 }, { r: 'boulder', litho: 'pinkGranite', kind: 'tafoni', growth: 1 }, { r: 'boulder', litho: 'granite', kind: 'block', growth: 1 }, { r: 'boulder', litho: 'gneiss', kind: 'angular', growth: 1 }],
+  rocks: [{ r: 'boulder', litho: 'granite', growth: 1 }, { r: 'boulder', litho: 'pinkGranite', kind: 'tafoni', growth: 1 }, { r: 'boulder', litho: 'granite', kind: 'block', growth: 1 }, { r: 'boulder', litho: 'gneiss', kind: 'angular', growth: 1 },
+    { r: 'boulder', litho: 'granite', kind: 'split', growth: 1 }, { r: 'boulder', litho: 'granite', kind: 'facet', growth: 1 }, { r: 'boulder', litho: 'pinkGranite', kind: 'wedge', growth: 1 }],
   big: [{ r: 'pile', lithos: ['granite', 'pinkGranite'], big: true, growth: 1 }, { r: 'boulder', litho: 'granite', kind: 'tafoni', big: true, growth: 1 }],
   slab: [{ r: 'boulder', litho: 'granite', kind: 'block', growth: 0.25 }, { r: 'cracked', litho: 'gneiss', growth: 0.25 }],
   cobble: [{ r: 'boulder', litho: 'granite', detail: 2, growth: 1 }, { r: 'boulder', litho: 'pinkGranite', kind: 'angular', detail: 2, growth: 1 }],
 };
 const LIME = {
-  rocks: [{ r: 'cracked', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'block', growth: 1 }, { r: 'boulder', litho: 'sandstone', kind: 'tafoni', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'angular', growth: 1 }],
-  big: [{ r: 'pile', lithos: ['limestone', 'sandstone'], big: true, growth: 1 }, { r: 'eroded', litho: 'limestone', big: true, growth: 1 }],
+  rocks: [{ r: 'cracked', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'block', growth: 1 }, { r: 'boulder', litho: 'sandstone', kind: 'tafoni', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'angular', growth: 1 },
+    { r: 'ledge', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'shelf', growth: 1 }, { r: 'ledge', litho: 'sandstone', growth: 1 }],
+  big: [{ r: 'pile', lithos: ['limestone', 'sandstone'], big: true, growth: 1 }, { r: 'eroded', litho: 'limestone', big: true, growth: 1 }, { r: 'ledge', litho: 'limestone', big: true, growth: 1 }],
   slab: [{ r: 'cracked', litho: 'limestone', growth: 0.25 }, { r: 'cracked', litho: 'sandstone', growth: 0.25 }],
   cobble: [{ r: 'boulder', litho: 'limestone', kind: 'angular', detail: 2, growth: 1 }, { r: 'boulder', litho: 'sandstone', detail: 2, growth: 1 }],
 };

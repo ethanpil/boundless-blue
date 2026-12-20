@@ -26,6 +26,7 @@ export function ribTpl(seed, k) {
 export const BH_ROCKS = [
   { r: 'boulder', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 1 }, { r: 'eroded', litho: 'limestone', growth: 1 },
   { r: 'cracked', litho: 'limestone', growth: 0.9 }, { r: 'conglomerate', growth: 0.8 }, { r: 'boulder', litho: 'sandstone', kind: 'tafoni', growth: 1 },
+  { r: 'ledge', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'shelf', growth: 1 },
 ];
 const LIMEC = [0.68, 0.64, 0.56];
 export function initBluehole() {

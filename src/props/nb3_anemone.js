@@ -23,6 +23,7 @@ export const AN_ROCKS = [
   { r: 'boulder', litho: 'limestone', growth: 0.9, detail: 3 }, { r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 0.9, detail: 3 },
   { r: 'conglomerate', growth: 0.9, detail: 4 }, { r: 'cracked', litho: 'limestone', growth: 0.9 }, { r: 'boulder', litho: 'sandstone', kind: 'block', growth: 0.9, detail: 3 },
   { r: 'pile', lithos: ['limestone', 'sandstone'], growth: 0.9 }, { r: 'eroded', litho: 'limestone', growth: 0.9, detail: 3 },
+  { r: 'ledge', litho: 'limestone', growth: 0.9, detail: 3 }, { r: 'boulder', litho: 'limestone', kind: 'shelf', growth: 0.9, detail: 3 },
 ];
 
 // ---------------------------------------------------------------- per-segment recipe

@@ -25,8 +25,9 @@ const KEY = 'galapagos';
 const G = {};
 // basalt in every habit the recipes offer: rounded and angular boulders, blocks, pillows, cracked flows
 const ROCKS = [{ r: 'boulder', litho: 'basalt', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'angular', growth: 1 }, { r: 'pillow', growth: 0.8 },
-  { r: 'boulder', litho: 'basalt', kind: 'block', growth: 1 }, { r: 'cracked', litho: 'basalt', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'tafoni', growth: 1 }];
-const COBBLE = [{ r: 'boulder', litho: 'basalt', detail: 2, growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'angular', detail: 2, growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'block', detail: 2, growth: 1 }];
+  { r: 'boulder', litho: 'basalt', kind: 'block', growth: 1 }, { r: 'cracked', litho: 'basalt', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'tafoni', growth: 1 },
+  { r: 'boulder', litho: 'basalt', kind: 'wedge', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'split', growth: 1 }, { r: 'columnar', growth: 0.9 }, { r: 'boulder', litho: 'basalt', kind: 'facet', growth: 1 }];
+const COBBLE = [{ r: 'boulder', litho: 'basalt', detail: 2, growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'angular', detail: 2, growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'block', detail: 2, growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'facet', detail: 2, growth: 1 }];
 const SLAB = [{ r: 'cracked', litho: 'basalt', growth: 0.25 }, { r: 'boulder', litho: 'basalt', kind: 'block', growth: 0.25 }, { r: 'pillow', growth: 0.25 }]; // big and flat: little growth
 const SLAB_QY = [-3, -2, -1];
 const BIG = [{ r: 'pile', lithos: ['basalt'], big: true, growth: 0.9 }, { r: 'columnar', big: true, growth: 0.8 }, { r: 'pillow', big: true, growth: 0.6 }];

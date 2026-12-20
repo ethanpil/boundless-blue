@@ -22,40 +22,48 @@ const R = (r, o = {}) => ({ r, ...o });
 export const GEO = {
   kelp: {
     rocks: [[3, R('boulder', { litho: 'granite' })], [2, R('boulder', { litho: 'diorite', kind: 'angular' })], [2, R('columnar')], [1.5, R('conglomerate')],
-      [1.5, R('cracked', { litho: 'slate' })], [1, R('boulder', { litho: 'greenstone', kind: 'block' })], [1, R('boulder', { litho: 'pinkGranite', kind: 'tafoni' })]],
+      [1.5, R('cracked', { litho: 'slate' })], [1, R('boulder', { litho: 'greenstone', kind: 'block' })], [1, R('boulder', { litho: 'pinkGranite', kind: 'tafoni' })],
+      [1.5, R('boulder', { litho: 'granite', kind: 'split' })], [1, R('boulder', { litho: 'diorite', kind: 'wedge' })], [1, R('boulder', { litho: 'gneiss', kind: 'facet' })]],
     mound: [[3, R('pile', { lithos: ['granite', 'diorite', 'basalt'], big: true, detail: 4 })], [2, R('boulder', { litho: 'granite', detail: 4, growth: 1 })], [1.5, R('columnar', { big: true, growth: 1 })], [1, R('conglomerate', { detail: 4, big: true, growth: 1 })]],
     pinnacle: [[2, R('eroded', { litho: 'granite', detail: 4, big: true, growth: 0.9 })], [1, R('eroded', { litho: 'gneiss', detail: 4, big: true, growth: 0.9 })]],
     bigRocks: [[2, R('eroded', { litho: 'granite', detail: 4, big: true, growth: 0.9 })], [2, R('pile', { lithos: ['granite', 'diorite'], big: true })], [1.5, R('columnar', { big: true, growth: 0.9 })]],
   },
   polar: {
     rocks: [[4, R('boulder', { litho: 'granite', kind: 'erratic' })], [2, R('boulder', { litho: 'gneiss', kind: 'erratic' })], [2, R('boulder', { litho: 'diorite', kind: 'angular' })],
-      [1.5, R('cracked', { litho: 'slate' })], [1, R('pile', { lithos: ['granite', 'gneiss', 'diorite'] })], [1, R('boulder', { litho: 'pinkGranite', kind: 'erratic' })]],
+      [1.5, R('cracked', { litho: 'slate' })], [1, R('pile', { lithos: ['granite', 'gneiss', 'diorite'] })], [1, R('boulder', { litho: 'pinkGranite', kind: 'erratic' })],
+      [1.5, R('boulder', { litho: 'granite', kind: 'split' })], [1, R('boulder', { litho: 'gneiss', kind: 'facet' })]],
   },
   ruins: {
-    rocks: [[3, R('boulder', { litho: 'limestone' })], [2, R('cracked', { litho: 'limestone' })], [1.5, R('boulder', { litho: 'sandstone', kind: 'block' })], [1, R('conglomerate')], [1, R('boulder', { litho: 'limestone', kind: 'tafoni' })]],
+    rocks: [[3, R('boulder', { litho: 'limestone' })], [2, R('cracked', { litho: 'limestone' })], [1.5, R('boulder', { litho: 'sandstone', kind: 'block' })], [1, R('conglomerate')], [1, R('boulder', { litho: 'limestone', kind: 'tafoni' })],
+      [1.5, R('ledge', { litho: 'limestone' })], [1, R('boulder', { litho: 'limestone', kind: 'shelf' })]],
   },
   sandflat: {
-    rocks: [[3, R('cracked', { litho: 'sandstone' })], [2, R('boulder', { litho: 'sandstone', kind: 'block' })], [2, R('conglomerate')], [1.5, R('boulder', { litho: 'redSand' })], [1, R('boulder', { litho: 'limestone', kind: 'tafoni' })]],
+    rocks: [[3, R('cracked', { litho: 'sandstone' })], [2, R('boulder', { litho: 'sandstone', kind: 'block' })], [2, R('conglomerate')], [1.5, R('boulder', { litho: 'redSand' })], [1, R('boulder', { litho: 'limestone', kind: 'tafoni' })],
+      [2, R('ledge', { litho: 'sandstone' })], [1, R('boulder', { litho: 'redSand', kind: 'shelf' })], [1, R('ledge', { litho: 'redSand' })]],
     pinnacle: [[2, R('eroded', { litho: 'sandstone', detail: 4, big: true, growth: 0.9 })], [1.5, R('eroded', { litho: 'redSand', detail: 4, big: true, growth: 0.9 })]],
   },
   seagrass: {
-    rocks: [[3, R('boulder', { litho: 'limestone' })], [2, R('conglomerate')], [1.5, R('cracked', { litho: 'limestone' })], [1.5, R('boulder', { litho: 'sandstone', kind: 'tafoni' })], [1, R('boulder', { litho: 'redSand', kind: 'block' })]],
-    mound: [[2, R('boulder', { litho: 'limestone', detail: 4, growth: 1 })], [1.5, R('pile', { lithos: ['limestone', 'sandstone'], big: true })], [1, R('conglomerate', { detail: 4, big: true, growth: 1 })]],
+    rocks: [[3, R('boulder', { litho: 'limestone' })], [2, R('conglomerate')], [1.5, R('cracked', { litho: 'limestone' })], [1.5, R('boulder', { litho: 'sandstone', kind: 'tafoni' })], [1, R('boulder', { litho: 'redSand', kind: 'block' })],
+      [1.5, R('ledge', { litho: 'limestone' })], [1, R('boulder', { litho: 'limestone', kind: 'shelf' })]],
+    mound: [[2, R('boulder', { litho: 'limestone', detail: 4, growth: 1 })], [1.5, R('pile', { lithos: ['limestone', 'sandstone'], big: true })], [1, R('conglomerate', { detail: 4, big: true, growth: 1 })], [1.2, R('ledge', { litho: 'limestone', big: true, growth: 1 })]],
     pinnacle: [[2, R('eroded', { litho: 'limestone', detail: 4, big: true, growth: 0.9 })], [1, R('eroded', { litho: 'sandstone', detail: 4, big: true, growth: 0.9 })]],
     bigRocks: [[2, R('eroded', { litho: 'limestone', detail: 4, big: true, growth: 0.9 })], [1.5, R('pile', { lithos: ['limestone', 'sandstone'], big: true })]],
   },
   wreck: {
-    rocks: [[3, R('boulder', { litho: 'granite' })], [2, R('boulder', { litho: 'basalt', kind: 'angular' })], [1.5, R('cracked', { litho: 'slate' })], [1, R('conglomerate')], [1, R('pillow')], [1, R('boulder', { litho: 'greenstone' })]],
+    rocks: [[3, R('boulder', { litho: 'granite' })], [2, R('boulder', { litho: 'basalt', kind: 'angular' })], [1.5, R('cracked', { litho: 'slate' })], [1, R('conglomerate')], [1, R('pillow')], [1, R('boulder', { litho: 'greenstone' })],
+      [1, R('boulder', { litho: 'granite', kind: 'split' })], [1, R('boulder', { litho: 'basalt', kind: 'wedge' })]],
   },
   cave: {
-    rocks: [[3, R('boulder', { litho: 'limestone' })], [2, R('boulder', { litho: 'limestone', kind: 'tafoni' })], [1.5, R('cracked', { litho: 'limestone' })], [1, R('boulder', { litho: 'limestone', kind: 'angular' })]],
+    rocks: [[3, R('boulder', { litho: 'limestone' })], [2, R('boulder', { litho: 'limestone', kind: 'tafoni' })], [1.5, R('cracked', { litho: 'limestone' })], [1, R('boulder', { litho: 'limestone', kind: 'angular' })],
+      [1.5, R('ledge', { litho: 'limestone' })], [1, R('boulder', { litho: 'limestone', kind: 'shelf' })]],
   },
   tidepool: {
     tpRock: [[3, R('boulder', { litho: 'basalt', growth: 1 })], [2, R('cracked', { litho: 'slate', growth: 1 })], [2, R('conglomerate', { growth: 1 })], [1.5, R('boulder', { litho: 'greenstone', kind: 'angular', growth: 1 })],
-      [1.5, R('pillow', { growth: 1 })], [1, R('boulder', { litho: 'sandstone', kind: 'tafoni', growth: 1 })]],
+      [1.5, R('pillow', { growth: 1 })], [1, R('boulder', { litho: 'sandstone', kind: 'tafoni', growth: 1 })],
+      [1, R('boulder', { litho: 'basalt', kind: 'split', growth: 1 })], [1, R('boulder', { litho: 'slate', kind: 'facet', growth: 1 })]],
   },
   vents: {
-    ventRock: [[1.5, R('pillow', { vent: true, growth: 0 })], [2, R('columnar', { growth: 0 })], [2, R('boulder', { litho: 'sulfide', kind: 'angular', growth: 0 })], [1.5, R('boulder', { litho: 'basalt', kind: 'angular', growth: 0 })],
+    ventRock: [[1.5, R('pillow', { vent: true, growth: 0 })], [2, R('columnar', { growth: 0 })], [2, R('boulder', { litho: 'sulfide', kind: 'angular', growth: 0 })], [1.5, R('boulder', { litho: 'basalt', kind: 'angular', growth: 0 })], [1, R('boulder', { litho: 'basalt', kind: 'wedge', growth: 0 })],
       [0.6, R('pillow', { vent: true, big: true, growth: 0 })]],
   },
 };
