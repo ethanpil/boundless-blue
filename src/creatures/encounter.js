@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../noise.js';
 import { buildSpecies, hasSpeck, hasCard, levelOf, heroCount, heroVariant } from './build.js';
 import './plans/index.js'; // body plans added by modules (registerPlan)
-import { interestOf } from './species.js';
+import { interestOf, MORPHS } from './species.js';
 import { Obstacles } from '../obstacles.js';
 import { bodyShape, JELLY_PAD, segSegDist } from './sep.js';
 
@@ -267,6 +267,15 @@ export class Encounter {
     // regional colour morph: the same species looks a bit different from one segment to the next
     const morph = vr() < 0.3 ? 2.6 : 1.6;
     const base = { d: jitter(c.d, vr, morph), b: jitter(c.b, vr, 0.8), p: jitter(c.p, vr, morph * 0.7), f: jitter(c.f, vr, morph), p2: jitter(c.p2 || 0, vr, 0.8), a: jitter(c.a || 0, vr, 0.7) };
+    // colour morphs (species.js MORPHS, where real: sexes and phases, light and dark forms): each member draws one on a
+    // stream of its own, so the members' other draws (sizes, phases) are as without morphs
+    const morphs = MORPHS[sp.key];
+    const mStr = morphs ? mulberry32((plan.seed ^ 0x2c1b3c6d) >>> 0) : null;
+    const mBase = morphs ? morphs.map((m) => {
+      const k = m.col || {}, o = { ...base };
+      for (const ch of ['d', 'b', 'p', 'f', 'p2', 'a']) if (k[ch] !== undefined) o[ch] = jitter(k[ch], mStr, ch === 'b' || ch === 'p2' || ch === 'a' ? 0.8 : morph);
+      return o;
+    }) : null;
     const ceph = sp.plan === 'octopus' || sp.plan === 'squid';
     const indiv = ceph ? 1.6 : sp.det === 0 || n > 20 ? 0.5 : 0.9;
     const cs = sp.cs || [0, 0.1], pat = sp.pat || [0, 1, 0], pat2 = sp.pat2 || [0, 1, 0], mot = sp.mot;
@@ -276,9 +285,11 @@ export class Encounter {
     const roughGlow = Math.floor((sp.glow ?? 0) * 10) + clamp(sp.rough ?? 0.42, 0.02, 0.98);
     for (let i = 0; i < n; i++) {
       const o = i * 4;
-      aCol.array[o] = jitter(base.d, rng, indiv); aCol.array[o + 1] = jitter(base.b, rng, indiv * 0.5);
-      aCol.array[o + 2] = jitter(base.p, rng, indiv * 0.5); aCol.array[o + 3] = jitter(base.f, rng, indiv);
-      aCol2.array[o] = base.p2; aCol2.array[o + 1] = base.a; aCol2.array[o + 2] = packed2z; aCol2.array[o + 3] = packed2w;
+      let cb = base;
+      if (mStr) { let u = mStr(); for (let k = 0; k < mBase.length; k++) { u -= morphs[k].p; if (u < 0) { cb = mBase[k]; break; } } }
+      aCol.array[o] = jitter(cb.d, rng, indiv); aCol.array[o + 1] = jitter(cb.b, rng, indiv * 0.5);
+      aCol.array[o + 2] = jitter(cb.p, rng, indiv * 0.5); aCol.array[o + 3] = jitter(cb.f, rng, indiv);
+      aCol2.array[o] = cb.p2; aCol2.array[o + 1] = cb.a; aCol2.array[o + 2] = packed2z; aCol2.array[o + 3] = packed2w;
       const pj = 1 + (rng() - 0.5) * 0.12;
       aPat.array[o] = pat[0]; aPat.array[o + 1] = pat[1] * (pat[0] === 8 || pat[0] === 12 || pat[0] === 22 || pat[0] === 23 || pat[0] === 24 || pat[0] === 28 ? 1 : scaleJ * pj); aPat.array[o + 2] = pat[2]; aPat.array[o + 3] = pat2[0];
       aPat2.array[o] = pat2[1] * (pat2[0] === 3 || pat2[0] === 1 || pat2[0] === 4 || pat2[0] === 6 ? pj : 1); aPat2.array[o + 1] = pat2[2];

@@ -318,6 +318,7 @@ vec4 crField(vec2 p) { return texture(uPatTex, vec3(p, 1.0), -0.5); }
 // Threshold a baked field: an edge about a pixel wide up close, widening with the pixel footprint fp (in tiles; g is
 // the field's slope per tile), so at range the marking eases to its coverage instead of popping in and out.
 float crEdge(float f, float th, float fp, float g) { float w = clamp(fp * g, 0.035, 0.5); return smoothstep(th - w, th + w, f); }
+vec2 crCellR = vec2(0.0);          // crCellX: from the pixel to the nearest cell's centre
 vec3 crCellX(vec2 p) {
   vec2 ip = floor(p), fp = fract(p);
   float f1 = 8.0, f2 = 8.0, id = 0.0;
@@ -326,7 +327,7 @@ vec3 crCellX(vec2 p) {
     vec2 o = crHash2(ip + g);
     vec2 r = g + o - fp;
     float d = dot(r, r);
-    if (d < f1) { f2 = f1; f1 = d; id = crHash(ip + g + 17.0); } else if (d < f2) { f2 = d; }
+    if (d < f1) { f2 = f1; f1 = d; id = crHash(ip + g + 17.0); crCellR = r; } else if (d < f2) { f2 = d; }
   }
   return vec3(sqrt(f1), sqrt(f2), id);
 }
@@ -414,9 +415,12 @@ vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, fl
     if (part > 9.5) {
       vec3 c = crCellX(q * sc + sd);   // (the exact cells: the seams between plates are thin lines)
       m = 0.25 + 0.75 * smoothstep(0.05, 0.75, c.x);
-      // soft streaks across each scute, a direction of its own per plate (hash only, no texture taps)
-      float sa = c.z * 6.2831853;
-      m *= 0.8 + 0.2 * sin(dot(q, vec2(cos(sa), sin(sa))) * sc * 14.0 + c.z * 40.0);
+      // streaks radiating from each scute's growth centre (the tortoiseshell look), a fan of its own per plate:
+      // hash and arithmetic only; they fade into the centre, and to their mean once they are a few pixels wide
+      float ra = atan(crCellR.y, crCellR.x);
+      float ray = 0.5 + 0.5 * sin(ra * 9.0 + 2.5 * sin(ra * 4.0 + c.z * 30.0) + c.z * 50.0);
+      ray = mix(0.5, ray, smoothstep(0.06, 0.3, c.x) * (1.0 - smoothstep(0.004, 0.012, crFp * sc * 0.2)));
+      m *= 0.5 + 0.75 * ray;
       e = 0.7 * (1.0 - smoothstep(0.03, 0.09, c.y - c.x));
       // relief (FRAG_BUMP): the seams are grooves and every plate domes a little toward its middle
       crPH = (smoothstep(0.0, 0.22, c.y - c.x) * 0.035 + (1.0 - smoothstep(0.1, 0.8, c.x)) * 0.03) / sc;
@@ -520,7 +524,7 @@ vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 5
 }
 crDeform(crPos, objectNormal);
 objectNormal = normalize(objectNormal);
-vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = crAY(); vSail = aAnim.y > 31.5 ? (floor(aAnim.y * 0.0625) - 1.0) / 14.0 : 0.0; vVar = vec4(aVar.x, crGi, crFs, aVar.w); vVar2 = aVar2;
+vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = crAY(); vSail = aAnim.y > 31.5 ? (floor(aAnim.y * 0.0625) - 1.0) / 14.0 : 0.0; vVar = vec4(aVar.x, crGe.w, crFs, aVar.w); vVar2 = aVar2;
 `;
 
 const FRAG_COLOR = /* glsl */`
@@ -550,11 +554,21 @@ if (crMode == 10.0) q = vec2(-vLoc.z + vLoc.y * 0.5, vLoc.x + vLoc.y * 0.5);   /
 vec2 qw = vec2(-vLoc.z, vLoc.y + abs(vLoc.x));                                 // wrapped coords for marks on top surfaces
 float sd = fract(vPat.y * 7.31 + vPat2.x * 3.17) * 50.0 + vVar.x * 97.0;  // per-individual pattern seed / phase
 q.x += (vVar.x - 0.5) * 0.06;  // pattern offset along the body
-float csL = pk2.x * 2.0 - 1.0;
-float csS = 1.0 + pk2.y * 40.0;
+// Individual skin streams (hashes of the seed: no attribute, no tap) and maturity (vVar.y, 0 juvenile .. 1 adult)
+float crH1 = fract(vVar.x * 157.31 + 0.13), crH2 = fract(vVar.x * 311.77 + 0.37), crH3 = fract(vVar.x * 73.13 + 0.71);
+float crMat = vVar.y;
+// countershading: where the dark back gives way to the pale belly, and how softly, differs a little per animal
+float csL = pk2.x * 2.0 - 1.0 + (crH1 - 0.5) * 0.14;
+float csS = (1.0 + pk2.y * 40.0) * (0.7 + 0.6 * crH2);
 float dors = clamp((vN - csL) * csS * 0.5 + 0.5, 0.0, 1.0);
 dors = dors * dors * (3.0 - 2.0 * dors);
 vec3 crCol = mix(cB, cD, dors);
+// the back darkens toward the keel and the belly is palest along its midline (sunlit from above: a flat two-tone
+// split read as painted); not on rays, jellies, octopus or walkers, whose vN means something else
+if (crPart == 0.0 && (crMode < 1.5 || crMode == 3.0 || crMode == 5.0 || crMode == 7.0)) {
+  crCol *= 1.0 - 0.14 * smoothstep(0.45, 1.0, vN) * dors;
+  crCol = mix(crCol, crCol * 1.08 + 0.004, (1.0 - smoothstep(-0.95, -0.55, vN)) * (1.0 - dors));
+}
 // The baked-field markings (ids from 31) wrap round a swimmer with its skin: a side projection streaks them across
 // the back. Height minus half-width runs over the back and down the flank without standing still anywhere but the
 // keel (y + |x|, as in qw, stands still on the shoulder of a round body such as a puffer, and the marks smear
@@ -586,7 +600,7 @@ if (crFin) {
   crCol = mix(mix(crCol, cP, m1.x), fc, smoothstep(0.02, 0.3, fw));
   crCol *= 0.8 + 0.2 * smoothstep(0.0, 0.2, fw); // the body shades the fin root: fins look set into it, not pasted on
   crSheen *= 0.35;
-  crRough = max(crRough, 0.42);
+  crRough = max(crRough, 0.55);
 } else {
   crCol = mix(crCol, cP, m1.x);
   crCol *= 1.0 - m1.y * 0.85;
@@ -623,8 +637,19 @@ if (crPart == 4.0) {            // eye: glossy black pupil, iris ring
   crCol = mix(cF, cP, vGv.y);
   crCol = mix(crCol, cP, m1.x * 0.5);
 }
-// faint scale / skin micro-variation
-crCol *= 0.93 + 0.14 * crNoise(q * 23.0 + sd);
+// faint skin micro-variation: its grain and strength are the individual's own (one tap, as before). It also roughens
+// the skin unevenly, so a highlight breaks up instead of sliding over a flawless surface.
+float crMn = crNoise(q * (17.0 + 14.0 * crH3) + sd);
+float crMa = 0.08 + 0.14 * crH2;
+crCol *= 1.0 - 0.5 * crMa + crMa * crMn;
+if (crPart != 4.0) crRough = clamp(crRough + (crMn - 0.5) * 0.18, 0.04, 1.0);
+// juveniles: brighter, more saturated colour (adults dull with age), no healed scars yet
+float crJuv = 1.0 - smoothstep(0.25, 0.75, crMat);
+if (crJuv > 0.0 && crPart != 4.0) {
+  float l0 = dot(crCol, vec3(0.3, 0.55, 0.15));
+  crCol = max(vec3(0.0), mix(vec3(l0), crCol, 1.0 + 0.22 * crJuv) * (1.0 + 0.06 * crJuv));
+}
+float crScar = vVar2.x * (1.0 - crJuv);
 #if WQ > 0
 // Skin relief in body lengths, for FRAG_BUMP (medium and up): scale rows, shell plates, creases, barnacles.
 float crRel = crPH * (1.0 - smoothstep(0.008, 0.025, crFp));
@@ -650,7 +675,9 @@ if (crMode == 0.0 && crPart == 0.0 && vPat2.z > 0.12) {
   crRel += scl * 0.002 * sclK * (1.0 - crNoGill);
 #endif
   crCol *= 0.95 + 0.07 * scl;
-  crSheen *= 0.75 + 0.5 * scl;
+  // (on a silver flank the rows modulate the mirror: a strong modulation drew a regular diamond net)
+  crSheen *= 0.84 + 0.32 * scl;
+  crRough += (0.405 - scl) * 0.12;   // scale edges a little rougher than the scale faces
   float lline = (1.0 - smoothstep(0.0, 0.022, abs(vN - (0.32 - 0.16 * crT)))) * smoothstep(0.12, 0.2, crT) * smoothstep(0.86, 0.76, crT);
   crCol = mix(crCol, crCol * 1.3 + 0.015, lline * 0.35);
 }
@@ -695,11 +722,44 @@ if (crMode == 6.0) { // blanching when alarmed; a dark flush of the chromatophor
   crCol = mix(crCol, cB * 1.15, clamp(vExc - 1.0, 0.0, 1.0) * 0.55);
   crCol = mix(crCol, cP * 0.45, clamp(vExc - 2.4, 0.0, 1.0) * 0.85);
 }
-if (vVar2.x > 0.01 && (crPart == 0.0 || crPart == 10.0)) { // healed scratches and scars
+if (crScar > 0.01 && (crPart == 0.0 || crPart == 10.0)) { // healed scratches and scars
   // thin wiggly scratches along a noise contour, sparse and individual
   float cn = crNoise(qw * vec2(5.0, 9.0) + vVar.x * 40.0);
   float sc2 = (1.0 - smoothstep(0.0, 0.012, abs(cn - 0.5))) * smoothstep(0.62, 0.7, crNoise(qw * 1.7 + vVar.x * 23.0));
-  crCol = mix(crCol, crCol * 1.45 + 0.05, sc2 * vVar2.x * 0.55);
+  crCol = mix(crCol, crCol * 1.45 + 0.05, sc2 * crScar * 0.55);
+}
+if (crScar > 0.05 && crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5 && vPat2.z < 0.5))) {
+  // rake marks (cetaceans, sharks): sets of 3-5 parallel pale tooth lines a few centimetres apart, left by a
+  // companion's teeth in play, fights or courtship; up to two sets per animal, each at its own place and angle.
+  // Hash and arithmetic only (no taps); the lines ease to a faint wash once they are under ~3 pixels apart.
+  for (int k = 0; k < 2; k++) {
+    float hk = fract(vVar.x * (41.3 + 17.1 * float(k)) + 0.29 * float(k));
+    if (float(k) > crScar * 2.2) break;
+    vec2 c = vec2(-0.3 + 0.55 * fract(hk * 7.31), 0.02 + 0.11 * fract(hk * 13.7));
+    float an = (fract(hk * 3.97) - 0.5) * 1.8;
+    vec2 dir = vec2(cos(an), sin(an)), d = qw - c;
+    vec2 r = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
+    float sp = 0.006 + 0.006 * fract(hk * 5.3), nl = 3.0 + floor(fract(hk * 9.1) * 2.99), len = 0.05 + 0.09 * fract(hk * 2.3);
+    float u = r.y / sp + 0.25 * sin(r.x * 90.0 + hk * 20.0);
+    float env = (1.0 - smoothstep(len * 0.55, len, abs(r.x))) * (1.0 - smoothstep(nl * 0.5 - 0.3, nl * 0.5 + 0.2, abs(u)));
+    float ln = mix(0.3, 1.0 - smoothstep(0.08, 0.22, abs(fract(u) - 0.5)), 1.0 - smoothstep(sp * 0.25, sp * 0.6, crFp));
+    crCol = mix(crCol, crCol * 1.5 + 0.035, env * ln * min(crScar * 1.4, 0.75));
+  }
+}
+if (crPart == 10.0) {
+  // turtle shell: horn is dry-looking and matte under water, and about half of the adults carry a film of algae and
+  // silt in patches over the plates (thickest on the rear half), a few nearly covered. Medium and up read one noise
+  // tap for the patches; low reuses the skin micro-variation.
+  crRough = max(crRough, 0.6);
+  float al = smoothstep(0.45, 0.95, crH3) * (1.0 - crJuv);
+#if WQ > 0
+  float an = crNoise(qw * 7.0 + vVar.x * 29.0);
+#else
+  float an = crMn;
+#endif
+  float film = al * (1.0 - smoothstep(0.38, 0.62, an - 0.25 * crT + 0.12));
+  crCol = mix(crCol, vec3(0.034, 0.05, 0.02) + crCol * 0.35, film * 0.7);
+  crRough = mix(crRough, 0.9, film);
 }
 if (vVar2.z > 0.01 && (crPart == 10.0 || (crMode == 1.0 && crPart == 0.0 && vN > -0.3 && crT < 0.35))) { // barnacles
   vec3 bc = crCell(qw * 42.0 + vVar.x * 13.0);
@@ -781,13 +841,24 @@ const FRAG_SHEEN = /* glsl */`
   float fr = pow(1.0 - nv, 4.0);
   float dB = max(0.0, uSurfaceY - vWPos.y);
   float sk = skyVis(vWPos);
-  vec3 env = waterColor(rd) * exp(-uLightSigma * dB * 0.6) * (0.35 + 0.65 * uAmbientScale) * sk;
+  // Skin is not plastic: only silvery guanine (sheen above ~0.5, crSilver) is a mirror that shows the sun and the
+  // window sharply. A rough skin (sharks' and rays' denticles, turtle horn, scaled flanks, fur) reflects the same
+  // surroundings blurred: the lookup direction leans from the mirror direction toward the normal (crBlur), which
+  // spreads the sun and the window into a soft sheen instead of a hotspot, and its grazing Fresnel rim is weaker.
+  float crSilver = smoothstep(0.45, 0.85, crSheen);
+  float crBlur = smoothstep(0.3, 0.85, crRough) * (1.0 - crSilver);
+  vec3 rdB = normalize(mix(rd, wN, crBlur * 0.8));
+  vec3 env = waterColor(rdB) * exp(-uLightSigma * dB * 0.6) * (0.35 + 0.65 * uAmbientScale) * sk;
   // the bright surface / Snell's window above: silvery flanks flash as they tilt toward it
-  float up = clamp(rd.y, 0.0, 1.0);
-  env += uSunColor * uSunScatter * (0.6 * up * up * up + 0.45 * pow(max(dot(rd, uSunDir), 0.0), 8.0)) * exp(-uLightSigma * dB) * sk;
+  float up = clamp(rdB.y, 0.0, 1.0);
+  env += uSunColor * uSunScatter * (0.6 * up * up * up + 0.45 * mix(0.2, 1.0, crSilver) * pow(max(dot(rdB, uSunDir), 0.0), 8.0)) * exp(-uLightSigma * dB) * sk;
   // thin-film colour belongs to silvery guanine skin only (it drew a rainbow arc along sharks' backs)
   vec3 irid = 1.0 - 0.12 * smoothstep(0.5, 0.8, crSheen) + 0.12 * smoothstep(0.5, 0.8, crSheen) * cos(6.2831853 * (nv * 1.4 + vec3(0.0, 0.33, 0.67)));
-  reflectedLight.indirectSpecular += env * irid * crSheen * (0.3 + 0.7 * fr) * 1.5;
+  reflectedLight.indirectSpecular += env * irid * crSheen * (0.3 + 0.7 * fr * (1.0 - 0.55 * crBlur)) * 1.5;
+  // Matte skins also take less of the direct highlight: three's GGX lobe widens with roughness but keeps its energy,
+  // the caustics boost it (LIGHT_PATCH) and the lamps' specular there is a fixed narrow lobe. Eyes (0.05) and wet
+  // skins keep it all.
+  reflectedLight.directSpecular *= 1.0 - 0.65 * smoothstep(0.42, 0.88, crRough);
   // the flash of a school: a silver flank is a vertical mirror. Seen side-on it reflects the dim blue water; a roll or
   // turn of a few tens of degrees swings the reflection into Snell's window (rd.y above ~0.66) or onto the sun, and the
   // flank blinks white for an instant. The roll and the spine bend already turn the normals, so this ripples through a
