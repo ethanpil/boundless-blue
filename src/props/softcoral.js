@@ -23,20 +23,23 @@ const knob = (seed, k) => (x, y, z) => 1 + 0.16 * vn3(x * 2.6 + k, y * 2.6, z * 
 function holdfast(b, h, sway) {
   b.lathe(8, 2, (v) => [h * (0.16 - 0.08 * v), -0.02 + h * 0.07 * v * v], (a, v) => 1 + 0.18 * Math.sin(a * 3 + v * 2) * (1 - v), (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.95; o[6] = sway(y); o[7] = 1; });
 }
-function dendro(seed, { h = 0.8, lod = 0 } = {}) {
+// form 'young': a recruit, one to three short limbs and big lobes for its size; 'slack': deflated at slack water, the
+// trunk bowed over, the limbs hanging and the lobes shrunk (a colony pumps itself up only in a current).
+function dendro(seed, { h = 0.8, lod = 0, form = null } = {}) {
   const b = new Builder(), rng = mulberry32(seed), tips = [];
-  const habit = rng(), umbrella = habit < 0.4, tall = habit > 0.78;
-  const radial = 4, trunkH = h * (tall ? 0.42 + rng() * 0.12 : 0.24 + rng() * 0.14), lx = (rng() - 0.5) * 0.12, lz = (rng() - 0.5) * 0.12;
+  const young = form === 'young', slack = form === 'slack';
+  const habit = rng(), umbrella = !young && habit < 0.4, tall = !slack && habit > 0.78;
+  const radial = 4, trunkH = h * (tall ? 0.42 + rng() * 0.12 : 0.24 + rng() * 0.14) * (slack ? 0.75 : young ? 0.6 : 1), lx = (rng() - 0.5) * (slack ? 0.5 : 0.12), lz = (rng() - 0.5) * (slack ? 0.5 : 0.12);
   const sway = (y) => 0.05 * h * sat(y / h) ** 2;
   const stalk = (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.95; o[6] = sway(y); o[7] = 1; };
   holdfast(b, h, sway);
   // stout translucent trunk, bulging a little where the limbs fork off
   b.tube([[0, -0.02, 0], [lx * h * 0.4, trunkH * 0.5, lz * h * 0.4], [lx * h, trunkH, lz * h]], [h * 0.11, h * 0.095, h * 0.085], radial + 1, stalk);
-  const nMain = 3 + Math.floor(rng() * 4), top = [lx * h, trunkH * (0.82 + 0.15 * rng()), lz * h];
+  const nMain = young ? 2 + Math.floor(rng() * 2) : 3 + Math.floor(rng() * 4), top = [lx * h, trunkH * (0.82 + 0.15 * rng()), lz * h];
   for (let k = 0; k < nMain; k++) {
-    const a = (k / nMain) * TAU + rng() * 0.7, out = umbrella ? 0.9 + rng() * 0.6 : tall ? 0.25 + rng() * 0.3 : 0.45 + rng() * 0.5;
+    const a = (k / nMain) * TAU + rng() * 0.7, out = umbrella ? 0.9 + rng() * 0.6 : tall ? 0.25 + rng() * 0.3 : slack ? 0.8 + rng() * 0.6 : 0.45 + rng() * 0.5;
     branchesInto(b, rng, {
-      depth: 1, len: h * (umbrella ? 0.38 : 0.3 + rng() * 0.12), rad: h * 0.05, radial: 3, segs: lod ? 1 : 2, kids: lod ? [1, 2] : [2, 3], spread: umbrella ? 0.65 : 0.45 + rng() * 0.25, up: umbrella ? 0.04 : 0.14, wiggle: 0.25,
+      depth: 1, len: h * (umbrella ? 0.38 : 0.3 + rng() * 0.12) * (young ? 0.7 : 1), rad: h * 0.05, radial: 3, segs: lod ? 1 : 2, kids: lod || young ? [1, 2] : [2, 3], spread: umbrella ? 0.65 : 0.45 + rng() * 0.25, up: umbrella ? 0.04 : slack ? -0.08 : 0.14, wiggle: 0.25, gravity: slack ? 0.35 : 0,
       lenK: 0.6, radK: 0.72, tipK: 0.6, childAt: [0.45, 1], tip: false,
       paint(level, v, x, y, z, o) { o[3] = o[4] = o[5] = 0.95; o[6] = sway(y); o[7] = 1; },
       onTip(p) { tips.push(p); },
@@ -44,18 +47,20 @@ function dendro(seed, { h = 0.8, lod = 0 } = {}) {
   }
   // polyp lobes: a knobbly cluster at every twig tip, the lobes of one limb crowding into a cauliflower head
   for (const p of tips) {
-    const s = h * (lod ? 0.13 : 0.1) * (0.75 + 0.5 * rng()), k = rng() * 10, kn = knob(seed, k);
+    const s = h * (lod ? 0.13 : 0.1) * (0.75 + 0.5 * rng()) * (young ? 1.3 : slack ? 0.72 : 1), k = rng() * 10, kn = knob(seed, k);
     const n = lod ? 1 : 1 + (rng() < 0.5 ? 1 : 0);
     for (let q = 0; q < n; q++) {
       const c = q ? [p[0] + (rng() - 0.5) * s * 1.4, p[1] - s * 0.3, p[2] + (rng() - 0.5) * s * 1.4] : [p[0], p[1] + s * 0.25, p[2]], sq = q ? s * 0.7 : s;
       b.blob(1, (x, y, z, o) => {
         const d = kn(x, y, z);
         o[0] = c[0] + x * sq * d; o[1] = c[1] + y * sq * d * (umbrella ? 0.75 : 0.9); o[2] = c[2] + z * sq * d;
-        o[3] = o[4] = o[5] = 0.8 + 0.3 * Math.max(0, y) + 0.12 * (d - 1); o[6] = sway(o[1]); o[7] = 0;
+        o[3] = o[4] = o[5] = (0.8 + 0.3 * Math.max(0, y) + 0.12 * (d - 1)) * (slack ? 0.85 : 1); o[6] = sway(o[1]); o[7] = 0;
       });
     }
   }
+  if (slack) for (let i = 0; i < b.vc; i++) b.P[i * 3 + 1] = Math.max(b.P[i * 3 + 1], h * 0.04 * (1 - Math.min(1, Math.hypot(b.P[i * 3], b.P[i * 3 + 2]) / h)) - 0.02); // hanging lobes stop at the ground
   const t = ground(b).build();
+  t.form = form || 'adult';
   const rb = h * 0.13;
   setBase(t, [rb, 0, 0, -rb, 0, 0, 0, 0, rb, 0, 0, -rb, rb * 0.7, 0, rb * 0.7, -rb * 0.7, 0, -rb * 0.7]);
   t.label = 'Tree soft coral (Dendronephthya)';
@@ -112,7 +117,8 @@ function bommieTpl(seed) {
 export function initSoftcoral() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(1300 + i * 19 + o));
   S.bommie = R(6, bommieTpl, 3);
-  S.dNear = R(10, (s) => dendro(s, { h: 0.6 + (s % 5) * 0.12 }));
+  // adults of several habits, a few recruits and colonies deflated at slack water among them
+  S.dNear = [...R(10, (s) => dendro(s, { h: 0.6 + (s % 5) * 0.12 })), ...R(2, (s) => dendro(s, { h: 0.5 + (s % 3) * 0.1, form: 'young' }), 401), ...R(2, (s) => dendro(s, { h: 0.7 + (s % 3) * 0.1, form: 'slack' }), 503)];
   S.dMid = R(8, (s) => dendroFar(s, { h: 0.6 + (s % 5) * 0.12 }), 7);
   S.fan = R(8, (s) => seaFan(s + 40, { h: 1.0 + (s % 4) * 0.25 }));
   S.whip = R(5, (s) => seaWhips(s + 40, { n: 2 + (s % 5), h: 1.1 + (s % 3) * 0.3 }));
@@ -263,9 +269,9 @@ export function* layoutSoftB(ctx) {
     const rc = recipeOf(g), d = 1.5 + Math.pow(rng(), 1.2) * 30, x = pc.x(s) + (rng() < 0.5 ? -1 : 1) * d, pin = pinAt(g, x, s, d);
     const encW = 1.2 + 4 * sstep(0.2, 1.5, pin), u = rng() * (rc.fan + rc.whip + rc.leather + rc.crin * 0.6 + rc.table * 0.7 + encW + 0.5);
     let acc = 0;
-    if (u < (acc += rc.fan)) { if (pin > 0.5 || rng() < 0.3) place(sw, pick(rng, S.fan), x, s, 0.8 + rng() * 1.0, tint(rng, FANP, 0.2), 0.2, SOFT, 2.0); }
-    else if (u < (acc += rc.whip)) place(sw, pick(rng, S.whip), x, s, 0.8 + rng() * 0.6, tint(rng, [[1.1, 0.35, 0.05], [1.0, 0.1, 0.12], [1.1, 0.8, 0.15]]), 0.3, SOFT, 1.2);
-    else if (u < (acc += rc.leather)) place(sw, pick(rng, S.leather), x, s, 0.9 + rng() * 1.0, tint(rng, [[0.95, 0.85, 0.45], [0.7, 0.85, 0.4], [1.0, 0.7, 0.55]]), 0.6, SOLID);
+    if (u < (acc += rc.fan)) { if (pin > 0.5 || rng() < 0.3) place(sw, pick(rng, S.fan), x, s, 0.6 + Math.pow(rng(), 1.6) * 1.45, tint(rng, FANP, 0.2), 0.2, SOFT, 2.0); }
+    else if (u < (acc += rc.whip)) place(sw, pick(rng, S.whip), x, s, 0.6 + Math.pow(rng(), 1.5) * 1.0, tint(rng, [[1.1, 0.35, 0.05], [1.0, 0.1, 0.12], [1.1, 0.8, 0.15]]), 0.3, SOFT, 1.2);
+    else if (u < (acc += rc.leather)) place(sw, pick(rng, S.leather), x, s, 0.6 + Math.pow(rng(), 1.5) * 1.55, tint(rng, [[0.95, 0.85, 0.45], [0.7, 0.85, 0.4], [1.0, 0.7, 0.55]]), 0.6, SOLID);
     else if (u < (acc += rc.crin * 0.6)) { if (lk === 1 || rng() < lk) place(sw, pick(rng, S.crin), x, s, 1.0 + rng() * 0.8, tint(rng, [[1.1, 0.85, 0.1], [1.0, 0.35, 0.05], [0.95, 0.1, 0.12], [0.9, 0.9, 0.85], [0.2, 0.2, 0.22]], 0.1), 0.8, SOFT, 0.8, 0.01); }
     else if (u < (acc += rc.table * 0.7)) { if (tables && pin < 1.5) place(st, pick(rng, tables), x, s, 0.8 + rng() * 0.9, tint(rng, [[0.95, 0.55, 0.2], [0.6, 0.78, 0.18], [0.78, 0.3, 0.88]], 0.2), 0.15, SOLID); }
     // encrusting sponges only on rock: the steep flanks of the pinnacles (the bommies get theirs in chain A)
