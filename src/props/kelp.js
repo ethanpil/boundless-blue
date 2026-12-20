@@ -62,9 +62,11 @@ function blade(b, rng, p, d, L, W, sw, swTip, droop, col, tatter, segs, bulb = 0
 // One plant: random age, stipe count, lean, curvature. Blades alternate up every stipe at irregular
 // spacing (clusters, gaps, lost blades), each on a gas bladder (pneumatocyst); stipes that reach the
 // surface run along it as a canopy of long drooping blades. Old plants are tattered.
-function kelpPlant(seed, H, lod = 0) {
+// storm: a plant a winter swell has torn up: most stipes snapped part way (blunt ends, the blades below the
+// break stripped and shredded), only one or two still reaching the surface.
+function kelpPlant(seed, H, lod = 0, storm = false) {
   const b = new Builder(), rng = mulberry32(seed);
-  const age = rng(), amp = 0.9 * Math.min(1, H / 14) + 0.25;
+  const age = storm ? 0.6 + 0.4 * rng() : rng(), amp = 0.9 * Math.min(1, H / 14) + 0.25;
   const swAt = (y) => amp * Math.pow(sat(y / H), 1.3);
   const hue = [0.92 + rng() * 0.2, 0.9 + rng() * 0.2, 0.8 + rng() * 0.4];
   // fronds stream downcurrent, along +x, the surge axis of the sway shader: the whole forest leans one way
@@ -80,7 +82,8 @@ function kelpPlant(seed, H, lod = 0) {
   // fronds: old plants carry many (a bundle of stipes); some young ones stop short of the surface
   const nSt = lod ? 2 + Math.floor(rng() * 2) : 2 + Math.floor(rng() * (1.5 + age * 3.5));
   for (let k = 0; k < nSt; k++) {
-    const reach = rng() < 0.15 + 0.35 * (1 - age) ? 0.4 + rng() * 0.5 : 1;
+    const snap = storm && k > 0 && rng() < 0.7; // (the first stipe always reaches: the template's height is the plant's)
+    const reach = snap ? 0.2 + rng() * 0.5 : rng() < 0.15 + 0.35 * (1 - age) ? 0.4 + rng() * 0.5 : 1;
     const top = reach < 1 ? H * reach : H - 0.25 - rng() * 0.3;
     const la = rng() * TAU, lean = 0.04 + rng() * 0.12, cd = [Math.cos(la) * 0.4 + cdx * 0.6, Math.sin(la) * 0.4 + cdz * 0.6];
     const cf = 0.2 + rng() * 0.6, ca = 0.05 + rng() * 0.25, cph = rng() * 10, cph2 = rng() * 10;
@@ -97,9 +100,9 @@ function kelpPlant(seed, H, lod = 0) {
       for (let i = 1; i <= nc; i++) { p = [p[0] + Math.cos(ca2) * lc / nc + (rng() - 0.5) * 0.4, top + 0.08 * Math.sin(i * 1.7 + cph), p[2] + Math.sin(ca2) * lc / nc + (rng() - 0.5) * 0.4]; pts.push(p); }
     }
     const r0 = (lod ? 0.045 : 0.025 + 0.02 * age) * (0.85 + 0.3 * rng());
-    b.tube(pts, pts.map((q, i) => r0 * (1 - 0.4 * i / pts.length)), 3, (v, a, x, y, z, o) => {
+    b.tube(pts, pts.map((q, i) => r0 * (1 - (snap ? 0.15 : 0.4) * i / pts.length)), 3, (v, a, x, y, z, o) => {
       const c = 0.75 + 0.35 * sat(y / H); o[3] = STIPE[0] * c * hue[0]; o[4] = STIPE[1] * c * hue[1]; o[5] = STIPE[2] * c; o[6] = swAt(y); o[7] = 1;
-    });
+    }, { cap: snap });
     // blades: walk the stipe with irregular gaps, clusters and missing blades, alternating sides, each
     // streaming downcurrent and buoyed up by its bladder; along the surface they lie flat in a dense mat
     let acc = rng() * 0.5 + 0.3, az = rng() * TAU;
@@ -112,6 +115,7 @@ function kelpPlant(seed, H, lod = 0) {
         az += Math.PI + (rng() - 0.5) * 1.2;
         if (rng() < 0.05 + 0.15 * age) continue; // lost blade
         const t = rng(), q = [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t), lerp(pts[i - 1][2], pts[i][2], t)];
+        if (snap && q[1] > top - 0.9 && rng() < 0.8) continue; // stripped below the break
         const up = canopy ? -0.08 - rng() * 0.25 : 0.35 + rng() * 0.7;
         const cs = canopy ? 0.3 : 0.75; // downcurrent pull
         const d = [Math.cos(az) * (1 - cs * 0.6) + cdx * cs, up, Math.sin(az) * (1 - cs * 0.6) + cdz * cs], l = Math.hypot(...d);
@@ -124,19 +128,54 @@ function kelpPlant(seed, H, lod = 0) {
         const hb = 0.85 + rng() * 0.3, gb = rng() * 0.15;
         const col = [BLADE[0] * hue[0] * hb * (1 - gb), BLADE[1] * hue[1] * hb, BLADE[2] * hue[2] * hb * (1 + gb)];
         blade(b, rng, bp, [d[0] / l, d[1] / l, d[2] / l], L, W, sw, sw + 0.12 + rng() * 0.15, canopy ? 0.05 + rng() * 0.1 : 0.06 + rng() * 0.12,
-          col, rng() < age * 0.6, lod ? 2 : 3, bl, canopy);
+          col, rng() < age * (snap ? 1 : 0.6), lod ? 2 : 3, bl, canopy);
       }
     }
   }
   b.band = 0.08; // only the holdfast disc counts as the contact band (stipes rise from it)
   const t = b.build();
   t.label = H > 8 ? 'Giant kelp' : 'Young giant kelp';
+  if (storm) t.storm = true;
+  return t;
+}
+
+// A juvenile giant kelp on the floor (0.3-2.5 m): the youngest are a single broad blade on a stub of stipe; older
+// ones a tuft of one to three thin stipes with a few blades on small bladders. They come up in the gaps and
+// clearings and are most of the plants a forest has by number.
+export function kelpJuvenile(seed, H) {
+  const b = new Builder(), rng = mulberry32(seed), amp = 0.12 + 0.08 * H, swAt = (y) => amp * Math.pow(sat(y / H), 1.2);
+  const hue = [0.95 + rng() * 0.2, 0.95 + rng() * 0.2, 0.85 + rng() * 0.3], hf = 0.04 + 0.03 * H;
+  b.blob(0, (x, y, z, o) => { o[0] = x * hf; o[1] = Math.max(0, y) * hf * 0.6 + 0.01; o[2] = z * hf; const c = 0.6 + 0.2 * vn3(x * 5, y * 5, z * 5, seed); o[3] = STIPE[0] * c; o[4] = STIPE[1] * c; o[5] = STIPE[2] * c; o[6] = 0; o[7] = 1; });
+  const col = () => { const hb = 0.9 + rng() * 0.25; return [BLADE[0] * hue[0] * hb, BLADE[1] * hue[1] * hb, BLADE[2] * hue[2] * hb]; };
+  if (H < 0.8) { // first-blade stage: one to three broad blades straight off the holdfast
+    for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) {
+      const a = rng() * TAU, d = [Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35], l = Math.hypot(...d);
+      blade(b, rng, [0, hf * 0.5, 0], [d[0] / l, d[1] / l, d[2] / l], H * (0.7 + 0.3 * rng()), 0.025 + 0.015 * rng(), 0.02, swAt(H) + 0.05, 0.12 + rng() * 0.1, col(), false, 3);
+    }
+  } else {
+    for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) {
+      const la = rng() * TAU, lean = 0.05 + rng() * 0.15, top = H * (k ? 0.5 + 0.4 * rng() : 0.8), pts = [[0, hf * 0.5, 0]];
+      for (let y = 0.35; y < top; y += 0.35 + rng() * 0.2) pts.push([Math.cos(la) * lean * y, y, Math.sin(la) * lean * y]);
+      if (pts.length < 2) pts.push([Math.cos(la) * lean * top, top, Math.sin(la) * lean * top]);
+      b.tube(pts, pts.map((q, i) => 0.008 * (1 - 0.3 * i / pts.length)), 3, (v, a, x, y, z, o) => { o[3] = STIPE[0] * hue[0]; o[4] = STIPE[1] * hue[1]; o[5] = STIPE[2]; o[6] = swAt(y); o[7] = 1; });
+      let az = rng() * TAU;
+      for (let i = 1; i < pts.length; i++) { // a blade at each node and a longer one at the growing tip
+        az += Math.PI + (rng() - 0.5) * 1.2;
+        const q = pts[i], tip = i === pts.length - 1, up = tip ? 1.2 : 0.4 + rng() * 0.5, d = [Math.cos(az), up, Math.sin(az)], l = Math.hypot(...d), sw = swAt(q[1]);
+        blade(b, rng, q, [d[0] / l, d[1] / l, d[2] / l], (tip ? 0.55 : 0.4) * (0.7 + 0.6 * rng()) * Math.min(1, 0.4 + H / 3), 0.035 + 0.02 * rng(), sw, sw + 0.1, 0.08 + rng() * 0.1, col(), rng() < 0.15, 2, tip ? 0 : 0.022);
+      }
+    }
+  }
+  b.band = 0.03;
+  const t = b.build();
+  t.label = 'Young giant kelp'; t.solid = false;
   return t;
 }
 
 export function initKelp() {
   const HS = [5, 7, 9, 11, 13, 15, 17, 19, 21, 23];
-  T.kelp = HS.flatMap((H, i) => [kelpPlant(10 + i * 7, H), kelpPlant(11 + i * 7, H * (0.93 + 0.1 * (i % 3)))]);
+  // two plants per height and, at every other height, a storm-torn one
+  T.kelp = HS.flatMap((H, i) => [kelpPlant(10 + i * 7, H), kelpPlant(11 + i * 7, H * (0.93 + 0.1 * (i % 3))), ...(i % 2 ? [kelpPlant(12 + i * 7, H * 0.97, 0, true)] : [])]);
   T.kelpLo = HS.map((H, i) => kelpPlant(500 + i * 7, H, 1));
   // true horizontal reach of each plant below its canopy (stipe drift + blades), for the tube test
   for (const t of [...T.kelp, ...T.kelpLo]) {
@@ -144,9 +183,13 @@ export function initKelp() {
     for (let i = 0; i < t.vc; i++) if (t.pos[i * 3 + 1] < t.maxY * 0.85) r = Math.max(r, Math.hypot(t.pos[i * 3], t.pos[i * 3 + 2]));
     t.rLow = r;
   }
-  T.understory = [1, 2].map((s) => grassPatch(40 + s, { n: 7, r: 0.35, h: 0.5, w: 0.05, segs: 3, base: [0.12, 0.09, 0.03], mid: [0.35, 0.26, 0.07], tipc: [0.45, 0.36, 0.1], sway: 0.25 }));
-  // low red seaweeds of the understory: short, broad, frilly fronds in wine red to coral pink
-  T.kelpRed = [1, 2].map((s) => grassPatch(60 + s, { n: 9, r: 0.18, h: 0.3, w: 0.045, segs: 2, base: [0.2, 0.03, 0.04], mid: [0.5, 0.09, 0.1], tipc: [0.66, 0.22, 0.2], sway: 0.2 }));
+  // juveniles: first-blade recruits and young tufts (many small, a few big)
+  T.kelpJuv = [0.4, 0.55, 0.7, 1.0, 1.3, 1.7, 2.2].map((H, i) => kelpJuvenile(700 + i * 11, H));
+  // brown understory weeds: a tall loose tuft, a dense low clump, a few broad straps, a sparse young patch
+  T.understory = [[7, 0.35, 0.5, 0.05], [11, 0.3, 0.32, 0.035], [4, 0.25, 0.65, 0.07], [5, 0.4, 0.38, 0.045]].map(([n, r, h, w], s) => grassPatch(41 + s, { n, r, h, w, segs: 3, base: [0.12, 0.09, 0.03], mid: [0.35, 0.26, 0.07], tipc: [0.45, 0.36, 0.1], sway: 0.25 }));
+  // low red seaweeds of the understory: short, broad, frilly fronds in wine red to coral pink (a tight cushion, a
+  // spread patch, a few tall fronds, a sparse young patch)
+  T.kelpRed = [[9, 0.18, 0.3, 0.045, 2], [12, 0.26, 0.22, 0.04, 2], [6, 0.14, 0.42, 0.05, 3], [5, 0.2, 0.2, 0.035, 2]].map(([n, r, h, w, segs], s) => grassPatch(61 + s, { n, r, h, w, segs, base: [0.2, 0.03, 0.04], mid: [0.5, 0.09, 0.1], tipc: [0.66, 0.22, 0.2], sway: 0.2 }));
 }
 
 const S = {};
@@ -169,6 +212,7 @@ function specs() {
     lump: { tpl: T.spongeLump, scale: [0.8, 1.6], follow: 0.7, tint: tintFrom([[0.85, 0.55, 0.2], [0.8, 0.3, 0.3], [0.7, 0.65, 0.4]]) },
     under: { tpl: T.understory, scale: [0.8, 1.6], follow: 0.6, sway: true, tint: tintFrom([[1, 1, 1]], 0.2) },
     red: { tpl: T.kelpRed, scale: [0.8, 1.6], follow: 0.9, sink: 0.04, sway: true, tint: tintFrom([[1, 1, 1], [1.1, 0.8, 1.05], [0.9, 1.1, 0.8]], 0.15), lbl: 'Red seaweed' },
+    juv: { tpl: T.kelpJuv, scale: [0.75, 1.3], follow: 0.5, sway: true, soft: true, tint: tintFrom([[1, 1, 1], [1.05, 1.0, 0.85], [0.92, 1.0, 1.05]], 0.12) },
   });
   S.micro = [{ w: 3, spec: S.pebbles }, { w: 2.2, spec: S.algae }, { w: 1.4, spec: S.lump }];
   S.palm = { tpl: T.seaPalm, scale: [0.8, 1.5], follow: 0.3, sway: true, tint: tintFrom([[1, 1, 1], [1.1, 0.95, 0.8]], 0.15) };
@@ -176,9 +220,9 @@ function specs() {
     fact: 'Where otters and sunflower stars disappear, purple urchins mow kelp forests down to bare "barrens".' };
   S.barrenRock = { ...S.rock, tint: tintFrom([[0.85, 0.5, 0.6], [0.75, 0.45, 0.55]], 0.12), grow: [1.2, 1.8] };
   S.barrenList = [{ w: 9, k: 'barrenUrchin' }, { w: 1.5, k: 'barrenRock' }, { w: 0.6, k: 'star' }];
-  S.palmList = [{ w: 4, k: 'palm', sway: true }, { w: 2, k: 'rock' }, { w: 1.5, k: 'under', sway: true }, { w: 1, k: 'urchin' }, { w: 0.5, k: 'anem', sway: true }, { w: 0.5, k: 'anemS', sway: true }];
+  S.palmList = [{ w: 4, k: 'palm', sway: true }, { w: 2, k: 'rock' }, { w: 1.0, k: 'under', sway: true }, { w: 0.6, k: 'juv', sway: true }, { w: 1, k: 'urchin' }, { w: 0.5, k: 'anem', sway: true }, { w: 0.5, k: 'anemS', sway: true }];
   S.floorList = [
-    { w: 3, k: 'rock' }, { w: 1.6, k: 'under', sway: true }, { w: 1.6, k: 'red', sway: true }, { w: 1.5, k: 'urchin' }, { w: 1, k: 'star' },
+    { w: 3, k: 'rock' }, { w: 1.0, k: 'under', sway: true }, { w: 1.4, k: 'red', sway: true }, { w: 0.9, k: 'juv', sway: true }, { w: 1.5, k: 'urchin' }, { w: 1, k: 'star' },
     { w: 0.5, k: 'anem', sway: true }, { w: 0.5, k: 'anemS', sway: true }, { w: 0.6, k: 'sponge' }, { w: 0.5, k: 'boulder' },
   ];
   return S;
