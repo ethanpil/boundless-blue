@@ -1,5 +1,5 @@
 // Rig Reef moments (zones/rigreef.js set pieces; see index.js for what a scene module provides):
-//   cormorants  the birds wait on the surface beside an outer leg until the craft comes within ~65 m, then dive in a
+//   cormorants  the birds wait on the surface beside an outer leg until the craft comes within ~16 s of it, then dive in a
 //               tight spiral down round the leg to the lowest brace or the shell mound, hunt there for a few
 //               seconds and spiral back up to breathe; the camera glances at the dive when nothing else has it
 //   sealions    sea lions looping round the open water between jackets climb and dive as they circle
@@ -22,7 +22,8 @@ export default function scene(dir) {
       if (O.ph === 0) { // resting on the surface, paddling round
         O.y += (-0.45 - O.y) * Math.min(1, dt);
         e.age = Math.min(e.age, 1); // (the route's time limit counts from the dive)
-        if (ds < 65 || O.t > 90) { O.ph = 1; O.t = 0; O.T = 1e9; }
+        // (timed so the craft arrives while it hunts at the bottom)
+        if (ds < Math.max(28, (c.speed || 2) * 16) || O.t > 90) { O.ph = 1; O.t = 0; O.T = 1e9; }
       } else if (O.ph === 1) { // the dive: about 1.1 m/s down the spiral
         O.y = Math.max(O.yLo, O.y - dt * (0.7 + Math.min(0.6, O.t * 0.3)));
         if (O.y <= O.yLo + 0.01) { O.ph = 2; O.t = 0; }
@@ -49,15 +50,15 @@ export default function scene(dir) {
         if (e.route === 'circle') step(e, O, c, dt);
         if (O.rig === 'dive' && (O.ph === 1 || O.ph === 2) && e.visible) {
           const d = Math.hypot(e.bounds.x - c.x, e.bounds.y - c.y, e.anchorZ + e.bounds.z - c.z);
-          if (d > 6 && d < 28 && d < bd) { bd = d; best = e; }
+          if (d > 5 && d < 30 && d < bd) { bd = d; best = e; }
         }
       }
-      // a glance at the dive (6 s at most, every 60 s at most), only while nothing else has the camera
-      if (look && (look.done || !look.visible || lookT > 6)) { look = null; cam.wT = 0; nextLook = dir.clock + 60; }
+      // a glance at the dive (8 s at most, every 60 s at most), only while nothing else has the camera
+      if (look && (look.done || !look.visible || lookT > 8)) { look = null; cam.wT = 0; nextLook = dir.clock + 60; }
       if (!look && best && dir.clock > nextLook && !camBusy(dir, cam, 0.05)) { look = best; lookT = 0; }
       if (look) {
         lookT += dt;
-        cam.kind = 'cormorants'; cam.wT = 0.55; cam.gaze = true; cam.speed = 0.8; cam.alt = 0;
+        cam.kind = 'cormorants'; cam.wT = 0.65; cam.gaze = true; cam.speed = 0.8; cam.alt = 0;
         cam.gx = look.bounds.x; cam.gy = look.bounds.y; cam.gz = look.anchorZ + look.bounds.z;
       } else if (cam.wT === 0 && cam.w === 0) { cam.gaze = false; cam.speed = 1; }
       return false;
@@ -65,7 +66,8 @@ export default function scene(dir) {
     trigger(kind) {
       const c = dir._c, env = sys.env;
       if (!c || !env || !env.pois || !POI[kind]) return false;
-      found = env.pois.query(c.s + 15, c.s + 140, found);
+      found = env.pois.query(c.s + 40, c.s + 140, found);
+      found.sort((a, b) => a.s - b.s); // (the nearest first)
       for (const p of found) {
         if (p.type !== POI[kind]) continue;
         // (one the director's POI tick has already played is skipped; the one played here is marked done for it)

@@ -26,7 +26,7 @@ export default function pack(kit) {
         // a stiff tail fanned flat
         caudal: { shape: 'pointed', size: 0.13, horiz: true, thick: 0.03 } },
       eye: { t: 0.105, v: 0.35, r: 0.007 },
-      col: C(0x16171a, 0x2a2622, 0xb89a70, 0x121316, 0, 0x3a3836), pat: [8, 0.1, 0.03], cs: [0.25, 0.9], sheen: 0.35, rough: 0.4, iris: 0.8, finEdge: 0,
+      col: C(0x16171a, 0x2a2622, 0xb89a70, 0x121316, 0, 0x3a3836), pat: [8, 0.1, 0.03], cs: [0.25, 0.9], sheen: 0.12, rough: 0.8, iris: 0.8, finEdge: 0,
       mot: { mode: 3, amp: 0.8, beat: 1.6, idle: 0.6 },
       beh: { kind: 'pod', n: [1, 3], speed: [1.3, 2.2], zone: 'mid', alt: [1, 6], dist: [4, 14], routes: { cross: 2, oncoming: 1, overtake: 1 } }, size: [0.7, 0.85], interest: 1.0,
     }),

@@ -116,6 +116,10 @@ const setPieces = {
     const r = dir.rng, D = p.data || {};
     let ok = false;
     ok = !!dir.spawnAt('garibaldi', p, { kind: 'hover', homeY: p.y, n: 2 + Math.floor(r() * 3), spread: 2.5, altMul: 0.5, noSeek: true, interest: 0.8 }) || ok;
+    // a cloud of blacksmith (and a few señoritas) milling round the leg
+    const sh = dir.sys.shape, q = { ...p, y: p.y + 1 };
+    ok = !!dir.spawnAt('blacksmith', q, { kind: 'mill', route: 'hold', vs: 0, zone: 'mid', n: 90 + Math.floor(r() * 80), h0: q.y - sh.pathY(q.s), ringMin: dir.extentAt(q, 10) + 1, interest: 0.85 }) || ok;
+    if (r() < 0.6) ok = !!dir.spawnAt('senorita', p, { kind: 'shoal', n: 12 + Math.floor(r() * 14), spread: 4, noSeek: true }) || ok;
     if (D.brace !== undefined) ok = !!dir.spawnAt(r() < 0.5 ? 'vermilionRockfish' : 'kelpRockfish', { ...p, y: D.brace - 1.2 }, { kind: 'hover', homeY: D.brace - 1.2, n: 3 + Math.floor(r() * 5), spread: 2.2, altMul: 0.3, noSeek: true }) || ok;
     return ok;
   },
@@ -124,7 +128,7 @@ const setPieces = {
     const r = dir.rng;
     if (dir.sys.U && dir.sys.U.uNight.value > 0.6) return false;
     const R = p.r || 4.5;
-    return !!dir.spawnAt('rigSeaLion', p, { kind: 'pod', route: 'circle', zone: 'mid', n: 2 + Math.floor(r() * 3), spacing: 0.6, interest: 1.0,
+    return !!dir.spawnAt('rigSeaLion', p, { kind: 'pod', route: 'circle', zone: 'mid', vh: 0, n: 2 + Math.floor(r() * 3), spacing: 0.6, interest: 1.0,
       orbit: { x: p.x, s: p.s, y: p.y, r: R, w: (0.42 + r() * 0.15) * (r() < 0.5 ? 1 : -1), a0: r() * TAU, T: 45 + r() * 25, rig: 'play', ph: 0, t: 0, y0: p.y, yLo: (p.data && p.data.yLo) ?? p.y - 6, yHi: (p.data && p.data.yHi) ?? -2.5 } });
   },
   // cormorants diving from the surface down along a leg, and back up (scenes/rigreef.js steps the dive)
@@ -132,7 +136,7 @@ const setPieces = {
     const r = dir.rng;
     if (dir.sys.U && dir.sys.U.uNight.value > 0.45) return false;
     const D = p.data || {}, R = (D.legR || 1) + 1.1 + r() * 0.8;
-    return !!dir.spawnAt('cormorant', p, { kind: 'pod', route: 'circle', zone: 'mid', n: 1 + (r() < 0.5 ? 1 : 0) + (r() < 0.2 ? 1 : 0), spacing: 0.6, interest: 1.05,
+    return !!dir.spawnAt('cormorant', p, { kind: 'pod', route: 'circle', zone: 'mid', vh: 0, n: 1 + (r() < 0.5 ? 1 : 0) + (r() < 0.2 ? 1 : 0), spacing: 0.6, interest: 1.05,
       orbit: { x: p.x, s: p.s, y: -0.45, r: R, w: (0.65 + r() * 0.2) * (r() < 0.5 ? 1 : -1), a0: r() * TAU, T: 60, rig: 'dive', ph: 0, t: 0, y0: -0.45, yLo: Math.max(D.yLo ?? -18, -22), yHi: -1.2 } });
   },
   // the silvery school milling in the conductor bay or between the legs
@@ -155,7 +159,7 @@ export const zone = {
   biome: {
     label: 'Rig Reef', camY: RIG_CAMY, clearance: RIG_CLEAR, len: [650, 1000], weight: 1.0,
     // green-blue coastal water, plankton-rich: the legs fade out from about 25 m, red goes first
-    sigma: [0.105, 0.046, 0.055], lightSigma: [0.045, 0.02, 0.026],
+    sigma: [0.092, 0.039, 0.047], lightSigma: [0.042, 0.019, 0.024],
     deep: C(0x1b5f66), up: C(0x86cdbd), sun: 1.3, caustic: 0.95, shafts: 1.7, ambient: 1.12, glow: 0, snow: 1.15,
     sand: [0.6, 0.58, 0.5], rock: [0.36, 0.34, 0.33], floor, floorTint,
     subtitle: 'the living legs of an oil platform', tempC: 17, ripple: 0.9,
@@ -165,10 +169,10 @@ export const zone = {
   hud: 'caves',
   // schools all round: blacksmith and señoritas around the legs, the silvery jack mackerel milling between them,
   // garibaldi on the legs, rockfish under the braces, sea lions passing and playing, sheephead and kelp bass
-  table: { cover: 6, target: 24, lat: 26, list: [
-    ['blacksmith', 8, 16], ['senorita', 6, 22], ['jackMackerel', 5, 30], ['jackRun', 2.5, 60], ['garibaldi', 6, 20], ['kelpRockfish', 3, 40],
+  table: { cover: 8, target: 18, lat: 24, list: [
+    ['blacksmith', 12, 10], ['senorita', 8, 14], ['jackMackerel', 7, 22], ['jackRun', 2.5, 60], ['garibaldi', 8, 14], ['kelpRockfish', 3, 40],
     ['vermilionRockfish', 3.5, 40], ['copperRockfish', 2.5, 50], ['bocaccio', 2.5, 55], ['sheephead', 3, 45], ['kelpBass', 3, 45], ['opaleye', 2.5, 50],
-    ['halfmoon', 3, 45], ['rigSeaLion', 5, 30], ['cormorant', 2.5, 60], ['giantSeaBass', 1.2, 160], ['batRay', 1, 140], ['sardine', 1, 120],
+    ['halfmoon', 3, 45], ['rigSeaLion', 6, 24], ['cormorant', 2.5, 60], ['giantSeaBass', 1.2, 160], ['batRay', 1, 140], ['sardine', 1, 120],
     ['seaNettle', 1.5, 100], ['moonJelly', 1.2, 120], ['rockCrab', 1.5, 70],
   ], night: [['kelpRockfish', 3, 40], ['vermilionRockfish', 3, 40], ['bocaccio', 2, 60], ['batRay', 1.5, 100], ['seaNettle', 2, 80],
     ['moonJelly', 1.5, 90], ['octopus', 2, 80], ['reefSquid', 2, 80], ['rockCrab', 2.5, 50], ['harbourSeal', 1, 150]],
