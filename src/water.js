@@ -297,8 +297,20 @@ const LIGHT_PATCH = /* glsl */`
   Tl *= swellFocus(vWPos.xz, dB) * cloudShade(vWPos.xz, dB);   // the swell focusing and defocusing the sun (SWELL_GLSL)
   vec3 ca = vec3(0.0);
   if (uCausticStr > 0.001) ca = causticRGB(vWPos) * uCausticStr * smoothstep(-0.1, 0.8, wN.y) * exp(-dB * 0.035);
+#ifdef UW_CA_K
+  ca *= UW_CA_K;   // the material's own micro-relief breaks the caustic net up (pits and grain shade it)
+#endif
   reflectedLight.directDiffuse *= Tl * (0.45 + 2.0 * ca);
+#ifdef UW_MATTE
+  // Under water a wet stone, sand grain or coral reflects far less than the same surface in air: against water
+  // (n 1.33) rock and tissue (n ~1.5) have a Fresnel F0 of about 0.005, not the 0.04 three assumes for air, so the
+  // broad sheen that made scenery look like plastic is mostly gone (metals keep theirs). Caustics are focused
+  // sunlight landing on the surface: they brighten the diffuse term, and the sheen only a little.
+  float uwF = mix(0.22, 1.0, metalnessFactor);
+  reflectedLight.directSpecular *= Tl * (0.6 + 0.4 * ca) * uwF;
+#else
   reflectedLight.directSpecular *= Tl * (0.6 + 1.5 * ca);
+#endif
   reflectedLight.indirectDiffuse *= mix(Tl, vec3(1.0), 0.45) * uAmbientScale * mix(0.4, 1.0, sky);
   reflectedLight.indirectSpecular *= Tl * 0.5;
   vec3 wV = normalize(vViewPosition);
@@ -315,7 +327,16 @@ const LIGHT_PATCH = /* glsl */`
       vec3 irr = vec3(1.0, 0.94, 0.85) * uLamp * 14.0 * cone * ndl * exp(-uSigma * d) / (1.0 + 0.04 * d * d)
         * (d * d / (d * d + 5.0)); // near-field shoulder: close surfaces don't blow out to white
       reflectedLight.directDiffuse += irr * BRDF_Lambert(material.diffuseColor);
+#ifdef UW_MATTE
+      // lamp highlight from the surface's own roughness (Blinn-Phong with the GGX-equivalent exponent and its
+      // normalisation), at the underwater Fresnel: rough rock and sand stay matte under the lamps, metal still glints
+      float r4 = material.roughness * material.roughness; r4 *= r4;
+      float shn = max(2.0 / max(r4, 0.002) - 2.0, 1.0);
+      reflectedLight.directSpecular += irr * mix(0.012, 0.35, metalnessFactor) * (shn + 8.0) * 0.0397887
+        * pow(max(dot(normal, normalize(L + wV)), 0.0), shn);
+#else
       reflectedLight.directSpecular += irr * 0.08 * pow(max(dot(normal, normalize(L + wV)), 0.0), 40.0);
+#endif
     }
   }
   if (uFill > 0.001) {
@@ -338,6 +359,8 @@ const LIGHT_PATCH = /* glsl */`
  * opts.patch(shader)  further string replacements (runs after the water patch)
  * opts.additive  true for additive/glow materials (fog only attenuates, no in-scatter)
  * opts.noLight   true to skip the lighting/caustic patch (e.g. MeshBasicMaterial)
+ * opts.matte     underwater Fresnel and roughness-true lamp highlights (UW_MATTE); default: every standard
+ *                material except the creature skins (keys 'creature...' / 'farschool')
  * The shader quality level is available to patches as the macro WQ (0 low .. 3 ultra).
  */
 export function applyWater(material, opts = {}) {
@@ -345,10 +368,12 @@ export function applyWater(material, opts = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U, opts.uniforms || {});
     const def = '#define WQ ' + WQ + '\n';
+    // scenery is matte under water (see UW_MATTE in LIGHT_PATCH); creatures keep their own skin sheen
+    const matte = material.isMeshStandardMaterial && (opts.matte ?? !/^(creature|farschool)/.test(opts.key));
     shader.vertexShader = def + shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_HEAD + (opts.vertexHead || ''))
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix);');
-    let fs = def + shader.fragmentShader
+    let fs = def + (matte ? '#define UW_MATTE\n' : '') + shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_HEAD + (opts.fragmentHead || ''));
     if (!opts.noLight) fs = fs.replace('#include <lights_fragment_end>', LIGHT_PATCH);
     const fog = opts.additive
