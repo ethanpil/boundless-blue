@@ -63,12 +63,20 @@ function pillarCoral(seed) {
 // a table Acropora) and a raised, paler growing rim tipped violet-blue; the underside is lighter than a
 // shadow (light gets under a table). curl > 0 rolls the rim up into a cup or scroll (Turbinaria whorls).
 const RIM = [0.78, 0.8, 1.25];
-function plate(b, seed, Rmax, y0, dish, tx, tz, ox = 0, oz = 0, curl = 0) {
+// shape (optional): ex (oval: x reach over z reach), th (underside thickness), nA / nW / nD (a broken or dead sector:
+// centre angle, half width, how much of the reach is gone), wob (rim waviness)
+function plate(b, seed, Rmax, y0, dish, tx, tz, ox = 0, oz = 0, curl = 0, shape = null) {
+  const ex = shape ? shape.ex : 1, th = shape ? shape.th : 0.05, nW = shape ? shape.nW : 0, nA = shape ? shape.nA : 0, nD = shape ? shape.nD : 0, wob = shape ? shape.wob : 0;
   // tessellation follows size: small cups need far fewer segments than a 2 m table
   const v0 = b.vc, NU = Rmax < 0.5 ? Math.round(8 + Rmax * 14) : Math.max(14, Math.min(30, Math.round(12 + Rmax * 18))), NT = Rmax < 0.5 ? 3 : 5;
   const nr = 18 + (seed % 9) * 3;
-  const R = (a) => Rmax * (1 + 0.18 * vn3(Math.cos(a) * 1.6, Math.sin(a) * 1.6, seed, seed) + 0.05 * Math.sin(a * 9 + seed));
-  const Y = (r, a) => dish * r * r + curl * Math.pow(r, 3) * (1 + 0.6 * Math.sin(a * 2 + seed)) + 0.022 * vn3(Math.cos(a) * r * 3, Math.sin(a) * r * 3, 1, seed + 3);
+  const R = (a) => {
+    let r = Rmax * (1 + 0.18 * vn3(Math.cos(a) * 1.6, Math.sin(a) * 1.6, seed, seed) + 0.05 * Math.sin(a * 9 + seed));
+    if (ex !== 1) { const c = Math.cos(a), s = Math.sin(a); r /= Math.sqrt(c * c / (ex * ex) + s * s * ex * ex) || 1; }
+    if (nW) { let d = Math.abs(((a - nA) % TAU + TAU) % TAU); d = Math.min(d, TAU - d); r *= 1 - nD * sstep(nW, nW * 0.45, d); }
+    return r;
+  };
+  const Y = (r, a) => dish * r * r + curl * Math.pow(r, 3) * (1 + 0.6 * Math.sin(a * 2 + seed)) + (0.022 + wob * Rmax) * vn3(Math.cos(a) * r * 3, Math.sin(a) * r * 3, 1, seed + 3);
   const relief = (r, a) => 0.012 * r * Math.abs(Math.sin(a * nr + 2.2 * vn3(Math.cos(a) * 2, Math.sin(a) * 2, r * 3, seed + 5))); // radial branchlets
   b.grid(NU, NT, (u, v, i, j, o) => {
     const a = u * TAU, r = v * R(a), lip = sstep(0.82, 1, v);
@@ -76,16 +84,24 @@ function plate(b, seed, Rmax, y0, dish, tx, tz, ox = 0, oz = 0, curl = 0) {
     // living tissue (mode 2): flat tops in mode 0 caught the full sediment dusting and read as pale doilies
     const c = 0.8 + 0.25 * v; o[3] = c * lerp(1, RIM[0], lip); o[4] = c * lerp(1, RIM[1], lip); o[5] = c * lerp(1, RIM[2], lip); o[7] = 2;
   }, { wrapU: true, flip: true });
-  b.grid(NU, 2, (u, v, i, j, o) => { const a = u * TAU, rv = 1 - v, r = rv * R(a); o[0] = Math.cos(a) * r; o[1] = Y(rv, a) - 0.05 * (1 - 0.6 * rv); o[2] = Math.sin(a) * r; o[3] = o[4] = o[5] = 0.5 + 0.18 * rv; o[7] = 2; }, { wrapU: true, flip: true });
+  b.grid(NU, 2, (u, v, i, j, o) => { const a = u * TAU, rv = 1 - v, r = rv * R(a); o[0] = Math.cos(a) * r; o[1] = Y(rv, a) - th * (1 - 0.6 * rv); o[2] = Math.sin(a) * r; o[3] = o[4] = o[5] = 0.5 + 0.18 * rv; o[7] = 2; }, { wrapU: true, flip: true });
   b.grid(NU, 1, (u, v, i, j, o) => { const a = u * TAU, r = R(a); o[0] = Math.cos(a) * r; o[1] = Y(1, a) + 0.035 * Rmax - (0.035 + 0.035 * Rmax) * v; o[2] = Math.sin(a) * r; o[3] = RIM[0]; o[4] = RIM[1]; o[5] = RIM[2]; o[7] = 2; }, { wrapU: true, flip: true });
   b.xform(v0, mul3(rotX(tx), rotZ(tz)), ox, y0, oz);
 }
 
+// Every table its own build: round or oval, thin and flat or thick and dished, the stalk off centre with the table
+// tilted toward the light, sometimes a sector broken off or dead (storm and grazing damage), one or two tiers.
 function tableCoral(seed) {
   const b = new Builder(), rng = mulberry32(seed), stalk = 0.16 + rng() * 0.25, tiers = rng() < 0.7 ? 1 : 2;
+  const off = rng() < 0.45 ? 0.06 + rng() * 0.14 : 0, oa = rng() * TAU, ex = rng() < 0.55 ? 0.72 + rng() * 0.56 : 1;
+  const wob = rng() < 0.3 ? 0.03 + rng() * 0.04 : 0, sh = { ex, th: 0.048 + rng() * 0.05 + wob * 1.3, wob, nW: rng() < 0.3 ? 0.35 + rng() * 0.5 : 0, nA: rng() * TAU, nD: 0.35 + rng() * 0.4 };
   // a stout central stalk flaring into the table
   b.lathe(9, 3, (v) => [0.11 + 0.1 * v * v, v * stalk], null, (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.45 + 0.3 * v; });
-  for (let k = 0; k < tiers; k++) plate(b, seed * 7 + k, (1.0 - k * 0.3) * (0.8 + rng() * 0.45), stalk + k * (0.16 + rng() * 0.12), 0.06 + rng() * 0.1, (rng() - 0.5) * 0.12, (rng() - 0.5) * 0.12, (rng() - 0.5) * 0.15 * k, (rng() - 0.5) * 0.15 * k);
+  for (let k = 0; k < tiers; k++) {
+    const t0 = off * 0.5, ox = -Math.cos(oa) * off + (rng() - 0.5) * 0.15 * k, oz = -Math.sin(oa) * off + (rng() - 0.5) * 0.15 * k;
+    plate(b, seed * 7 + k, (1.0 - k * 0.3) * (0.8 + rng() * 0.45), stalk + k * (0.16 + rng() * 0.12), 0.06 + rng() * 0.1,
+      (rng() - 0.5) * 0.12 + Math.sin(oa) * t0, (rng() - 0.5) * 0.12 - Math.cos(oa) * t0, ox, oz, 0, k ? { ...sh, nW: 0 } : sh);
+  }
   const t = b.build(); t.label = 'Table coral'; return t;
 }
 
@@ -157,6 +173,17 @@ function boulderCoral(seed) {
   const t = b.build(); t.label = 'Massive Porites coral'; return t;
 }
 
+// A sponge grows toward the current and the light and is squeezed by its neighbours: lean the body over (growing with
+// height), flatten it to an oval and tilt the lip (one side grown higher). Mild, so the normals are kept.
+function bend(b, rng, H, k) {
+  const la = rng() * TAU, lean = rng() * k, ex = 0.8 + rng() * 0.4, ta = rng() * TAU, tilt = (rng() - 0.3) * 0.25 * k / 0.3;
+  const cx = Math.cos(la), cz = Math.sin(la), tx = Math.cos(ta), tz = Math.sin(ta), P = b.P;
+  for (let i = 0; i < b.vc; i++) {
+    const t = Math.max(0, P[i * 3 + 1]) / H, x = P[i * 3] * ex, z = P[i * 3 + 2] / ex;
+    P[i * 3 + 1] += tilt * (x * tx + z * tz) * t * t * t;
+    P[i * 3] = x + cx * lean * t * t * H; P[i * 3 + 2] = z + cz * lean * t * t * H;
+  }
+}
 function barrelSponge(seed) {
   const b = new Builder(), rng = mulberry32(seed), H = 0.8 + rng() * 0.7, w = 0.32 + rng() * 0.14, bul = 0.3 + rng() * 0.4, rid = 5 + Math.floor(rng() * 6), neck = 0.6 + rng() * 0.35;
   const prof = (v) => w * (neck + bul * Math.sin(v * 2.4 + 0.35));
@@ -164,6 +191,7 @@ function barrelSponge(seed) {
     (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.35 + 0.65 * sstep(0, 0.4, v); o[7] = 2; });
   b.grid(16, 1, (u, v, i, j, o) => { const a = u * TAU, R = lerp(prof(1) * 1.04, prof(1) * 0.78, v); o[0] = Math.cos(a) * R; o[1] = H + 0.01; o[2] = Math.sin(a) * R; o[3] = o[4] = o[5] = 1; }, { wrapU: true });
   b.lathe(16, 2, (v) => [prof(1 - v * 0.7) * 0.78, H * (1 - v * 0.7)], null, (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.45 - 0.38 * v; }, { flip: true });
+  bend(b, rng, H, 0.28);
   const t = b.build(); t.label = 'Giant barrel sponge'; return t;
 }
 
@@ -174,6 +202,7 @@ function vaseSponge(seed) {
     (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.45 + 0.6 * v; o[7] = 2; });
   b.lathe(14, 3, (v) => [prof(1 - v * 0.8) * 0.85, H * (1 - v * 0.8)], null, (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.5 - 0.35 * v; }, { flip: true });
   b.grid(14, 1, (u, v, i, j, o) => { const a = u * TAU, R = lerp(prof(1), prof(1) * 0.85, v); o[0] = Math.cos(a) * R; o[1] = H; o[2] = Math.sin(a) * R; o[3] = o[4] = o[5] = 1; }, { wrapU: true });
+  bend(b, rng, H, 0.4);
   const t = b.build(); t.label = 'Vase sponge'; return t;
 }
 

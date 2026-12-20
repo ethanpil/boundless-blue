@@ -343,7 +343,7 @@ export function buildFish(sp, lod = 0) {
       const up = kind === 'dorsal' ? 1 : -1;
       const shp = shapeOf(f.shape);
       const nU = det.speck ? (f.t1 - f.t0 > 0.35 ? 3 : 2) : Math.max(det.fu, f.spikes ? Math.min(f.spikes * 2, 26) : 0, f.t1 - f.t0 > 0.35 ? det.fu * 2 : 0);
-      const dl = Math.hypot(1, f.sweep ?? 0.4);
+      const dl = Math.hypot(1, f.sweep ?? 0.4), g0 = gb.count;
       fin(gb, {
         nU, nW: det.fw, pn: [1, 0, 0], part: PART.MEDIAN, vN: up, thick: f.thick ?? 0.025,
         root: (u) => {
@@ -357,6 +357,9 @@ export function buildFish(sp, lod = 0) {
           return h;
         },
       });
+      // a dorsal fin that folds into a groove along the back (billfish, packs/bluechase.js): aG.y = 1.5 + the height
+      // of the fin's root at that station, which the shader's fold turns the fin about (crDeform; sweep 0.25 assumed)
+      if (f.fold && up > 0) { const G = gb.G, P = gb.P, w1 = det.fw + 1; for (let v = g0; v < gb.count; v++) G[v * 4 + 1] = 1.5 + P[(v - ((v - g0) % w1)) * 3 + 1]; }
     }
   }
   // paired fins / flippers

@@ -147,7 +147,7 @@ function sponge(seed, k) {
 }
 
 // ---------------------------------------------------------------- templates, providers, recipe
-const IE_ROCKS = [{ r: 'boulder', litho: 'granite', kind: 'erratic', growth: 0.6 }, { r: 'boulder', litho: 'gneiss', kind: 'erratic', growth: 0.6 }, { r: 'boulder', litho: 'diorite', kind: 'angular', growth: 0.6 }, { r: 'boulder', litho: 'pinkGranite', kind: 'erratic', growth: 0.6 }, { r: 'cracked', litho: 'slate', growth: 0.6 }];
+const IE_ROCKS = [{ r: 'boulder', litho: 'granite', kind: 'erratic', growth: 0.6 }, { r: 'boulder', litho: 'gneiss', kind: 'erratic', growth: 0.6 }, { r: 'boulder', litho: 'diorite', kind: 'angular', growth: 0.6 }, { r: 'boulder', litho: 'pinkGranite', kind: 'erratic', growth: 0.6 }, { r: 'cracked', litho: 'slate', growth: 0.6 }, { r: 'boulder', litho: 'granite', kind: 'split', growth: 0.6 }, { r: 'boulder', litho: 'gneiss', kind: 'facet', growth: 0.6 }];
 export const recipeOf = (g) => recipe(g, 'nb4ie', (g) => {
   const u = (k) => sv(g, 480 + k);
   return {

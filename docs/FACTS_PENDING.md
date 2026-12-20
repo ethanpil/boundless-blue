@@ -89,3 +89,51 @@ Props (`PENDING_FACT` in `z_rockyreef.js`):
 | `jewel` (Jewel anemones) | Jewel anemones multiply by splitting in two, so they are found packed together in close groups. | none recorded |
 | `tulip` (Sea tulip) | A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it. | none recorded |
 | `ground` (Cuttlefish ground) | Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females. | none recorded |
+
+## Blue Chase (`src/creatures/packs/bluechase.js`)
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `bcSailfish` | Sailfish hunt in groups, raising their sails to herd sardines into tight balls and taking turns to slash at them with their bills. | none recorded (drafted without a source page) |
+| `bcMarlin` | Blue marlin can light up the bars on their flanks when excited, and are among the fastest fish in the sea. | none recorded |
+| `bcMahi` | Mahi-mahi change colour rapidly while hunting, flashing through blue, green and gold. | none recorded |
+| `bcFlying` | Flying fish escape predators by leaping from the water and gliding on their enlarged pectoral fins. | none recorded |
+| `bcSkipjack` | Skipjack tuna are among the most abundant tunas, schooling in large numbers in warm ocean waters. | none recorded |
+
+## Rig Reef (`src/creatures/packs/rigreef.js`, `src/props/z_rigreef.js`)
+
+Drafted from general knowledge; no page was opened for any of them.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `cormorant` | Cormorants chase fish underwater by kicking with both webbed feet together, their wings held against the body. | none recorded |
+| `jackMackerel`, `jackRun` | Jack mackerel school round platforms and reefs off California and can live for more than 30 years. | none recorded |
+| `vermilionRockfish` | Vermilion rockfish live among rocks and platform legs from about 50 to 150 m, the young ones shallower. | none recorded |
+| `copperRockfish` | Copper rockfish hold close to rocks and seldom move far from home. | none recorded |
+| `bocaccio` | Young bocaccio settle in large numbers on the legs of oil platforms off southern California. | none recorded |
+| `halfmoon` | Halfmoons are chubs that eat both seaweed and small animals. | none recorded |
+| `rockCrab` | Red rock crabs crack open snails and barnacles with their black-tipped claws. | none recorded |
+
+Props (`PENDING_FACT` in `z_rigreef.js`):
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `leg` (Platform leg) | Platforms off southern California stand in water from about 10 m to several hundred metres deep; their legs carry more fish per square metre than most natural reefs. | none recorded |
+| `mound` (Shell mound) | Mussels and other animals that fall from a platform build a mound of shells on the seabed below it. | none recorded |
+| `mussel` (California mussels) | Mussels dominate the upper legs of the platforms, where the water is warm and full of plankton. | none recorded |
+| `anode` (Sacrificial anode) | Blocks of zinc or aluminium bolted to the steel corrode in its place, protecting the platform from rust. | none recorded |
+
+## Sardine Run (`src/creatures/packs/sardinerun.js`)
+
+Drafted from memory in a build environment that could not open any source page; check every wording.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `srSardine`, `srSardineRun` | Each winter, sardines move north along the coast of South Africa in shoals that can be kilometres long. | none recorded |
+| `srDolphin` | Common dolphins herd sardines into tight bait balls near the surface, where other predators join in. | none recorded |
+| `srCopper` | Copper sharks, also called bronze whalers, follow the sardine run in large numbers. | none recorded |
+| `srDusky` | Dusky sharks are among the large sharks that gather on the sardine shoals. | none recorded |
+| `srFurSeal` | Cape fur seals feed on the sardine shoals close to the coast. | none recorded |
+| `srShad` | Shad, known in South Africa as elf, chase the sardines along the coast. | none recorded |
+| `srBrydes` | Bryde's whales lunge through bait balls with their mouths wide open. | none recorded |
+| `srGannet` | Cape gannets dive into the sea from the air and chase fish a few metres under the surface. | none recorded |

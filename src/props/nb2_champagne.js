@@ -17,6 +17,7 @@ const C = {};
 export const CH_ROCKS = [
   { r: 'pillow', growth: 0.6 }, { r: 'boulder', litho: 'basalt', kind: 'angular', growth: 0.7 }, { r: 'boulder', litho: 'basalt', growth: 0.8 },
   { r: 'columnar', litho: 'basalt', growth: 0.6 }, { r: 'cracked', litho: 'basalt', growth: 0.6 }, { r: 'pile', lithos: ['basalt'], growth: 0.7 },
+  { r: 'boulder', litho: 'basalt', kind: 'wedge', growth: 0.7 }, { r: 'boulder', litho: 'basalt', kind: 'facet', growth: 0.7 },
 ];
 export function initChampagne() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(5100 + i * 29 + o));

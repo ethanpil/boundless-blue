@@ -169,7 +169,7 @@ function seaPig(seed) { // Scotoplanes: plump translucent pink sea cucumber walk
 }
 function dropstone(seed) {
   const b = new Builder();
-  rockInto(b, seed, { detail: 3, sx: 0.5 + (seed % 3) * 0.2, sy: 0.4 + (seed % 2) * 0.15, sz: 0.45, rough: 0.3, flat: 0.25, growth: 0.15, col: [0.5, 0.48, 0.46] });
+  rockInto(b, seed, { detail: 3, sx: 0.5 + (seed % 3) * 0.2, sy: 0.4 + (seed % 2) * 0.15, sz: 0.45, rough: 0.3, flat: 0.25, growth: 0.15, col: [0.5, 0.48, 0.46], form: ['facet', 'round', 'block', 'wedge'][seed % 4] }); // ice-rafted: often fractured
   b.paint(0, (i, x, y, z, nx, ny, nz, o) => { o[4] = 6.15 + (seed % 4) * 0.2; });
   const t = b.build(); t.label = 'Dropstone'; t.fact = 'Rafted out to sea in an iceberg and dropped as the ice melted';
   return t;

@@ -21,6 +21,7 @@ const ROCKS = [
   { r: 'columnar', litho: 'basalt', growth: 0.8 }, { r: 'boulder', litho: 'basalt', kind: 'angular', growth: 0.9 }, { r: 'pillow', growth: 0.7 },
   { r: 'eroded', litho: 'basalt', growth: 0.9 }, { r: 'boulder', litho: 'greenstone', kind: 'angular', growth: 0.9 }, { r: 'columnar', big: true, litho: 'basalt', growth: 0.7 },
   { r: 'pile', lithos: ['basalt', 'greenstone'], growth: 0.9 }, { r: 'cracked', litho: 'basalt', growth: 0.8 },
+  { r: 'boulder', litho: 'basalt', kind: 'wedge', growth: 0.9 }, { r: 'boulder', litho: 'basalt', kind: 'split', growth: 0.9 },
 ];
 export const SM_ROCKS = ROCKS;
 export const SM_FAN = ['Giant gorgonian sea fan', 'Fans grow broadside to the current; on a seamount the current never stops, and neither does the food.'];

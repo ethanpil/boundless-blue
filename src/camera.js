@@ -471,7 +471,7 @@ export class CameraDirector {
           // (a macro subject lies below and beside the lens: wider limits)
           const yl = mo.macro ? 1.5 : 0.95, pl = mo.macro ? -1.2 : -0.5;
           my = clamp(Math.atan2(F.z * D.x - F.x * D.z, F.x * D.x + F.z * D.z), -yl, yl);
-          mp = clamp(Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1)), pl, 0.45);
+          mp = clamp(Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1)), pl, mo.pmax || 0.45); // (pmax: Blue Chase looks up at leaps)
           focusT += (d - focusT) * w;
         }
       }

@@ -23,6 +23,7 @@ export const AN_ROCKS = [
   { r: 'boulder', litho: 'limestone', growth: 0.9, detail: 3 }, { r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 0.9, detail: 3 },
   { r: 'conglomerate', growth: 0.9, detail: 4 }, { r: 'cracked', litho: 'limestone', growth: 0.9 }, { r: 'boulder', litho: 'sandstone', kind: 'block', growth: 0.9, detail: 3 },
   { r: 'pile', lithos: ['limestone', 'sandstone'], growth: 0.9 }, { r: 'eroded', litho: 'limestone', growth: 0.9, detail: 3 },
+  { r: 'ledge', litho: 'limestone', growth: 0.9, detail: 3 }, { r: 'boulder', litho: 'limestone', kind: 'shelf', growth: 0.9, detail: 3 },
 ];
 
 // ---------------------------------------------------------------- per-segment recipe
@@ -367,6 +368,7 @@ export function onRock(it, s0, tpl, R2, sc, P) {
     const lx = (R[0] * wx + R[3] * wy + R[6] * wz) / it.sx, ly = (R[1] * wx + R[4] * wy + R[7] * wz) / it.sy, lz = (R[2] * wx + R[5] * wy + R[8] * wz) / it.sz;
     const h = rayY(it.tpl, lx, lz, true);
     if (h !== h || (ly - h) * it.sy > 0.004) return false;
+    if (!((ly - rayY(it.tpl, lx, lz, false)) * it.sy > 0.02)) return false; // not pushed through a thin rim
     for (let k = 0; k < 4; k++) {
       const h2 = rayY(it.tpl, lx + (k === 0 ? e : k === 1 ? -e : 0), lz + (k === 2 ? e : k === 3 ? -e : 0), true);
       if (h2 !== h2 || Math.abs(h2 - h) * it.sy > 0.04) return false;
