@@ -745,11 +745,19 @@ export function buildSquid(sp, lod = 0) {
   prof(front ? 0.04 : tA - 0.03, o);
   const r0 = Math.max(o.wid, o.top) * 0.55;
   const nArms = S.arms ?? 8;
-  for (let k = 0; k < nArms + (S.tentacles ? 2 : 0); k++) {
+  // --- squidrun --- S.lite (squid seen in swarms of hundreds): arms of 4 segments and 3 sides, and below level 0 the
+  // eight arms drawn as one tapering bundle (they are held together while it swims), the tentacles kept
+  const lite = !!S.lite, bundle = lite && lod < 0;
+  if (bundle) {
+    const pts = [], rad = [], dir = front ? 1 : -1, L = S.armLen;
+    for (let i = 0; i <= 3; i++) { const f = i / 3; pts.push([0, o.yc, 0.5 - tA + dir * f * L]); rad.push(i === 3 ? 0 : r0 * (1 - 0.7 * f)); }
+    tube(gb, pts, rad, 4, (i) => [PART.ARM, 0, 0, (i / 3) * L]);
+  }
+  for (let k = bundle ? nArms : 0; k < nArms + (S.tentacles ? 2 : 0); k++) {
     const isT = k >= nArms;
     const a = isT ? (k === nArms ? 0.3 : PI - 0.3) : (k / nArms) * PI * 2;
     const L = isT ? S.tentLen : S.armLen * (0.8 + 0.2 * Math.cos(a * 2));
-    const n = det.nL > 20 ? 10 : 6, pts = [], rad = [];
+    const n = lite ? (lod < 0 ? 3 : 4) : det.nL > 20 ? 10 : 6, pts = [], rad = [];
     const dir = front ? 1 : -1;
     for (let i = 0; i <= n; i++) {
       const f = i / n, spread = (S.spread ?? 0.4) * Math.sin(f * PI * 0.8);
@@ -760,7 +768,7 @@ export function buildSquid(sp, lod = 0) {
       if (i === n) r = 0;
       rad.push(r);
     }
-    tube(gb, pts, rad, det.nL > 20 ? 5 : 4, (i) => [PART.ARM, 0, k, (i / n) * L]);
+    tube(gb, pts, rad, lite ? 3 : det.nL > 20 ? 5 : 4, (i) => [PART.ARM, 0, k, (i / n) * L]);
     if (S.glowTips) { const e = pts[n - 1]; sphere(gb, e[0], e[1], e[2], S.armR * 0.9, 2, 4, PART.GLOW, [0, 1, 0]); }
   }
   // cuttlefish skirt fin along the mantle

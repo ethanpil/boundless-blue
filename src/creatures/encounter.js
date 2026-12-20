@@ -2488,15 +2488,19 @@ export class Encounter {
     for (let i = 0; i < n; i++) {
       const i3 = i * 3;
       const ph = this.PH[i];
-      const pulse = Math.max(0, Math.sin(ph)); const thrust = this.speed * (0.25 + 2.2 * pulse * pulse);
+      const pulse = Math.max(0, Math.sin(ph)); let thrust = this.speed * (0.25 + 2.2 * pulse * pulse);
       let hx = F[i3], hy = F[i3 + 1], hz = F[i3 + 2];
+      // --- squidrun --- a burst away from a predator or the lens (scenes/squidrun.js sets STL and points F away):
+      // the jet holds its heading while it lasts (beh.burst m/s at full), then the drift's wander takes over again
+      const st = this.STL[i];
+      if (st > 0.01) { thrust += st * (this.sp.beh.burst || 2); this.STL[i] = st * Math.max(0, 1 - dt * 1.6); }
       // wander / avoid limits
       const w = this.age * 0.05 + this.RP[i * 4] * TAU;
       let tx = Math.sin(w) * 0.5, ty = 0.75 * lvl, tz = Math.cos(w * 1.3) * 0.5;
       const y = P[i3 + 1];
       if (y > CEI[i] - 1) ty = -0.6 * lvl; else if (y < FLO[i] + 1) ty = 1.2 * lvl;
       else if (this.ALT) ty = clamp((FLO[i] - this.mFloor + this.ALT[i] - y) * 0.8, -0.6, 0.9) * lvl;
-      const k = Math.min(1, dt * 0.15);
+      const k = Math.min(1, dt * 0.15) * (st > 0.25 ? 0 : 1);
       hx += (tx - hx) * k; hy += (ty - hy) * k; hz += (tz - hz) * k;
       const l = h3(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l;
       F[i3] = hx; F[i3 + 1] = hy; F[i3 + 2] = hz;
@@ -2548,7 +2552,7 @@ export class Encounter {
         const lo = fl + this.mFloor, hi = bd > 0 ? Math.min(ce - this.mCeil, this.surfY, c.y + bd) : Math.min(ce - this.mCeil, this.surfY), yLo = Math.max(lo, Math.min(c.y - (bd || 2.2), hi - 0.5));
         if (hi - yLo < 0.5) continue;
         P[i3] = x; P[i3 + 1] = yLo + (hi - yLo) * rng(); P[i3 + 2] = -s - az;
-        F[i3] = (rng() - 0.5) * 0.6; F[i3 + 1] = 1; F[i3 + 2] = (rng() - 0.5) * 0.6;
+        F[i3] = (rng() - 0.5) * 0.6; F[i3 + 1] = this.sp.beh.rise ?? 1; F[i3 + 2] = (rng() - 0.5) * 0.6; // (--- squidrun --- beh.rise: set down level, not rising)
         const l3 = h3(F[i3], F[i3 + 1], F[i3 + 2]); F[i3] /= l3; F[i3 + 1] /= l3; F[i3 + 2] /= l3;
         this.FLO[i] = lo; this.CEI[i] = hi; IFD[i] = 0; this.TCL[i] = 0; this.CLR[i] = 0;
         break;
