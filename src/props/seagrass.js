@@ -71,16 +71,16 @@ function meadowPatch(seed, { n = 24, r = 0.45, h = 0.8, w = 0.016, segs = 4, bas
   const b = new Builder(), rng = mulberry32(seed), EPI = [0.34, 0.3, 0.15], shoots = [];
   for (let left = n; left > 0;) { // shoots: [x, z, lean, size, blades left]
     const m = Math.min(left, 2 + Math.floor(rng() * 4)), rr = r * Math.sqrt(rng()), a = rng() * TAU, young = rng() < 0.3;
-    shoots.push([Math.cos(a) * rr, Math.sin(a) * rr, rng() * TAU, young ? 0.45 + 0.25 * rng() : 0.85 + 0.3 * rng(), m, m, young]);
+    shoots.push([Math.cos(a) * rr, Math.sin(a) * rr, rng() * TAU, young ? 0.45 + 0.25 * rng() : 0.95 + 0.35 * rng(), m, m, young]);
     left -= m;
   }
   let si = 0;
   for (let k = 0; k < n; k++) {
     const sh = shoots[si], j = sh[5] - sh[4], fan = sh[5] > 1 ? j / (sh[5] - 1) - 0.5 : 0;
     if (--sh[4] <= 0) si++;
-    const cx = sh[0] + (rng() - 0.5) * 0.015, cz = sh[1] + (rng() - 0.5) * 0.015;
+    const cx = sh[0] + (rng() - 0.5) * 0.05, cz = sh[1] + (rng() - 0.5) * 0.05;
     const broken = rng() < 0.12;
-    const L = h * sh[3] * (0.7 + 0.45 * Math.pow(rng(), 0.8)) * (1 - 0.25 * Math.abs(fan)) * (broken ? 0.35 + 0.3 * rng() : 1);
+    const L = h * sh[3] * (0.75 + 0.45 * Math.pow(rng(), 0.8)) * (1 - 0.15 * Math.abs(fan)) * (broken ? 0.35 + 0.3 * rng() : 1);
     const lean = sh[2] + fan * 1.6 + (rng() - 0.5) * 0.5, lx = Math.cos(lean), lz = Math.sin(lean);
     const fa = lean + Math.PI / 2 + (rng() - 0.5) * 0.5, fx = Math.cos(fa), fz = Math.sin(fa); // ribbon width: across the bend
     const la = 0.05 + Math.abs(fan) * 0.35 + rng() * 0.3, th = 0.25 + rng() * 1.0;    // base lean (outer blades of a shoot lean most), total arc (rad)
