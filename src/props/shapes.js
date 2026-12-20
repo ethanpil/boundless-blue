@@ -158,9 +158,15 @@ export function seastar(seed, { arms = 5, fat = 2.2, detail = 3, curl = 0.06, th
   return b.build();
 }
 
-export function anemone(seed, { tentacles = 52, tlen = 0.55, rows = 3, body = [0.55, 0.42, 0.38], tent = [0.7, 0.9, 0.6], tipC = [1.2, 1.1, 1.3], disc = 0.3, height = 0.25, thick = 0.035, tseg = 3 } = {}) {
+// form (opt-in): 'open' (default), 'retracted' (tentacles drawn in to short stubs on a taller, swollen column, as by
+// day or in strong current), 'long' (long, thin, drooping tentacles) or 'oval' (a column squeezed into a crevice:
+// an elliptic disc, the tentacles following it). Same triangle count for every form.
+export function anemone(seed, { tentacles = 52, tlen = 0.55, rows = 3, body = [0.55, 0.42, 0.38], tent = [0.7, 0.9, 0.6], tipC = [1.2, 1.1, 1.3], disc = 0.3, height = 0.25, thick = 0.035, tseg = 3, form = 'open' } = {}) {
   const b = new Builder(), rng = mulberry32(seed);
-  b.lathe(12, 3, (v) => [disc * (0.85 + 0.25 * v + (v > 0.9 ? 0.05 : 0)), v * height], null, (v, a, x, y, z, o) => {
+  const ret = form === 'retracted', lng = form === 'long', el = form === 'oval' ? 1.3 + 0.2 * rng() : 1;
+  if (ret) { height *= 1.25; tlen *= 0.3; thick *= 1.3; disc *= 0.8; } else if (lng) { tlen *= 1.55; thick *= 0.75; }
+  const v00 = b.vc;
+  b.lathe(12, 3, (v) => [disc * (0.85 + 0.25 * v + (v > 0.9 ? 0.05 : 0) + (ret ? 0.1 * Math.sin(v * Math.PI) : 0)), v * height], null, (v, a, x, y, z, o) => {
     const ao = 0.45 + 0.55 * v; o[3] = body[0] * ao; o[4] = body[1] * ao; o[5] = body[2] * ao; o[6] = 0.02 * v; o[7] = 0;
   });
   // oral disc
@@ -175,8 +181,9 @@ export function anemone(seed, { tentacles = 52, tlen = 0.55, rows = 3, body = [0
     let d = norm([out[0] * (0.35 + row * 0.25), 1, out[2] * (0.35 + row * 0.25)]);
     let p = [out[0] * rr, height, out[2] * rr];
     const L = tlen * (0.5 + 0.9 * rng()) * (1 - row * 0.12), pts = [p], radii = [thick * (0.75 + 0.5 * rng())];
+    const droop = lng ? 0.38 : ret ? 0.05 : 0.24;
     for (let k = 1; k <= tseg; k++) {
-      d = norm([d[0] + out[0] * 0.45 * 3 / tseg, d[1] - 0.24 * 3 / tseg, d[2] + out[2] * 0.45 * 3 / tseg]);
+      d = norm([d[0] + out[0] * 0.45 * 3 / tseg, d[1] - droop * 3 / tseg, d[2] + out[2] * 0.45 * 3 / tseg]);
       p = [p[0] + d[0] * L / tseg, p[1] + d[1] * L / tseg, p[2] + d[2] * L / tseg];
       pts.push(p); radii.push(thick * (1 - k / (tseg + 1)));
     }
@@ -185,17 +192,29 @@ export function anemone(seed, { tentacles = 52, tlen = 0.55, rows = 3, body = [0
       o[6] = 0.045 * Math.pow(t, 1.4) * (L / 0.5); o[7] = 3;
     }, { tip: true });
   }
-  return b.build();
+  if (el !== 1) { for (let i = v00; i < b.vc; i++) { b.P[i * 3] *= el; b.P[i * 3 + 2] /= el; } b.smooth(v00, 0); }
+  const t = b.build(); t.form = form;
+  return t;
 }
 
-export function tubeSponges(seed, { n = 4, h = 1, r = 0.12, rings = 6 } = {}) {
+// Tube sponges. Growth forms (by seed): 'tubes' (a cluster of open tubes of mixed height), 'chimney' (one or two tall,
+// wide tubes with a flared lip), 'rope' (solid, thin branching ropes that arch and loop, as rope sponges do) and
+// 'stubby' (many short, fat tubes, young and old together). Any tube may have a broken, ragged top (one side torn
+// down) and leans as it grows.
+const TUBE_FORMS = ['tubes', 'chimney', 'tubes', 'rope', 'stubby', 'tubes', 'rope', 'chimney'];
+export function tubeSponges(seed, { n = 4, h = 1, r = 0.12, rings = 6, form = null } = {}) {
+  const f = form || TUBE_FORMS[(seed * 3 + 1) % TUBE_FORMS.length];
+  if (f === 'rope') return ropeSponge(seed, h, r, Math.max(2, Math.min(5, n)));
+  if (f === 'chimney') { n = n > 4 ? 2 : 1; h *= 1.35; r *= 1.4; }
+  else if (f === 'stubby') { n = Math.max(3, n); h *= 0.5; r *= 1.2; }
   const b = new Builder(), rng = mulberry32(seed);
   for (let k = 0; k < n; k++) {
-    const hh = h * (0.5 + 0.6 * rng()), rr = r * (0.75 + 0.5 * rng());
+    const hh = h * (f === 'stubby' && k > 0 ? 0.35 + 0.65 * rng() : 0.5 + 0.6 * rng()), rr = r * (0.75 + 0.5 * rng());
+    const broken = rng() < 0.22, bph = rng() * TAU, bw = 1 + Math.floor(rng() * 2), flare = f === 'chimney' ? 0.25 : 0;
     const ox = k === 0 ? 0 : (rng() - 0.5) * r * 5, oz = k === 0 ? 0 : (rng() - 0.5) * r * 5;
     const lean = [(rng() - 0.5) * 0.25, (rng() - 0.5) * 0.25];
     const v0 = b.vc;
-    const prof = (v) => rr * (0.8 + 0.3 * v + 0.06 * Math.sin(v * 9 + k));
+    const prof = (v) => rr * (0.8 + 0.3 * v + 0.06 * Math.sin(v * 9 + k) + flare * v * v * v);
     b.lathe(10, rings, (v) => [prof(v), v * hh], (a, v) => 1 + 0.05 * vn3(Math.cos(a) * 2, v * 4, Math.sin(a) * 2, seed + k), (v, a, x, y, z, o) => {
       const ao = 0.35 + 0.65 * sstep(0, 0.5, v); o[3] = o[4] = o[5] = ao; o[6] = 0; o[7] = 2;
     });
@@ -209,14 +228,49 @@ export function tubeSponges(seed, { n = 4, h = 1, r = 0.12, rings = 6 } = {}) {
       const d = 0.5 - 0.42 * v; o[3] = o[4] = o[5] = d;
     }, { flip: true });
     for (let i = v0; i < b.vc; i++) {
+      if (broken) { // a ragged top: one or two sides torn down (heights scaled, so the base stays put)
+        const an = Math.atan2(b.P[i * 3 + 2], b.P[i * 3]), nt = Math.pow(Math.max(0, Math.cos(bw * (an - bph))), 1.5);
+        b.P[i * 3 + 1] *= 1 - (0.32 + 0.06 * Math.sin(an * 7 + k)) * nt;
+      }
       const y = b.P[i * 3 + 1] / hh;
       b.P[i * 3] += ox + lean[0] * y * hh; b.P[i * 3 + 2] += oz + lean[1] * y * hh;
     }
+    if (broken) b.smooth(v0, 0);
   }
-  return b.build();
+  const t = b.build(); t.form = f;
+  return t;
+}
+// rope sponge: 2-5 solid ropes rising from one base, arching over and drooping, some forking once
+function ropeSponge(seed, h, r, n) {
+  const b = new Builder(), rng = mulberry32(seed * 7 + 5);
+  const rope = (p0, d0, L, r0, a, arch) => {
+    const pts = [p0], radii = [r0];
+    let p = p0, d = d0;
+    for (let i = 1; i <= 6; i++) {
+      d = norm([d[0] + Math.cos(a) * arch, d[1] - arch * 0.9 * i / 6, d[2] + Math.sin(a) * arch]);
+      p = [p[0] + d[0] * L / 6, Math.max(r0, p[1] + d[1] * L / 6), p[2] + d[2] * L / 6];
+      pts.push(p); radii.push(r0 * (1 - 0.35 * i / 6) * (1 + 0.12 * Math.sin(i * 2.3 + seed)));
+    }
+    b.tube(pts, radii, 5, (v, an, x, y, z, o) => { const c = 0.7 + 0.35 * v; o[3] = o[4] = o[5] = c; o[6] = 0; o[7] = 2; }, { tip: true });
+    return pts;
+  };
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU + rng() * 0.9, lean = 0.1 + rng() * 0.3, L = h * (0.7 + 0.7 * rng()), r0 = r * (0.45 + 0.2 * rng());
+    const pts = rope([(rng() - 0.5) * r, 0, (rng() - 0.5) * r], norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), L, r0, a, 0.05 + rng() * 0.1);
+    if (rng() < 0.4) { const j = 2 + Math.floor(rng() * 2), a2 = a + (rng() < 0.5 ? 1 : -1) * (0.6 + rng() * 0.6); rope(pts[j], norm([Math.cos(a2) * 0.6, 0.8, Math.sin(a2) * 0.6]), L * 0.5, r0 * 0.75, a2, 0.15); }
+  }
+  const t = b.build(); t.form = 'rope';
+  return t;
 }
 
-export function softCoral(seed, { h = 0.8 } = {}) {
+// Soft coral. Growth forms (by seed): 'tree' (a branching colony with polyp lobes at the twig tips), 'finger' (a low
+// fleshy base crowded with short blunt fingers, as Sinularia) and 'cauliflower' (a short trunk under a compact head of
+// rounded lobes, as Capnella). The paint and sway terms are those of the tree, so tints and the shader read the same.
+const SOFT_FORMS = ['tree', 'finger', 'tree', 'cauliflower', 'finger', 'tree', 'cauliflower'];
+export function softCoral(seed, { h = 0.8, form = null } = {}) {
+  const f = form || SOFT_FORMS[(seed * 3 + 2) % SOFT_FORMS.length];
+  if (f === 'finger') return fingerSoft(seed, h);
+  if (f === 'cauliflower') return cauliSoft(seed, h);
   const b = new Builder(), rng = mulberry32(seed);
   const lobes = [];
   branchesInto(b, rng, {
@@ -237,55 +291,212 @@ export function softCoral(seed, { h = 0.8 } = {}) {
       });
     }
   }
-  return b.build();
+  const t = b.build();
+  t.form = 'tree';
+  return t;
+}
+// finger soft coral: a low lobed cushion with 10-22 short, blunt, leaning fingers (the tall ones in the middle)
+function fingerSoft(seed, h) {
+  const b = new Builder(), rng = mulberry32(seed), R = h * (0.32 + 0.14 * rng()), H0 = h * (0.16 + 0.08 * rng()), el = 0.75 + 0.5 * rng();
+  b.lathe(10, 3, (v) => [R * Math.pow(Math.cos(v * Math.PI / 2), 0.6) + 0.002, H0 * Math.sin(v * Math.PI / 2)], (a) => 1 + 0.16 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 5 + seed * 2), (v, a, x, y, z, o) => {
+    o[3] = o[4] = o[5] = 0.8 + 0.25 * v; o[6] = 0.02 * h * v; o[7] = 0;
+  });
+  for (let i = 0; i < b.vc; i++) b.P[i * 3] *= el;
+  b.smooth(0, 0);
+  const n = 7 + Math.floor(rng() * 7);
+  for (let k = 0; k < n; k++) {
+    const q = Math.sqrt(rng()) * 0.8, a = rng() * TAU, x = Math.cos(a) * R * q * el, z = Math.sin(a) * R * q;
+    const L = h * (0.18 + 0.32 * rng()) * (1.15 - 0.55 * q), r = h * (0.035 + 0.02 * rng()), lean = 0.15 + 0.5 * q;
+    const y0 = H0 * Math.sqrt(Math.max(0, 1 - q * q)) * 0.9, lx = Math.cos(a) * lean + (rng() - 0.5) * 0.3, lz = Math.sin(a) * lean + (rng() - 0.5) * 0.3;
+    b.tube([[x, y0 - r, z], [x + lx * L * 0.45, y0 + L * 0.5, z + lz * L * 0.45], [x + lx * L * 0.76, y0 + L * 0.9, z + lz * L * 0.76], [x + lx * L * 0.8, y0 + L * 0.97, z + lz * L * 0.8]], [r * 1.15, r, r * 0.9, r * 0.5], 4, (v, an, px, py, pz, o) => {
+      const t = sat(py / h); o[3] = o[4] = o[5] = 0.95 + 0.25 * v; o[6] = 0.06 * h * t * t; o[7] = 0;
+    }, { tip: true });
+  }
+  const t = b.build(); t.form = 'finger';
+  return t;
+}
+// cauliflower soft coral: a short, stout trunk under a compact, rounded head of crowded lobes
+function cauliSoft(seed, h) {
+  const b = new Builder(), rng = mulberry32(seed), th = h * (0.22 + 0.12 * rng()), hr = h * (0.24 + 0.1 * rng()), lx = (rng() - 0.5) * 0.15 * h;
+  b.tube([[0, -0.01, 0], [lx * 0.5, th * 0.6, 0], [lx, th, 0]], [h * 0.1, h * 0.08, h * 0.075], 5, (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.85; o[6] = 0.02 * h * v; o[7] = 0; });
+  const n = 14 + Math.floor(rng() * 7), cy = th + hr * 0.55;
+  for (let k = 0; k < n; k++) {
+    const u = (k + 0.5) / n, phi = Math.acos(1 - u * 1.3), a = k * 2.39996 + rng() * 0.4;
+    const s = hr * (0.26 + 0.12 * rng()) * (1 - 0.3 * u), q = [lx + Math.sin(phi) * Math.cos(a) * hr * 0.75, cy + Math.cos(phi) * hr * 0.6, Math.sin(phi) * Math.sin(a) * hr * 0.75];
+    b.blob(0, (x, y, z, o) => {
+      const d = 1 + 0.2 * vn3(x * 3 + k, y * 3, z * 3, seed);
+      o[0] = q[0] + x * s * d; o[1] = q[1] + y * s * d * 0.85; o[2] = q[2] + z * s * d;
+      const t = sat(o[1] / h); o[3] = 0.82 + 0.35 * Math.max(0, y); o[4] = o[3] * 0.97; o[5] = o[3]; o[6] = 0.05 * h * t * t; o[7] = 0;
+    });
+  }
+  const t = b.build(); t.form = 'cauliflower';
+  return t;
 }
 
-export function leatherCoral(seed) {
-  const b = new Builder();
-  b.lathe(10, 3, (v) => [0.12 + 0.03 * v, v * 0.22], null, (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.55 + 0.4 * v; o[6] = 0.01 * v; });
+// Leather coral. Growth forms (by seed): 'toadstool' (Sarcophyton: a stalk under a folded cap), 'ruffled' (a taller
+// stalk under a smaller cap whose rim is thrown into deep folds and turned up), 'tilted' (a cap leaning off its stalk,
+// oval, half retracted on the low side) and 'lobed' (Lobophytum-like: a low encrusting plate raised into ridges, no
+// stalk). Same grids as before.
+const LEATHER_FORMS = ['toadstool', 'ruffled', 'lobed', 'tilted', 'toadstool', 'lobed'];
+export function leatherCoral(seed, { form = null } = {}) {
+  const b = new Builder(), rng = mulberry32(seed * 131 + 7), f = form || LEATHER_FORMS[(seed * 5 + 2) % LEATHER_FORMS.length];
+  if (f === 'lobed') {
+    const R = 0.38 + 0.14 * rng(), nl = 4 + Math.floor(rng() * 4), ph = rng() * TAU, el = 0.75 + 0.45 * rng();
+    // a plate hugging the ground, thrown into radial ridges and knobs that stand up toward the middle
+    b.grid(24, 5, (u, v, i, j, o) => {
+      const a = u * TAU, r = v * R * (1 + 0.12 * Math.sin(a * 3 + seed)), rid = Math.pow(Math.abs(Math.sin(a * nl * 0.5 + ph + 2 * v)), 2);
+      o[0] = Math.cos(a) * r * el; o[1] = 0.01 + (0.06 + 0.11 * rid * (1 - v * 0.6)) * Math.sin(Math.PI * Math.min(1, v * 1.25)) + 0.04 * (1 - v); o[2] = Math.sin(a) * r;
+      o[3] = o[4] = o[5] = 0.7 + 0.35 * rid * (1 - v * 0.5); o[6] = 0.015 * v; o[7] = 2;
+    }, { wrapU: true, flip: true });
+    b.grid(24, 2, (u, v, i, j, o) => { // the skirt down to the ground
+      const a = u * TAU, r = R * (1 + 0.12 * Math.sin(a * 3 + seed)) * (1 + 0.04 * v);
+      o[0] = Math.cos(a) * r * el; o[1] = 0.01 * (1 - v) - 0.02 * v; o[2] = Math.sin(a) * r; o[3] = o[4] = o[5] = 0.5; o[7] = 0;
+    }, { wrapU: true, flip: true });
+    const t = b.build(); t.form = f;
+    return t;
+  }
+  const ruf = f === 'ruffled', tilt = f === 'tilted';
+  const sh = ruf ? 0.3 + 0.1 * rng() : 0.18 + 0.08 * rng(), sr = ruf ? 0.09 : 0.12, cr = ruf ? 0.34 + 0.06 * rng() : 0.42 + 0.08 * rng();
+  const fq = ruf ? 5 + Math.floor(rng() * 4) : 7, fa = ruf ? 0.1 + 0.03 * rng() : 0.07, up = ruf ? 0.04 : 0, el = tilt ? 0.7 + 0.15 * rng() : 1;
+  const ta = tilt ? 0.25 + 0.2 * rng() : 0, tc = Math.cos(ta), ts = Math.sin(ta);
+  b.lathe(10, 3, (v) => [sr + 0.03 * v, v * sh], null, (v, a, x, y, z, o) => { o[3] = o[4] = o[5] = 0.55 + 0.4 * v; o[6] = 0.01 * v; });
   const cap = (top) => b.grid(24, 5, (u, v, i, j, o) => {
-    const a = u * TAU, r = (top ? v : 1 - v) * (0.45 + 0.05 * Math.sin(a * 3 + seed));
-    const fold = 0.07 * Math.sin(a * 7 + seed) * r * r * 4;
-    o[0] = Math.cos(a) * r; o[1] = 0.22 + 0.06 * r + fold + (top ? 0.035 * (1 - r) : -0.01); o[2] = Math.sin(a) * r;
+    const a = u * TAU, rr = (top ? v : 1 - v), low = tilt ? 1 - 0.3 * sstep(0.3, 1, -Math.cos(a)) : 1; // tilted: the low side half drawn in
+    const r = rr * (cr + 0.05 * Math.sin(a * 3 + seed)) * low;
+    const fold = fa * Math.sin(a * fq + seed) * r * r * 4 + up * rr * rr;
+    let x = Math.cos(a) * r, y = 0.06 * r + fold + (top ? 0.035 * (1 - r) : -0.01), z = Math.sin(a) * r * el;
+    if (tilt) { const x2 = x * tc - y * ts; y = x * ts + y * tc; x = x2; }
+    o[0] = x; o[1] = sh + y; o[2] = z;
     const c = top ? 0.95 + 0.15 * (1 - r) : 0.45; o[3] = o[4] = o[5] = c; o[6] = 0.03 * r; o[7] = top ? 2 : 0;
   }, { wrapU: true, flip: true });
   cap(true); cap(false);
-  return b.build();
+  const t = b.build(); t.form = f;
+  return t;
 }
 
-export function seaFan(seed, { h = 1.2 } = {}) {
-  const b = new Builder(), rng = mulberry32(seed);
+// Drop the triangles from index i0 on whose corners `cut` (one flag per vertex from v0) marks: torn tissue,
+// broken-off parts. The vertices stay (unreferenced); only triangles go, so the count can only fall.
+function cutTris(b, i0, v0, cut) {
+  const I = b.I, keep = I.slice(0, i0);
+  for (let k = i0; k < I.length; k += 3) {
+    const a = I[k] - v0, c = I[k + 1] - v0, d = I[k + 2] - v0;
+    if (cut[a] || cut[c] || cut[d]) continue;
+    keep.push(I[k], I[k + 1], I[k + 2]);
+  }
+  b.I = keep;
+}
+
+// Gorgonian sea fan: a planar branching skeleton under a netted sheet (style 4, netted by the shader). Growth forms
+// (by seed): 'broad' (the classic wide fan), 'tall' (a narrow upright paddle on a longer stalk), 'twin' (the stalk forks
+// low into two smaller fans set at an angle, as old colonies do) and 'young' (a small, open recruit with few branches
+// and a sparse net). Some colonies are damaged: a torn sector of the net leaves the bare branches showing, or the lower
+// part has died back to a dark, turfed skeleton. About the old triangle count (twin: two 8 x 7 nets for one 12 x 8).
+const FAN_FORMS = ['broad', 'tall', 'broad', 'twin', 'young', 'broad', 'tall', 'twin'];
+function fanUnit(b, rng, seed, h, W, o) {
+  const dead = o.dead || 0, dk = (y) => (y < dead ? 0.42 : 1);
   branchesInto(b, rng, {
-    depth: 2 + Math.floor(rng() * 2), len: h * (0.26 + rng() * 0.16), rad: h * 0.026, radial: 3, segs: 2, kids: [1, 3], spread: 0.4 + rng() * 0.45, up: 0.1 + rng() * 0.2, wiggle: 0.3 + rng() * 0.3,
+    depth: o.depth, len: h * o.len, rad: h * 0.026 * (o.radK || 1), radial: 3, segs: 2, kids: o.kids, spread: o.spread, up: o.up, wiggle: 0.3 + rng() * 0.3,
     lenK: 0.78, radK: 0.72, tipK: 0.5, childAt: [0.55, 1], plane: true, curve: 0.08, childRad: 0.9,
-    paint(level, v, x, y, z, o) { const t = sat(y / h); o[3] = o[4] = o[5] = 0.55 + 0.45 * t; o[6] = 0.1 * h * Math.pow(t, 1.5); o[7] = 0; },
+    paint(level, v, x, y, z, q) { const t = sat(y / h); q[3] = q[4] = q[5] = (0.55 + 0.45 * t) * dk(y); q[6] = 0.1 * h * Math.pow(t, 1.5); q[7] = 0; },
   });
-  // lattice sheet (style 4 => netted by the shader), fan outline with irregular rim
-  const W = h * (0.55 + 0.15 * rng());
-  b.grid(12, 8, (u, v, i, j, o) => {
-    const a = (u - 0.5) * (1.6 + (seed % 5) * 0.25), rim = 1 + 0.18 * Math.sin(u * (11 + seed % 9) + seed) + 0.12 * Math.sin(u * 5 + seed * 3);
+  // lattice sheet, fan outline with an irregular rim
+  const v0 = b.vc, i0 = b.I.length, cut = [], span = o.span, tear = o.tear;
+  b.grid(o.nu, o.nv, (u, v, i, j, q) => {
+    const rk = o.rimK ?? 1, a = (u - 0.5) * span, rim = 1 + rk * (0.07 * Math.sin(u * (11 + seed % 9) + seed) + 0.14 * Math.sin(u * 5 + seed * 3) + 0.07 * Math.sin(u * 2.3 + seed * 5));
     const r = h * 0.12 + v * (h * 0.95 - h * 0.12) * rim;
     const x = Math.sin(a) * r * (W / h) * 1.15, y = Math.cos(a) * r * 0.95 + h * 0.05;
-    o[0] = x; o[1] = y; o[2] = 0.08 * x * x + 0.01 * Math.sin(x * 9 + y * 7);
-    const t = sat(y / h); o[3] = o[4] = o[5] = 0.6 + 0.45 * t; o[6] = 0.1 * h * Math.pow(t, 1.5); o[7] = 4;
+    q[0] = x; q[1] = y; q[2] = 0.08 * x * x + 0.01 * Math.sin(x * 9 + y * 7);
+    const t = sat(y / h); q[3] = q[4] = q[5] = (0.6 + 0.45 * t) * dk(y) * (o.thin ? 0.85 : 1); q[6] = 0.1 * h * Math.pow(t, 1.5); q[7] = 4;
+    cut.push(tear ? Math.abs(u - tear[0]) < tear[1] * (0.6 + 0.4 * v) && v > tear[2] : false);
   });
-  return b.build();
+  if (tear) cutTris(b, i0, v0, cut);
+}
+export function seaFan(seed, { h = 1.2, form = null } = {}) {
+  const b = new Builder(), rng = mulberry32(seed), f = form || FAN_FORMS[(seed * 7 + 3) % FAN_FORMS.length];
+  const dmg = rng(), sp0 = 1.6 + (seed % 5) * 0.25;
+  // damage: a torn sector (u centre, half width, from v) or a dead lower part (height fraction)
+  const tear = dmg < 0.2 ? [0.2 + rng() * 0.6, 0.1 + rng() * 0.12, 0.25 + rng() * 0.35] : null, dead = dmg > 0.8 ? (0.2 + rng() * 0.25) : 0;
+  const base = { depth: 2 + Math.floor(rng() * 2), len: 0.26 + rng() * 0.16, kids: [1, 3], spread: 0.4 + rng() * 0.45, up: 0.1 + rng() * 0.2, nu: 12, nv: 8, span: sp0, tear, dead: dead * h };
+  if (f === 'tall') { // a narrow upright paddle: a longer, straighter stalk and a slim net
+    fanUnit(b, rng, seed, h * 1.15, h * (0.45 + 0.1 * rng()), { ...base, kids: [1, 2], len: base.len * 1.25, spread: base.spread * 0.6, up: base.up + 0.1, span: 1.3 + 0.25 * rng(), rimK: 0.5, nu: 10, nv: 9, dead: dead * h * 1.15 });
+  } else if (f === 'young') { // a recruit: a few open branches, a sparse little net
+    const hy = h * (0.45 + 0.15 * rng());
+    fanUnit(b, rng, seed, hy, hy * (0.6 + 0.2 * rng()), { ...base, depth: 1 + Math.floor(rng() * 2), kids: [1, 2], nu: 8, nv: 5, span: sp0 * 0.9, thin: true, tear: null, dead: 0 });
+  } else if (f === 'twin') { // the stalk forks low: two smaller fans side by side at an angle
+    const stalk = h * (0.08 + 0.06 * rng());
+    b.tube([[0, 0, 0], [0, stalk, 0]], [h * 0.03, h * 0.026], 3, (v, a, x, y, z, q) => { q[3] = q[4] = q[5] = 0.55 * (dead ? 0.42 : 1); q[6] = 0; q[7] = 0; });
+    for (let k = 0; k < 2; k++) {
+      const v0 = b.vc, hk = h * (k ? 0.62 + 0.15 * rng() : 0.78 + 0.12 * rng()), ang = (k ? -1 : 1) * (0.28 + 0.2 * rng()), yaw = (k ? 1 : -1) * (0.25 + 0.35 * rng());
+      fanUnit(b, rng, seed + k * 31, hk, hk * (0.5 + 0.15 * rng()), { ...base, depth: 2, kids: k ? [1, 2] : [1, 3], nu: 8, nv: 7, span: sp0 * 0.85, tear: k ? null : tear, dead: dead * hk });
+      // lean the fan out from the fork (about z, in its own plane) and turn it a little out of the other's plane
+      const ca = Math.cos(ang), sa = Math.sin(ang), cy = Math.cos(yaw), sy = Math.sin(yaw);
+      b.xform(v0, [cy * ca, -cy * sa, sy, sa, ca, 0, -sy * ca, sy * sa, cy], 0, stalk, 0);
+    }
+  } else {
+    fanUnit(b, rng, seed, h, h * (0.55 + 0.15 * rng()), base);
+  }
+  const t = b.build();
+  t.form = f;
+  return t;
 }
 
-export function seaWhips(seed, { n = 5, h = 1.4 } = {}) {
-  const b = new Builder(), rng = mulberry32(seed);
-  for (let k = 0; k < n; k++) {
-    const L = h * (0.3 + 0.9 * rng()), a = rng() * TAU, lean = 0.05 + rng() * 0.5;
-    let d = norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), p = [(rng() - 0.5) * 0.06, 0, (rng() - 0.5) * 0.06];
-    const pts = [p], radii = [0.016];
-    for (let i = 1; i <= 7; i++) {
-      d = norm([d[0] + Math.cos(a) * 0.05, d[1], d[2] + Math.sin(a) * 0.05]);
-      p = [p[0] + d[0] * L / 7, p[1] + d[1] * L / 7, p[2] + d[2] * L / 7];
-      pts.push(p); radii.push(0.016 * (1 - i / 8.5));
+// Whip corals. Growth forms (by seed): 'whips' (a tuft of straight and leaning whips of mixed length), 'spiral' (wire
+// coral: one or two long whips coiling into a loose corkscrew in their upper part), 'forked' (a candelabra: whips
+// branching off a few short common stems) and 'stiff' (fewer, thicker, nearly upright rods). Any whip may be broken
+// off short (a blunt, darker stub) and a tuft carries young whips among the long ones. Same 8-point, 4-sided
+// tubes as before (the spiral's coil spends the points of the whips it replaces).
+const WHIP_FORMS = ['whips', 'spiral', 'forked', 'whips', 'stiff', 'forked', 'whips', 'spiral'];
+export function seaWhips(seed, { n = 5, h = 1.4, form = null } = {}) {
+  const b = new Builder(), rng = mulberry32(seed), f = form || WHIP_FORMS[(seed * 5 + 1) % WHIP_FORMS.length];
+  const whip = (p0, d0, L, r0, a, bend, broken, coil) => {
+    const segs = coil ? 13 : 7, pts = [p0], radii = [r0], len = broken ? L * (0.25 + 0.3 * rng()) : L;
+    let d = d0, p = p0;
+    for (let i = 1; i <= segs; i++) {
+      if (coil && i > segs * 0.35) { // helix about the whip's own axis
+        const ph = coil[0] + (i - segs * 0.35) * coil[1];
+        d = norm([Math.cos(ph) * coil[2] + d0[0] * 0.4, 0.75, Math.sin(ph) * coil[2] + d0[2] * 0.4]);
+      } else d = norm([d[0] + Math.cos(a) * bend, d[1], d[2] + Math.sin(a) * bend]);
+      p = [p[0] + d[0] * len / segs, p[1] + d[1] * len / segs, p[2] + d[2] * len / segs];
+      pts.push(p); radii.push(r0 * (1 - (broken ? 0.4 : 1) * i / (segs + 1.5)));
     }
-    b.tube(pts, radii, 4, (v, ang, x, y, z, o) => { o[3] = o[4] = o[5] = 0.7 + 0.4 * v; o[6] = 0.22 * L * v * v; o[7] = 0; }, { tip: true });
+    const dk = broken ? 0.55 : 1;
+    b.tube(pts, radii, 4, (v, ang, x, y, z, o) => { o[3] = o[4] = o[5] = (0.7 + 0.4 * v) * dk; o[6] = 0.22 * len * v * v; o[7] = 0; }, { tip: !broken, cap: broken });
+    return pts;
+  };
+  const brk = () => rng() < 0.12;
+  if (f === 'spiral') {
+    const m = 1 + (rng() < 0.4 ? 1 : 0);
+    for (let k = 0; k < m; k++) {
+      const a = rng() * TAU, lean = 0.05 + rng() * 0.15, L = h * (1.0 + 0.4 * rng());
+      whip([(rng() - 0.5) * 0.05, 0, (rng() - 0.5) * 0.05], norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), L, 0.013, a, 0.03, false, [rng() * TAU, 0.9 + rng() * 0.5, 0.45 + rng() * 0.25]);
+    }
+    for (let k = m * 2; k < n; k++) { // young whips at the foot
+      const a = rng() * TAU, lean = 0.1 + rng() * 0.4;
+      whip([(rng() - 0.5) * 0.08, 0, (rng() - 0.5) * 0.08], norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), h * (0.15 + 0.25 * rng()), 0.01, a, 0.05, false, null);
+    }
+  } else if (f === 'forked') {
+    const stems = Math.max(1, Math.round(n / 3));
+    let left = n;
+    for (let s = 0; s < stems && left > 0; s++) {
+      const a = rng() * TAU, lean = 0.05 + rng() * 0.3, sh = h * (0.12 + 0.12 * rng());
+      const st = whip([(rng() - 0.5) * 0.06, 0, (rng() - 0.5) * 0.06], norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), sh, 0.02, a, 0.02, false, null);
+      const top = st[st.length - 1];
+      for (let k = 0, m = Math.min(left, 2 + (rng() < 0.5 ? 1 : 0)); k < m; k++, left--) { // the branches turn up from the fork
+        const a2 = a + (k - (m - 1) / 2) * (0.9 + 0.5 * rng()), sp = 0.35 + rng() * 0.35;
+        whip(top, norm([Math.cos(a2) * sp, 1, Math.sin(a2) * sp]), h * (0.45 + 0.6 * rng()), 0.014, a2, 0.03, brk(), null);
+      }
+    }
+  } else {
+    const stiff = f === 'stiff', m = stiff ? Math.max(1, Math.ceil(n * 0.6)) : n;
+    for (let k = 0; k < m; k++) {
+      const young = !stiff && k > 0 && rng() < 0.3;
+      const L = h * (young ? 0.15 + 0.25 * rng() : stiff ? 0.6 + 0.6 * rng() : 0.3 + 0.9 * rng()), a = rng() * TAU, lean = stiff ? 0.02 + rng() * 0.12 : 0.05 + rng() * 0.5;
+      whip([(rng() - 0.5) * 0.06, 0, (rng() - 0.5) * 0.06], norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), L, stiff ? 0.022 : young ? 0.011 : 0.016, a, stiff ? 0.015 : 0.05, !young && brk(), null);
+    }
   }
-  return b.build();
+  const t = b.build();
+  t.form = f;
+  return t;
 }
 
 export function musselBed(seed, { n = 55, r = 0.6, col = [0.08, 0.085, 0.12], edge = [0.35, 0.28, 0.15], len = 0.07 } = {}) {
