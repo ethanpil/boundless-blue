@@ -1,5 +1,5 @@
 // Rig Reef moments (zones/rigreef.js set pieces; see index.js for what a scene module provides):
-//   cormorants  the birds wait on the surface beside an outer leg until the craft comes within ~45 m, then dive in a
+//   cormorants  the birds wait on the surface beside an outer leg until the craft comes within ~65 m, then dive in a
 //               tight spiral down round the leg to the lowest brace or the shell mound, hunt there for a few
 //               seconds and spiral back up to breathe; the camera glances at the dive when nothing else has it
 //   sealions    sea lions looping round the open water between jackets climb and dive as they circle
@@ -22,9 +22,9 @@ export default function scene(dir) {
       if (O.ph === 0) { // resting on the surface, paddling round
         O.y += (-0.45 - O.y) * Math.min(1, dt);
         e.age = Math.min(e.age, 1); // (the route's time limit counts from the dive)
-        if (ds < 45 || O.t > 90) { O.ph = 1; O.t = 0; O.T = 1e9; }
+        if (ds < 65 || O.t > 90) { O.ph = 1; O.t = 0; O.T = 1e9; }
       } else if (O.ph === 1) { // the dive: about 1.1 m/s down the spiral
-        O.y = Math.max(O.yLo, O.y - dt * (0.6 + Math.min(0.5, O.t * 0.25)));
+        O.y = Math.max(O.yLo, O.y - dt * (0.7 + Math.min(0.6, O.t * 0.3)));
         if (O.y <= O.yLo + 0.01) { O.ph = 2; O.t = 0; }
       } else if (O.ph === 2) { // hunting along the bottom of the leg
         O.y = O.yLo + 0.4 * Math.sin(O.t * 1.3);
@@ -66,7 +66,15 @@ export default function scene(dir) {
       const c = dir._c, env = sys.env;
       if (!c || !env || !env.pois || !POI[kind]) return false;
       found = env.pois.query(c.s + 15, c.s + 140, found);
-      for (const p of found) if (p.type === POI[kind] && dir.setPiece(p, c)) return true;
+      for (const p of found) {
+        if (p.type !== POI[kind]) continue;
+        // (one the director's POI tick has already played is skipped; the one played here is marked done for it)
+        if (!dir.poiDone) dir.poiDone = new Map();
+        const key = p.type + ':' + Math.round(p.x) + ':' + Math.round(p.s);
+        if (dir.poiDone.has(key)) continue;
+        dir.poiDone.set(key, p.s);
+        if (dir.setPiece(p, c)) return true;
+      }
       return false;
     },
     reset() { look = null; lookT = 0; nextLook = 0; cam.w = 0; cam.wT = 0; cam.gaze = false; cam.speed = 1; },

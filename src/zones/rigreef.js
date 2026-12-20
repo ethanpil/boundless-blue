@@ -166,9 +166,9 @@ export const zone = {
   // schools all round: blacksmith and señoritas around the legs, the silvery jack mackerel milling between them,
   // garibaldi on the legs, rockfish under the braces, sea lions passing and playing, sheephead and kelp bass
   table: { cover: 6, target: 24, lat: 26, list: [
-    ['blacksmith', 8, 16], ['senorita', 6, 22], ['jackMackerel', 5, 30], ['jackRun', 3.5, 45], ['garibaldi', 6, 20], ['kelpRockfish', 3, 40],
+    ['blacksmith', 8, 16], ['senorita', 6, 22], ['jackMackerel', 5, 30], ['jackRun', 2.5, 60], ['garibaldi', 6, 20], ['kelpRockfish', 3, 40],
     ['vermilionRockfish', 3.5, 40], ['copperRockfish', 2.5, 50], ['bocaccio', 2.5, 55], ['sheephead', 3, 45], ['kelpBass', 3, 45], ['opaleye', 2.5, 50],
-    ['halfmoon', 3, 45], ['rigSeaLion', 5, 30], ['cormorant', 2.5, 60], ['giantSeaBass', 1.2, 160], ['batRay', 1, 140], ['sardine', 2, 90],
+    ['halfmoon', 3, 45], ['rigSeaLion', 5, 30], ['cormorant', 2.5, 60], ['giantSeaBass', 1.2, 160], ['batRay', 1, 140], ['sardine', 1, 120],
     ['seaNettle', 1.5, 100], ['moonJelly', 1.2, 120], ['rockCrab', 1.5, 70],
   ], night: [['kelpRockfish', 3, 40], ['vermilionRockfish', 3, 40], ['bocaccio', 2, 60], ['batRay', 1.5, 100], ['seaNettle', 2, 80],
     ['moonJelly', 1.5, 90], ['octopus', 2, 80], ['reefSquid', 2, 80], ['rockCrab', 2.5, 50], ['harbourSeal', 1, 150]],
@@ -189,7 +189,7 @@ export const zone = {
     const { K, rock: r, T } = kit, R = T.rig;
     if (!R) return null;
     const shell = kit.tinted([[0.75, 0.74, 0.72], [0.62, 0.62, 0.64], [0.7, 0.66, 0.6]], 0.08);
-    return { capK: 0.7, in: [10, 22], cell: 7, dens: 1.3, floor: 0.45, maxSlope: 0.5,
+    return { capK: 0.6, in: [10, 22], cell: 7, dens: 1.3, floor: 0.45, maxSlope: 0.5,
       far: [K(2, R.pile, [1, 1.3], { fit: 0.97, upright: true, big: 3 }), K(2, R.mound, [1.2, 2.2], { tint: shell }), K(1.5, r.outcrop, [0.8, 1.4], { tint: shell })],
       kinds: [
         K(3, R.mound, [0.7, 1.6], { tint: shell, n: [1, 2] }), K(2, R.clump, [0.8, 1.5], { n: [1, 3], cr: 3 }), K(1.5, R.debris, [0.8, 1.3], { n: [1, 2] }),

@@ -3,7 +3,7 @@
 // with the rig's own crowd: a big silvery school of jack mackerel milling between the legs, rockfish under the braces
 // (vermilion, copper, bocaccio), halfmoon, red rock crabs on the shell mounds, California sea lions that play round the
 // jacket, and cormorants that dive from the surface down along the legs, driven by both feet.
-// No new body plan file: the cormorant is a fish-plan body (a slim neck, a long hooked bill, a stiff wedge tail) with
+// No new body plan file: the cormorant is a fish-plan body (a slim neck, a long slim bill, a stiff flat tail) with
 // its webbed feet as flippers at the hips (motion mode 3: both feet kick together, as cormorants swim).
 export default function pack(kit) {
   const { merge, fish, C, ST, SHOAL, SCHOOL, SOLO, HOVER, S } = kit;
@@ -20,12 +20,11 @@ export default function pack(kit) {
         [0, 0.004, 0.006, 0.009, 0.02, 0.024, 0.016, 0.017, 0.026, 0.045, 0.058, 0.056, 0.042, 0.026, 0],
         [0, 0.003, 0.005, 0.007, 0.015, 0.018, 0.015, 0.016, 0.026, 0.045, 0.058, 0.054, 0.036, 0.018, 0],
         [0, 0.003, 0.005, 0.007, 0.018, 0.022, 0.015, 0.016, 0.028, 0.05, 0.064, 0.06, 0.044, 0.028, 0]), parts: [[0, 0.085, 9]], n: 2.0 },
-      fins: { dorsal: null, anal: null, pelv: null,
-        // folded wings: long, flat along the flanks (PAIRED: they barely move)
-        pect: { t: 0.33, span: 0.12, a: 0.1, aSpan: 0, h: 0.3, dip: 0.05, sweep: 6, shape: 'paddle', thick: 0.05, inset: 0.97 },
+      fins: { dorsal: null, anal: null, pelv: null, pect: null, // (the wings are folded flat into the body)
         // the webbed feet at the hips: both kick together (FLIPPER parts stroke in mode 3)
-        flip: { t: 0.76, span: 0.03, a: -0.9, h: 0.15, dip: 0.6, sweep: 2.2, shape: 'paddle', thick: 0.05, part: 7 },
-        caudal: { shape: 'pointed', size: 0.13 } },
+        flip: { t: 0.75, span: 0.05, a: -0.9, h: 0.14, dip: 0.6, sweep: 2.2, shape: 'paddle', thick: 0.05, part: 7 },
+        // a stiff tail fanned flat
+        caudal: { shape: 'pointed', size: 0.13, horiz: true, thick: 0.03 } },
       eye: { t: 0.105, v: 0.35, r: 0.007 },
       col: C(0x16171a, 0x2a2622, 0xb89a70, 0x121316, 0, 0x3a3836), pat: [8, 0.1, 0.03], cs: [0.25, 0.9], sheen: 0.35, rough: 0.4, iris: 0.8, finEdge: 0,
       mot: { mode: 3, amp: 0.8, beat: 1.6, idle: 0.6 },

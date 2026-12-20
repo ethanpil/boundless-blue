@@ -124,7 +124,7 @@ function member(b, A, B, r, rad, dy, k, spots, spotEvery, yOf) {
   return L0;
 }
 const DET = { low: { rad: 8, dy: 1.5, brad: 6, bdy: 2.6 }, medium: { rad: 10, dy: 1.0, brad: 7, bdy: 1.8 },
-  high: { rad: 13, dy: 0.7, brad: 8, bdy: 1.25 }, ultra: { rad: 15, dy: 0.55, brad: 9, bdy: 1.0 } };
+  high: { rad: 11, dy: 0.9, brad: 8, bdy: 1.4 }, ultra: { rad: 14, dy: 0.65, brad: 9, bdy: 1.1 } };
 const YID = (p) => p[1];
 const LEGB = [-20, -26, -32, -38, -46]; // bottom depths of the leg templates
 const LEGS = new Map(), BRACES = new Map();
@@ -442,8 +442,9 @@ function* layoutA(ctx) {
     }
     // the silvery school milling in the aisle above the route
     pois.push({ type: 'rig-mill', x: J.ax, y: Math.min(pyc + 2.5, E.yT - 2), s: J.sc + J.span * 0.5, r: J.w, data: { name: 'Rig' } });
-    // cormorants: a dive at an outer corner leg (on the far side of the corner from the braces)
-    const cc = rng() < 0.5 ? 0 : J.ncol - 1, rc = 2;
+    // cormorants: a dive at an outer corner of the aisle row away from the conductor bay (outside the corner, where
+    // no brace runs: open water on two sides), 8-11 m from the route
+    const cc = rng() < 0.5 ? 0 : J.ncol - 1, rc = J.side < 0 ? 1 : 0;
     if (E.ok.get(cc * 4 + rc)) {
       legAt(J, cc, rc, -6, _p);
       const du = Math.sign(rowU(J, rc)), dt = Math.sign(colT(J, cc)) || 1, D = J.legR + 2.4;
@@ -480,12 +481,12 @@ function* layoutB(ctx) {
   if (!g0) return null;
   init(ctx.tier);
   const lk = lowK(ctx), bk = budgetK(ctx, KEY), pc = pathCache(ctx), fs = nbFloor(ctx), rng = chunkRng(ctx, 0x51a2), low = ctx.tier === 'low';
-  const mk = ctx.tier === 'medium' ? 0.7 : 1;
+  const mk = ctx.tier === 'medium' ? 0.6 : ctx.tier === 'low' ? 1 : 0.55;
   const sw = new Batch(MAT.sway, 90000 * bk * lk); sw.lod = 'near'; sw.soft = true;
   const st = new Batch(MAT.static, 70000 * bk * lk); st.lod = 'near';
   const pk = Math.abs((ctx.s0 / 64) | 0);
-  const mus = new IBatch(G.mussel[pk % 3], MAT.static, low ? 250 : 600, 'near');
-  const stars = new IBatch(G.bat[pk % 3], MAT.static, 260, 'near');
+  const mus = new IBatch(G.mussel[pk % 3], MAT.static, low ? 150 : 320, 'near');
+  const stars = new IBatch(G.bat[pk % 3], MAT.static, low ? 90 : 160, 'near');
   const BAT = [L(0xe0462a), L(0xf09030), L(0x8a4aa8), L(0xd8c040), L(0xd03050), L(0x5a7ad0)], SPINED = [L(0xd88a8a), L(0xc87a6a)], SUN = [L(0xf07a3a), L(0xb85ab8), L(0xe0a040)];
   const METR = [[1, 1, 1], [1.02, 0.95, 0.86], [1.05, 0.82, 0.62], [0.95, 0.95, 0.97]];
   const STRAW = C.straw.map((c) => [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2]);
@@ -536,7 +537,7 @@ function* layoutB(ctx) {
         else onSteel(it, stars, stars.tpl, R, 0.12 + rng() * 0.08, x, y, s, n, pick(rng, BAT), 1, 0.015);
         continue;
       }
-      if (u < 0.5) { // plumose anemones in clusters of one to five
+      if (u < 0.4) { // plumose anemones in clusters of one to five
         const m = 1 + ((rng() * (near ? 5 : 3)) | 0), ref = mix3(n, [0, 1, 0], 0.25);
         for (let j = 0; j < m; j++) {
           const sc = (0.8 + rng() * 1.0) * (d > 15 ? 1.15 : 0.9), R = upTo(ref, rng() * TAU), jx = (rng() - 0.5) * 0.3, jy = (rng() - 0.5) * 0.3;
@@ -544,8 +545,8 @@ function* layoutB(ctx) {
           const ox = jx * (1 - Math.abs(n[0])), oy = jy * (1 - Math.abs(n[1])), oz = (jx + jy) * 0.5 * (1 - Math.abs(n[2]));
           onSteel(it, sw, pick(rng, G.metr), R, sc, x + ox, y + oy, s - oz, n, pick(rng, METR), sc, 0.03);
         }
-      } else if (u < 0.78) { // a strawberry anemone patch
-        onSteel(it, st, pick(rng, G.straw), upTo(n, rng() * TAU), 0.7 + rng() * 0.6, x, y, s, n, pick(rng, STRAW), 0, 0.012);
+      } else if (u < 0.82) { // a strawberry anemone patch
+        onSteel(it, st, pick(rng, G.straw), upTo(n, rng() * TAU), 0.7 + rng() * 0.7, x, y, s, n, pick(rng, STRAW), 0, 0.012);
       } else if (u < 0.9) { // sponge
         onSteel(it, st, pick(rng, G.sponge), upTo(n, rng() * TAU), 0.8 + rng() * 0.6, x, y, s, n, pick(rng, SPON), 0, 0.012);
       } else { // a sea star
