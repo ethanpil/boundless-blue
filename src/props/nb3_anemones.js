@@ -72,8 +72,10 @@ export function* magnificent(seed, { R = 0.3, col = [0.5, 0.05, 0.3], tent = [0.
   // (few, deep folds made kite-shaped discs: more, gentler folds keep the outline round but wavy)
   const folds = 4 + ((rng() * 4) | 0), ruf = 9 + ((rng() * 6) | 0), fph = rng() * TAU, rph = rng() * TAU;
   const fA = 0.035 + rng() * 0.045, rA = (lite === 2 ? 0.012 : 0.025) + rng() * 0.015, wav = 0.04 + rng() * 0.06, rW = lite === 2 ? 0.2 : 0.6;
-  const rimR = (a) => R * (1 + fA * Math.sin(a * folds + fph) + rA * Math.sin(a * ruf + rph));
-  const yD = (r, a) => { const q = r / R; return H + R * (q * q * wav * (Math.sin(a * folds + fph + 1.3) + rW * Math.sin(a * ruf + rph + 0.7)) - 0.06 * (1 - q)); };
+  // an oval disc (squeezed between rocks, or stretched toward the light) and a tilt of the disc toward one side
+  const ell = rng() < 0.45 ? 0.08 + 0.12 * rng() : 0, ea = rng() * TAU, tl = rng() < 0.4 ? 0.05 + 0.08 * rng() : 0;
+  const rimR = (a) => R * (1 + fA * Math.sin(a * folds + fph) + rA * Math.sin(a * ruf + rph) + ell * Math.cos(2 * (a - ea)));
+  const yD = (r, a) => { const q = r / R; return H + R * (q * q * wav * (Math.sin(a * folds + fph + 1.3) + rW * Math.sin(a * ruf + rph + 0.7)) - 0.06 * (1 - q) + tl * q * Math.cos(a - ea)); };
   // (the lite piles are a rounded mound of real height: a flat plateau read as a tilted slab from afar)
   const pile = lite || lo; // impostor finger pile instead of the inner carpet of real fingers
   const nu = lite === 2 ? 12 : lite ? 20 : lo ? 30 : 40, Lb = 0.05 + 0.15 * R, hD = pile ? Lb * 1.1 + R * 0.12 : Lb * 0.65;
@@ -115,7 +117,7 @@ export function* magnificent(seed, { R = 0.3, col = [0.5, 0.05, 0.3], tent = [0.
   const t = foot(b.build(), R * 0.5);
   t.label = 'Magnificent sea anemone';
   t.fact = 'A magnificent sea anemone can spread a metre across, and clownfish and shrimp live among its tentacles.';
-  t.solid = false; t.nbR = R * (1 + fA + rA) + Lb * 0.6; t.nbTop = H + Math.max(0.6 * Lb, pile ? hD * 0.95 : 0); // the fringe reaches past the rim
+  t.solid = false; t.nbR = R * (1 + fA + rA + ell) + Lb * 0.6; t.nbTop = H + R * tl + Math.max(0.6 * Lb, pile ? hD * 0.95 : 0); // the fringe reaches past the rim
   return t;
 }
 // A magnificent anemone balled up (in strong current, at dusk, when disturbed): the disc folds inside and

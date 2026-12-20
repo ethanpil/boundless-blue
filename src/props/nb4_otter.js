@@ -17,6 +17,7 @@ import { NB3, Space } from './nb3_common.js';
 import { rockJob, drain, tiered } from './rock_recipes.js';
 import { IBatch, iput, rr, pick, chunkRng, L, once, segSeed, q01, NB4, grips, pressOn, gridded, warmTpl } from './nb4_common.js';
 import { mulberry32 } from '../noise.js';
+import { kelpJuvenile } from './kelp.js';
 
 const KEY = 'otterkelp';
 const O = {};
@@ -72,7 +73,9 @@ function holdfast(b, rng, seed, R, H, col, n, lo) {
 function reachLow(t, H) { let r = 0; for (let i = 0; i < t.vc; i++) if (t.pos[i * 3 + 1] < H * 0.8) r = Math.max(r, Math.hypot(t.pos[i * 3], t.pos[i * 3 + 2])); return r; }
 
 // Giant kelp (Macrocystis pyrifera), height H to the surface. cur: the current's heading (canopy streams that way).
-export function* giantKelp(seed, H, { tier = 'high', far = false, cur = 0 } = {}) {
+// storm: torn by a winter swell: most stipes snapped part way (blunt ends, stripped below the break), the first one
+// still reaching the surface (the plant keeps its height).
+export function* giantKelp(seed, H, { tier = 'high', far = false, cur = 0, storm = false } = {}) {
   const b = new Builder(), rng = mulberry32(seed * 7717 + 3), lo = tier === 'low' || far;
   const age = rng(), amp = 0.75 * Math.min(1, H / 10) + 0.2, swAt = (y) => amp * Math.pow(sat(y / H), 1.3);
   const hue = [0.88 + rng() * 0.24, 0.86 + rng() * 0.24, 0.7 + rng() * 0.5];
@@ -81,7 +84,8 @@ export function* giantKelp(seed, H, { tier = 'high', far = false, cur = 0 } = {}
   const nSt = lo ? 2 + ((rng() * 3) | 0) : 3 + ((rng() * (1.5 + age * 5)) | 0);
   let nbl = 0;
   for (let k = 0; k < nSt; k++) {
-    const reach = rng() < 0.15 + 0.35 * (1 - age) ? 0.35 + rng() * 0.5 : 1; // young stipes stop short
+    const snap = storm && k > 0 && rng() < 0.7;
+    const reach = snap ? 0.2 + rng() * 0.5 : rng() < 0.15 + 0.35 * (1 - age) ? 0.35 + rng() * 0.5 : 1; // young stipes stop short
     const top = reach < 1 ? H * reach : H - 0.04 - rng() * 0.08;
     const la = rng() * TAU, lean = rng() * 0.12, cf = 0.25 + rng() * 0.5, ca = 0.05 + rng() * 0.22, ph1 = rng() * 10, ph2 = rng() * 10;
     let p = [(rng() - 0.5) * hr * 0.8, hh * 0.6, (rng() - 0.5) * hr * 0.8];
@@ -97,9 +101,9 @@ export function* giantKelp(seed, H, { tier = 'high', far = false, cur = 0 } = {}
       for (let i = 1; i <= nc; i++) { p = [p[0] + Math.cos(a) * lc / nc + (rng() - 0.5) * 0.3, top + 0.03 * Math.sin(i * 1.7 + ph1), p[2] + Math.sin(a) * lc / nc + (rng() - 0.5) * 0.3]; pts.push(p); }
     }
     const r0 = (lo ? 0.03 : 0.014 + 0.008 * age) * (0.85 + 0.3 * rng());
-    b.tube(pts, pts.map((q, i) => r0 * (1 - 0.35 * i / pts.length)), lo ? 3 : 4, (v, a, x, y, z, o) => {
+    b.tube(pts, pts.map((q, i) => r0 * (1 - (snap ? 0.12 : 0.35) * i / pts.length)), lo ? 3 : 4, (v, a, x, y, z, o) => {
       const c = 0.72 + 0.35 * sat(y / H); o[3] = STIPE[0] * c * hue[0]; o[4] = STIPE[1] * c * hue[1]; o[5] = STIPE[2] * c * hue[2]; o[6] = swAt(Math.min(y, H)); o[7] = 1;
-    });
+    }, { cap: snap });
     let acc = 0.3 + rng() * 0.4, az = rng() * TAU;
     for (let i = 1; i < pts.length; i++) {
       const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
@@ -111,6 +115,7 @@ export function* giantKelp(seed, H, { tier = 'high', far = false, cur = 0 } = {}
         az += Math.PI + (rng() - 0.5) * 1.2;
         if (rng() < 0.05 + 0.2 * age) continue; // a lost blade
         const t = rng(), q = [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t), lerp(pts[i - 1][2], pts[i][2], t)];
+        if (snap && q[1] > top - 0.8 && rng() < 0.8) continue; // stripped below the break
         const room = sat((H - 0.15 - q[1]) / 0.9), up = canopy ? -0.02 - rng() * 0.12 : (0.35 + rng() * 0.75) * room - 0.25 * (1 - room), d = nrm([Math.cos(az), up, Math.sin(az)]);
         const sw = swAt(Math.min(q[1], H)), bl = 0.028 + rng() * 0.02;
         if (!lo && nbl % 2 === 0) bladder(b, [q[0] + d[0] * 0.03, q[1] + d[1] * 0.03, q[2] + d[2] * 0.03], bl, [STIPE[0] * 1.6, STIPE[1] * 1.55, STIPE[2] * 1.3], sw);
@@ -127,7 +132,7 @@ export function* giantKelp(seed, H, { tier = 'high', far = false, cur = 0 } = {}
   // the canopy must stay at the surface: nothing above H
   if (t.maxY > H + 0.02) { const k = H / t.maxY; for (let i = 1; i < t.pos.length; i += 3) if (t.pos[i] > H * 0.9) t.pos[i] = H * 0.9 + (t.pos[i] - H * 0.9) * k; t.maxY = H; t.box[4] = H; }
   lab(t, 'Giant kelp', KELP_FACTS[seed % 3]);
-  t.solid = false; t.nbH = H; t.rLow = reachLow(t, H);
+  t.solid = false; t.nbH = H; t.rLow = reachLow(t, H); if (storm) t.storm = true;
   return t;
 }
 
@@ -275,6 +280,7 @@ export function initOtter(tier) {
   O.slab = [drain(rockJob(tiered(OK_SLAB[0], tier), 4360))];
   O.field = [0, 1, 2].map((i) => drain(rockJob(OK_COBBLE[i], 4365 + i)));
   for (const t of O.slab) warmTpl(t, SLAB_QY);
+  O.juv = [0.4, 0.6, 0.9, 1.3, 1.8].map((H, i) => kelpJuvenile(4520 + i * 13, H)); // young giant kelp on the floor
   O.palm = [0, 1, 2].map((i) => lab(seaPalm(4490 + i), 'Stalked kelp (Pterygophora)', 'This understory kelp stands on a woody stalk and can live for more than 20 years, growing a ring a year like a tree.'));
   O.cobble = [0, 1, 2].map((i) => { const t = pebblePatch(4495 + i, { n: 9 + i * 4, r: 0.55 + i * 0.15, size: 0.11 + i * 0.03, flat: 0.55, col: [0.5, 0.48, 0.45], growth: 0.8, mode: 6.3 + i * 0.2 }); t.solid = false; return lab(t, 'Cobbles', 'Storm waves roll cobbles smooth; on a rocky reef every stone carries its own crust of life.'); });
   O.hash = [0, 1].map((i) => { const t = pebblePatch(4480 + i, { n: 20, r: 0.45, size: 0.035, flat: 0.25, col: [0.9, 0.86, 0.8], growth: 0, mode: 2 }); t.solid = false; return lab(t, 'Shell hash', 'Broken shells of mussels, snails and urchins, sorted by the surge into pale drifts.'); });
@@ -282,7 +288,7 @@ export function initOtter(tier) {
 }
 export function otterProviders(provide) {
   // kelp plants per segment at heights spread over the depths the segment's floor offers (2.6-11 m)
-  provide(KEY, 'nb4okKelp', 10, (seg, k, tier) => giantKelp(segSeed(seg, k, 0x2545f491), 2.6 + k * 0.95 + q01(seg.seed, k) * 0.5, { tier, cur: recipeOf(seg).cur }), 2);
+  provide(KEY, 'nb4okKelp', 10, (seg, k, tier) => giantKelp(segSeed(seg, k, 0x2545f491), 2.6 + k * 0.95 + q01(seg.seed, k) * 0.5, { tier, cur: recipeOf(seg).cur, storm: q01(seg.seed, k + 17) < 0.2 }), 2);
   provide(KEY, 'nb4okKelpFar', 6, (seg, k, tier) => giantKelp(segSeed(seg, k, 0x3c6ef372), 2.6 + k * 1.6 + q01(seg.seed, k + 5) * 0.6, { tier, far: true, cur: recipeOf(seg).cur }), 2);
   provide(KEY, 'nb4okBull', 6, (seg, k, tier) => bullKelp(segSeed(seg, k, 0x6c078965), 2.6 + k * 1.5 + q01(seg.seed, k + 3) * 0.8, { tier, cur: recipeOf(seg).cur }), 2);
   provide(KEY, 'nb4okRock', 8, (seg, k, tier) => gridded(rockJob(tiered(OK_ROCKS[(k + (seg.seed >>> 5)) % OK_ROCKS.length], tier), segSeed(seg, k, 0x7feb352d))), 2);
@@ -566,7 +572,8 @@ export function* layoutOkB(ctx) {
     const e = u < 0.24 ? { t: O.star, sc: [0.12, 0.18], b: st, col: OCHRE, fa: 1 } : u < 0.36 ? { t: O.turf, sc: [0.8, 1.6], b: sw, col: [[0.9, 0.5, 0.6], [0.75, 0.42, 0.55], [0.85, 0.55, 0.45]], fa: 0.6 }
       : u < 0.52 ? { t: O.hash, sc: [0.8, 1.5], b: st, col: [[1, 1, 1], [0.95, 0.92, 0.85]], fa: 1 } : u < 0.62 ? { t: O.drift, sc: [0.8, 1.4], b: sw, col: [[1, 1, 1], [0.9, 0.95, 0.85]], fa: 0, drape: true }
         : u < 0.8 ? { t: O.cobble, sc: [0.8, 1.6], b: st, col: [[0.95, 0.92, 0.9], [0.85, 0.85, 0.88], [1.0, 0.9, 0.85]], fa: 1 }
-          : u < 0.95 ? { t: poolOf(g, 'nb4okPalm', O.palm, 2), sc: [0.7, 1.3], b: sw, col: [[1, 1, 1], [1.1, 0.95, 0.8], [0.9, 1.0, 0.85]], fa: 1, tall: true }
+          : u < 0.89 ? { t: poolOf(g, 'nb4okPalm', O.palm, 2), sc: [0.7, 1.3], b: sw, col: [[1, 1, 1], [1.1, 0.95, 0.8], [0.9, 1.0, 0.85]], fa: 1, tall: true }
+            : u < 0.95 ? { t: O.juv, sc: [0.75, 1.3], b: sw, col: [[1, 1, 1], [1.05, 1.0, 0.85], [0.92, 1.0, 1.05]], fa: 1, tall: true }
             : { t: O.abalone, sc: [0.85, 1.15], b: st, col: [[1, 1, 1]], fa: 1 };
     const tpl = pick(rng, e.t), sc = rr(rng, e.sc[0], e.sc[1]), r = (tpl.nbR || tpl.r) * sc;
     if (!sp.free(x, s, r, 0.05)) continue;

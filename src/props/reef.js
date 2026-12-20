@@ -38,14 +38,24 @@ function elkhorn(seed) {
   const t = b.build(); t.label = 'Elkhorn coral'; return t;
 }
 
+// Finger coral (Porites). Growth forms (by seed): 'clump' (a rounded clump of fingers), 'columns' (fewer, fatter,
+// taller columns), 'mat' (a wide spread of short stubby fingers) and 'lobed' (fingers fused in twos and threes into
+// flattened lobes). Some clumps have died in the middle (a dark, turfed centre: the colony grows outward).
+const FINGER_FORMS = ['clump', 'columns', 'mat', 'clump', 'lobed'];
 function fingerCoral(seed) {
-  const b = new Builder(), rng = mulberry32(seed), n = 10 + Math.floor(rng() * 22), R = 0.18 + rng() * 0.2;
+  const b = new Builder(), rng = mulberry32(seed), f = FINGER_FORMS[(seed * 3 + 2) % FINGER_FORMS.length];
+  const col = f === 'columns', mat = f === 'mat', lob = f === 'lobed';
+  const n = col ? 6 + Math.floor(rng() * 8) : mat ? 18 + Math.floor(rng() * 16) : 10 + Math.floor(rng() * 22), R = (mat ? 0.3 : 0.18) + rng() * 0.2;
+  const hole = rng() < 0.25 ? 0.35 + rng() * 0.25 : -1;
   for (let k = 0; k < n; k++) {
-    const rr = R * Math.sqrt(rng()), a = rng() * TAU, h = (0.12 + rng() * 0.28) * (1 - 0.5 * rr / R), r = 0.022 + rng() * 0.018;
-    const x = Math.cos(a) * rr, z = Math.sin(a) * rr, lx = (rng() - 0.5) * 0.08, lz = (rng() - 0.5) * 0.08;
-    b.tube([[x, 0, z], [x + lx * 0.5, h * 0.5, z + lz * 0.5], [x + lx, h, z + lz]], [r * 1.1, r, r * 0.9], 5, (v, an, px, py, pz, o) => { o[3] = o[4] = o[5] = 0.55 + 0.55 * v; o[7] = 2; }, { tip: true });
+    const rr = R * Math.sqrt(rng()), a = rng() * TAU, r = (0.022 + rng() * 0.018) * (col ? 1.7 : lob ? 1.25 : 1);
+    const h = (col ? 0.25 + rng() * 0.35 : mat ? 0.06 + rng() * 0.12 : 0.12 + rng() * 0.28) * (1 - 0.5 * rr / R);
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr, lx = (rng() - 0.5) * 0.08, lz = (rng() - 0.5) * 0.08, dd = rr < hole * R ? 0.5 : 1;
+    const v0 = b.vc;
+    b.tube([[x, 0, z], [x + lx * 0.5, h * 0.5, z + lz * 0.5], [x + lx, h, z + lz]], [r * 1.1, r, r * 0.9], 5, (v, an, px, py, pz, o) => { o[3] = o[4] = o[5] = (0.55 + 0.55 * v) * dd; o[7] = 2; }, { tip: true });
+    if (lob) { const ca = Math.cos(a + 1.2), sa = Math.sin(a + 1.2); for (let i = v0; i < b.vc; i++) { const px = b.P[i * 3] - x, pz = b.P[i * 3 + 2] - z, w = px * ca + pz * sa; b.P[i * 3] += ca * w * 0.9; b.P[i * 3 + 2] += sa * w * 0.9; } } // flattened into a lobe
   }
-  const t = b.build(); t.label = 'Finger coral'; return t;
+  const t = b.build(); t.label = 'Finger coral'; t.form = f; return t;
 }
 
 function pillarCoral(seed) {
@@ -488,11 +498,19 @@ function knoll(sd, fam, lo = false) {
 // colonies (follows the floor vertex by vertex, so it never floats). It fills the bare floor between the
 // knolls where the camera looks steeply down, under and beside the path; the grooves keep their sand.
 const SAND = [0.71, 0.59, 0.36]; // the reef's sand (biomes.js, sRGB 0.86 0.79 0.63) in linear
+// Reef flat: a draped patch of cells, each its own cover: a living encrusting colony (raised a little, paler at its
+// growing margin), pink coralline crust (mottled), olive algal turf, pale rubble speckled with dark gaps, or a sand-filled
+// hollow. Cell borders are grooves (lower and darker), so the patch reads as a mosaic of crusts, not flat polygons.
+const PAVE_CCA = RL([[0.9, 0.44, 0.56], [0.8, 0.42, 0.62], [0.95, 0.56, 0.6], [0.72, 0.4, 0.48]]);
+const PAVE_RUB = [[0.78, 0.74, 0.66], [0.7, 0.68, 0.62], [0.82, 0.76, 0.64]];
 function pavement(sd) {
   const b = new Builder(), rng = mulberry32(sd * 3371 + 9), R0 = 2.0 + rng() * 0.8, el = 0.75 + rng() * 0.5;
-  const cells = Array.from({ length: 4 + Math.floor(rng() * 3) }, () => {
-    const a = rng() * TAU, q = Math.sqrt(rng()) * 0.8, live = rng() < 0.35;
-    return { x: Math.cos(a) * R0 * q * el, z: Math.sin(a) * R0 * q / el, live, col: live ? pickC(rng, MOSAIC) : pickC(rng, PAD) };
+  const lv = 0.2 + rng() * 0.3; // how much of this flat is alive
+  const cells = Array.from({ length: 5 + Math.floor(rng() * 4) }, () => {
+    const a = rng() * TAU, q = Math.sqrt(rng()) * 0.85, u = rng();
+    const kind = u < lv ? 'live' : u < lv + 0.25 ? 'cca' : u < lv + 0.5 ? 'turf' : u < lv + 0.68 ? 'rubble' : 'sand';
+    const col = kind === 'live' ? pickC(rng, MOSAIC) : kind === 'cca' ? pickC(rng, PAVE_CCA) : kind === 'turf' ? pickC(rng, PAD) : kind === 'rubble' ? pickC(rng, PAVE_RUB) : SAND;
+    return { x: Math.cos(a) * R0 * q * el, z: Math.sin(a) * R0 * q / el, kind, col, f: 3 + rng() * 5, k: rng() * 50, r: 0.5 + rng() * 0.6 };
   });
   // The outer band dips under the sand by a noisy amount (dLift below), so the visible outline is where the
   // relief crosses the floor: ragged, not the straight-edged polygon of the rim; the rim also fades to sand.
@@ -500,12 +518,23 @@ function pavement(sd) {
     const a = u * TAU, R = R0 * (1 + 0.3 * vn3(Math.cos(a) * 1.4, Math.sin(a) * 1.4, sd, sd) + 0.1 * Math.sin(a * 5 + sd)), x = Math.cos(a) * v * R * el, z = Math.sin(a) * v * R / el;
     o[0] = x; o[2] = z;
     const rim = sstep(0.55, 1, v) * (0.5 + 0.5 * vn3(x * 2.2, 3, z * 2.2, sd + 5));
-    o[1] = 0.012 + 0.05 * (1 - v * v) * (0.6 + 0.4 * vn3(x * 2.5, 0, z * 2.5, sd + 1)) + 0.015 * vn3(x * 7, 1, z * 7, sd + 2) - 0.09 * rim; // low lumpy relief
-    let best = cells[0], bd = 1e9;
-    for (const c of cells) { const d = Math.hypot(x - c.x, z - c.z) * (1 + 0.35 * vn3(x * 1.7, 0, z * 1.7, sd + 3)); if (d < bd) { bd = d; best = c; } }
-    const k = 0.75 + 0.25 * vn3(x * 3, 2, z * 3, sd + 4), f = 0.75 * sstep(0.6, 1, v);
-    for (let c = 0; c < 3; c++) o[3 + c] = lerp(best.col[c] * k, SAND[c], f);
-    o[6] = best.live ? 0 : 0.3; o[7] = 2;
+    // nearest and second-nearest cell (warped distances): the gap between them marks the borders
+    let best = cells[0], bd = 1e9, d2 = 1e9;
+    const wq = 1 + 0.35 * vn3(x * 1.7, 0, z * 1.7, sd + 3);
+    for (const c of cells) { const d = Math.hypot(x - c.x, z - c.z) * wq; if (d < bd) { d2 = bd; bd = d; best = c; } else if (d < d2) d2 = d; }
+    const edge = sstep(0.04, 0.3, d2 - bd); // 0 on a border, 1 inside a cell
+    const m = vn3(x * best.f + best.k, 2, z * best.f, sd + 4); // the cell's own mottle
+    let lift = 0, k = 0.8 + 0.2 * m, c0 = best.col, c1 = best.col;
+    if (best.kind === 'live') { // a low dome, paler and smoother at the growing margin
+      lift = 0.03 * edge * sstep(0, 0.7, d2 - bd); k = 0.85 + 0.12 * m + 0.25 * (1 - sstep(0.05, 0.35, d2 - bd)) * edge;
+    } else if (best.kind === 'cca') { k = 0.72 + 0.4 * sstep(-0.3, 0.5, m); lift = 0.008;
+    } else if (best.kind === 'turf') { k = 0.7 + 0.3 * m; c1 = [best.col[0] * 0.8, best.col[1] * 1.05, best.col[2] * 0.7]; lift = 0.004;
+    } else if (best.kind === 'rubble') { const sp = vn3(x * 9 + best.k, 4, z * 9, sd + 6); k = sp > 0.25 ? 0.55 : 0.95 + 0.1 * m; lift = 0.012 + 0.02 * Math.max(0, sp);
+    } else { lift = -0.025 * edge; k = 0.95 + 0.06 * m; } // sand settles in the hollows
+    o[1] = 0.012 + 0.05 * (1 - v * v) * (0.6 + 0.4 * vn3(x * 2.5, 0, z * 2.5, sd + 1)) + 0.015 * vn3(x * 7, 1, z * 7, sd + 2) - 0.09 * rim + lift - 0.015 * (1 - edge); // low lumpy relief, grooves at the borders
+    const g = 0.62 + 0.38 * edge, f = 0.75 * sstep(0.6, 1, v), w = 0.5 + 0.5 * m;
+    for (let c = 0; c < 3; c++) o[3 + c] = lerp(lerp(c0[c], c1[c], w) * k * g, SAND[c], f);
+    o[6] = best.kind === 'live' ? 0 : 0.3; o[7] = 2;
   }, { wrapU: true, flip: true });
   const t = b.build();
   t.drape = true; t.label = 'Reef flat'; t.dLift = -0.05;
@@ -597,9 +626,11 @@ export function initReef() {
   T.vase = R(6, vaseSponge);
   T.soft = R(14, (s) => softCoral(s, { h: 0.5 + (s % 4) * 0.18 }));
   T.leather = R(6, leatherCoral);
+  // anemones open, drawn in, long-armed or squeezed into a crevice
+  const AF = ['open', 'retracted', 'open', 'long', 'oval', 'open'];
   T.anem = R(12, (k) => anemone(k, k % 2
-    ? { tent: [0.75, 0.85, 0.55], tipC: [1.3, 1.2, 1.1], tentacles: 22 + (k % 7) * 4, thick: 0.035 + 0.003 * (k % 4), tlen: 0.32 + 0.05 * (k % 5), tseg: 2 }
-    : { tent: [0.85, 0.55, 0.8], tipC: [1.25, 1.1, 1.3], tlen: 0.28 + 0.05 * (k % 5), tentacles: 26 + (k % 6) * 4, thick: 0.036, tseg: 2 }));
+    ? { form: AF[(k * 5) % 6], tent: [0.75, 0.85, 0.55], tipC: [1.3, 1.2, 1.1], tentacles: 22 + (k % 7) * 4, thick: 0.035 + 0.003 * (k % 4), tlen: 0.32 + 0.05 * (k % 5), tseg: 2 }
+    : { form: AF[(k * 5 + 3) % 6], tent: [0.85, 0.55, 0.8], tipC: [1.25, 1.1, 1.3], tlen: 0.28 + 0.05 * (k % 5), tentacles: 26 + (k % 6) * 4, thick: 0.036, tseg: 2 }));
   T.whip = R(12, (s) => seaWhips(s, { n: 1 + (s % 8), h: 0.8 + (s % 4) * 0.3 }));
   const M = [[0.08, 0.35, 0.75], [0.06, 0.5, 0.5], [0.35, 0.45, 0.12], [0.4, 0.15, 0.55], [0.6, 0.5, 0.12], [0.15, 0.25, 0.6], [0.3, 0.2, 0.1], [0.05, 0.6, 0.35]];
   T.clam = M.map((m, i) => giantClam(i + 1, m));
@@ -720,7 +751,7 @@ function specs() {
   // colonies, a few old giants) and a few stand dead under turf, bleached or pale, more so in stressed patches;
   // now and then a table lies overturned; sea fans stand broadside to the segment's current
   for (const k of ['stag', 'elkhorn', 'finger', 'pillar', 'plateC', 'lettuce', 'table', 'brain', 'boulder']) { REEF[k].demo = 1; REEF[k].states = { dead: 0.045, bleach: 0.012, pale: 0.035 }; }
-  for (const k of ['vase', 'tubeSp', 'barrel', 'soft', 'leather', 'fan', 'whip']) REEF[k].demo = 1;
+  for (const k of ['vase', 'tubeSp', 'barrel', 'soft', 'leather', 'fan', 'whip', 'anem']) REEF[k].demo = 1;
   REEF.table.topple = 0.06; REEF.fan.across = true;
   REEF.topList = [
     { w: 1.2, k: 'elkhorn' }, { w: 1.2, k: 'finger' }, { w: 0.7, k: 'pillar' }, { w: 1.4, k: 'plateC' }, { w: 1, k: 'lettuce' }, { w: 0.9, k: 'vase' },
