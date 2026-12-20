@@ -143,7 +143,19 @@ void crDeform(inout vec3 p, inout vec3 n) {
   } else if (mode < 3.5) {
     // flipper strokes (turtles, penguins, sea lions); the stroke leans against the turn
     p.y += 0.006 * sin(ph * 2.0 + 1.0);
-    if (isFlipper) {
+    if (isFlipper && c0 > 0.5) {
+      // birds (c0 = 1 + z of the wing's front root; plans/sardinerun.js gannet): the wings beat above a stroke
+      // amplitude of ~0.4 and fold back below it, fully swept at 0 (a plunge dive): each wing turns as a rigid plate
+      // about its shoulder (the front of its root), its chord coming in over the back, which it is lifted clear of
+      float sd = sign(p.x), fold = 1.0 - smoothstep(0.06, 0.42, aAnim.y), fl = smoothstep(0.3, 0.85, aAnim.y);
+      crRotZ(p, n, aG.z, aMot.y * fl * sin(ph) * sd + 0.12 * sd * (1.0 - fold) - 0.3 * clamp(bend, -0.8, 0.8));
+      p.z += abs(p.x - aG.z) * 0.25 * fl * cos(ph);
+      float fa = fold * 1.5, cf = cos(fa), sf = sin(fa), ox = p.x - aG.z, oz = p.z - (c0 - 1.0);
+      float rx = ox * cf + sd * oz * sf;
+      p.x = aG.z + rx; p.z = (c0 - 1.0) - sd * ox * sf + oz * cf;
+      p.y += max(0.0, -rx * sd) * 0.55 * fold;
+      n.xz = vec2(n.x * cf + sd * n.z * sf, -sd * n.x * sf + n.z * cf);
+    } else if (isFlipper) {
       float sd = sign(p.x);
       crRotZ(p, n, aG.z, A * sin(ph) * sd - 0.1 * sd - 0.5 * clamp(bend, -0.8, 0.8));
       p.z += abs(p.x - aG.z) * 0.3 * aMot.y * cos(ph);
