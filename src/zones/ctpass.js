@@ -197,7 +197,7 @@ export const zone = {
   far(kit) {
     const { K, coral: c, rock: r, rockTint } = kit;
     // (the channel's walls hide most of the ground beyond them: a light far field on the ridges)
-    return { capK: 0.6, far: [K(3, c.softRock, [1.1, 1.9], { big: 2.5 }), K(2, c.bommie, [0.9, 1.5], { big: 2.5 }), K(1.5, c.crust, [1.0, 1.7])], maxSlope: 0.45, in: [16, 26], cell: 5, dens: 2.1, floor: 0.35, loD: 12,
+    return { capK: 0.6, far: [K(3, c.softRock, [1.1, 1.9], { big: 2.5 }), K(2, c.bommie, [0.9, 1.5], { big: 2.5 }), K(1.5, c.crust, [1.0, 1.7])], maxSlope: 0.45, in: [16, 26], cell: 5, dens: 1.6, floor: 0.35, loD: 12,
       kinds: [
         K(1.5, c.softRock, [0.9, 1.8], { n: [1, 3], cr: 4, big: 2.5 }), K(3.5, c.softTree, [0.9, 1.8], { n: [3, 6], cr: 3 }), K(1.5, c.crust, [0.9, 1.6], { cr: 4 }),
         K(1.2, c.head, [0.8, 1.6], { big: 2.2 }), K(1.0, c.table, [0.8, 1.5]), K(1.2, c.fan, [0.9, 1.6], { sway: true, lowSkip: true }),
