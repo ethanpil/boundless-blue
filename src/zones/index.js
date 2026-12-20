@@ -20,6 +20,8 @@ import { zone as brinepool } from './brinepool.js';
 import { zone as galapagos } from './galapagos.js';
 import { zone as rockyreef } from './rockyreef.js';
 import { zone as bluechase } from './bluechase.js';
+import { zone as rigreef } from './rigreef.js';
 
 export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
 ZONES.push(bluechase);
+ZONES.push(rigreef);

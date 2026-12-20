@@ -48,7 +48,7 @@ const seeded = (s) => { let a = (s * 2654435761) >>> 0; return () => { a = (a + 
 //   width: stereo spread of the rumble; lap/swell/wood/hollow/far/deep/gush/fizz/seep/squeak/pebble: amounts of the
 //   family's own sounds; bubD/bubF: bubble density and pitch (x); curtain/belch: amounts of those bubble events
 const FAM0 = { sl: 1, slLo: 130, slHi: 500, up: 1, gap: 1, width: 0.5, lap: 0, swell: 0, wood: 0, hollow: 0, far: 0, deep: 0,
-  gush: 0, fizz: 0, seep: 0, squeak: 0, pebble: 0, bubD: 1, bubF: 1, curtain: 0.3, belch: 0.3 };
+  gush: 0, fizz: 0, seep: 0, squeak: 0, pebble: 0, bubD: 1, bubF: 1, curtain: 0.3, belch: 0.3, metal: 0 }; // (metal: steel clanks, Rig Reef)
 const FAMILY = {
   // under a surface a metre or two up: quick light surges, lapping, pebbles, lots of small bubbles
   shallow: { sl: 1.1, slLo: 170, slHi: 600, up: 0.6, gap: 0.6, width: 0.6, lap: 1, pebble: 0.6, bubD: 1.4, bubF: 1.15, curtain: 0.4, belch: 0.2 },
@@ -330,8 +330,13 @@ function woodKnock(x, sr) {
   const f = R(150, 260);
   ring(x, 0, f, 0.04, 1, sr); ring(x, 0, f * R(2.2, 2.6), 0.025, 0.6, sr); ring(x, 0, f * R(3.9, 4.6), 0.014, 0.35, sr);
 }
+// --- rigreef --- the swell knocking round a steel jacket: a dull, ringing clank of big pipe (inharmonic, long, low)
+function steelClank(x, sr) {
+  const f = R(70, 120);
+  ring(x, 0, f, 0.35, 1, sr); ring(x, 0, f * R(2.6, 2.9), 0.22, 0.55, sr); ring(x, 0, f * R(5.2, 5.6), 0.12, 0.25, sr); ring(x, 0, f * 0.51, 0.5, 0.4, sr);
+}
 const BANK = { lap: [7.3, lapLoop, true], sand: [6.1, sandLoop, true], curtain: [2.4, curtain], belch: [1.4, belch], fizz: [2.5, fizzOut],
-  pebbles: [0.9, pebbles], knock: [0.3, woodKnock] };
+  pebbles: [0.9, pebbles], knock: [0.3, woodKnock], clank: [1.4, steelClank] };
 // a diver's exhale: a rush of large bubbles that tapers off
 function exhale(ctx) {
   const sr = ctx.sampleRate, len = Math.round(1.6 * sr), buf = ctx.createBuffer(1, len, sr), x = buf.getChannelData(0);
@@ -785,6 +790,7 @@ export class Ambience {
     const sh = Math.exp(-Z.camD / 6) * Z.open;
     water('breaker', (0.5 * F.lap + 0.2 * F.swell + 0.8 * this.surge) * sh + 1.2 * this.surge * Math.exp(-Z.camD / 8), 10, 28); // (storm breakers: a few a minute at 5 m)
     water('knock', F.wood, 5, 16);
+    water('clank', F.metal, 9, 26);
     water('hglug', F.hollow * Math.max(Z.caveAmt, 0.3), 5, 14);
     water('boomFar', F.far, 22, 55);
     water('thud', F.deep, 25, 70);
@@ -1023,6 +1029,10 @@ export class Ambience {
       head = this._out(pan, 1200, 0.5 * a, 0.3, B.fx);
       const bank = this._bank('knock'), rate = R(0.8, 1.3);
       for (let i = 1 + ri(3); i > 0; i--) { this._L(this._shot(pick(bank), t, rate * R(0.97, 1.03), this._gain(R(0.6, 1), head)), t + 0.3 / rate); t += R(0.15, 0.45); }
+    } else if (k === 'clank') { // the swell knocking a steel member: one or two dull ringing clanks, far off
+      head = this._out(pan, 700, 0.45 * a, 0.75, B.fx);
+      const bank = this._bank('clank'), rate = R(0.85, 1.15);
+      for (let i = 1 + ri(2); i > 0; i--) { this._L(this._shot(pick(bank), t, rate * R(0.97, 1.03), this._gain(R(0.6, 1), head)), t + 1.4 / rate); t += R(0.5, 1.4); }
     } else if (k === 'hglug') { // a hollow, resonant glug in a cave or a hole
       head = this._out(pan, 900, 0.7 * a, 0.9, B.fx);
       const bp = this._filt('bandpass', R(180, 420), R(4, 7), this._gain(2.5, head));
