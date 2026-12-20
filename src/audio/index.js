@@ -754,6 +754,7 @@ export class Ambience {
       else if (ty === 'lunge') { this._water('wake', t, 1.4, pan, d); this._water('belch', t + 0.4, 0.8, pan, d); if (b.y > -4 - r) this._water('breach', t + 0.6, 1, pan, d); }
       else if (ty === 'play') this._water(Math.random() < 0.5 ? 'belch' : 'curtain', t, 0.5, pan, d);
       else if (ty === 'flip' || ty === 'roll') this._water('wake', t, 0.8, pan, d);
+      else if (ty === 'splash') this._water('plunge', t, 0.55, pan, d); // --- bluechase --- a flying fish leaving or re-entering the water
       this._sfx.set(e.uid, now + 4);
       return;
     }
