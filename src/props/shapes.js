@@ -1,9 +1,9 @@
 // Shared procedural shape generators (rocks, stones, branching structures and common organisms).
 // Every function returns a Template, built once at startup. Colours are linear RGB; most are near-neutral
 // so per-instance tints provide the hue. aFx semantics: see materials.js.
-import { Builder, TAU, fbm3, vn3, sat, sstep, lerp } from './core.js';
+import { Builder, TAU, fbm3, vn3, sat, sstep, lerp, icosphere } from './core.js';
 import { mulberry32 } from '../noise.js';
-import { rockJob, drain } from './rock_recipes.js';
+import { rockJob, drain, rockForm, creaseNormals, CLEFT } from './rock_recipes.js';
 
 const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -17,22 +17,32 @@ function perp(d, rng) {
 }
 
 // ---------- rocks ----------
-export function rockInto(b, seed, { detail = 3, sx = 1, sy = 0.7, sz = 1, rough = 0.38, flat = 0.3, growth = 0.6, col = [0.85, 0.83, 0.8], strata = 0 } = {}) {
-  const v0 = b.vc, ox = (seed * 3.71) % 17;
+// form: an outline family of rock_recipes.rockForm ('facet', 'block', 'wedge', 'shelf', 'ledge', 'split'; default
+// round): same vertices and triangles, a different silhouette, cut faces shaded flat with sharp edges.
+export function rockInto(b, seed, { detail = 3, sx = 1, sy = 0.7, sz = 1, rough = 0.38, flat = 0.3, growth = 0.6, col = [0.85, 0.83, 0.8], strata = 0, form = null } = {}) {
+  const v0 = b.vc, i0 = b.I.length, ox = (seed * 3.71) % 17;
+  const F = form && form !== 'round' ? rockForm(form, mulberry32(seed * 1013 + 7), -flat) : null, p = [0, 0, 0];
+  const tag = F ? new Uint8Array(icosphere(detail).pos.length / 3) : null;
+  let vi = 0;
+  const rk = F && (form === 'facet' || form === 'block' || form === 'wedge' || form === 'shelf' || form === 'ledge') ? 0.55 : 1; // cut forms: less lumpy
   b.blob(detail, (x, y, z, o) => {
-    let d = 1 + rough * fbm3(x * 1.1 + ox, y * 1.1, z * 1.1, 3, seed) + 0.09 * vn3(x * 4.3 + ox, y * 4.3, z * 4.3, seed + 3);
+    let d = 1 + rough * rk * fbm3(x * 1.1 + ox, y * 1.1, z * 1.1, 3, seed) + 0.09 * vn3(x * 4.3 + ox, y * 4.3, z * 4.3, seed + 3);
     if (strata) d += strata * Math.abs(Math.sin(y * 7 + vn3(x * 2, y * 2, z * 2, seed + 9) * 2)) - strata * 0.5;
-    let px = x * d * sx, py = y * d * sy, pz = z * d * sz;
+    p[0] = x * d; p[1] = y * d; p[2] = z * d;
+    let tg = F ? F.map(p) : 0;
+    let px = p[0] * sx, py = p[1] * sy, pz = p[2] * sz;
     const fl = -flat * sy;
-    if (py < fl) py = fl + (py - fl) * 0.12;
+    if (py < fl) { py = fl + (py - fl) * 0.12; tg = 0; }
+    if (tag) tag[vi++] = tg;
     o[0] = px; o[1] = py - fl; o[2] = pz;
   });
+  if (F) creaseNormals(b, v0, i0, tag);
   let top = 0;
   for (let i = v0; i < b.vc; i++) top = Math.max(top, b.P[i * 3 + 1]);
   b.paint(v0, (i, x, y, z, nx, ny, nz, o) => {
     const h = sat(y / (top * 0.6 + 1e-3));
     const ao = (0.4 + 0.6 * sstep(0, 1, h)) * (0.75 + 0.25 * Math.max(0, ny));
-    const v = 0.85 + 0.3 * vn3(x * 3, y * 3, z * 3, seed + 21);
+    const v = (0.85 + 0.3 * vn3(x * 3, y * 3, z * 3, seed + 21)) * (tag && tag[i - v0] === CLEFT ? 0.55 : 1);
     o[0] = col[0] * ao * v; o[1] = col[1] * ao * v; o[2] = col[2] * ao * v;
     o[3] = growth * sstep(0.1, 0.7, ny); o[4] = 0;
   });

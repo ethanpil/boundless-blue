@@ -17,7 +17,7 @@ const KEY = 'whaleshark';
 const W = {};
 const PLANKTON_FACT = 'A whale shark filters thousands of litres of water an hour through sieve pads in its gills to catch plankton like this.';
 const SARG = [[L(0x4c3414), L(0xa4722a), L(0xbc8a3a)], [L(0x463416), L(0x86682a), L(0xa0803a)], [L(0x5a3e16), L(0xb4822e), L(0xca9c44)]];
-const WS_ROCK = [{ r: 'boulder', litho: 'limestone', growth: 1, big: true, detail: 3 }, { r: 'conglomerate', growth: 1, big: true }, { r: 'pile', lithos: ['limestone', 'sandstone'], growth: 1, big: true }, { r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 1, big: true }];
+const WS_ROCK = [{ r: 'boulder', litho: 'limestone', growth: 1, big: true, detail: 3 }, { r: 'conglomerate', growth: 1, big: true }, { r: 'pile', lithos: ['limestone', 'sandstone'], growth: 1, big: true }, { r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 1, big: true }, { r: 'ledge', litho: 'limestone', growth: 1, big: true }];
 
 export const recipeOf = (g) => recipe(g, 'nb4ws', (g) => {
   const u = (k) => sv(g, 450 + k);

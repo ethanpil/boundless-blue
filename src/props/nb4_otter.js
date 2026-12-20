@@ -237,7 +237,8 @@ function driftKelp(seed) {
 
 // ---------------------------------------------------------------- templates, providers, recipe
 const OK_ROCKS = [{ r: 'boulder', litho: 'granite', growth: 1 }, { r: 'boulder', litho: 'diorite', kind: 'angular', growth: 1 }, { r: 'cracked', litho: 'slate', growth: 1 },
-  { r: 'conglomerate', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'block', growth: 1 }, { r: 'boulder', litho: 'granite', kind: 'tafoni', growth: 1 }, { r: 'boulder', litho: 'sandstone', growth: 1 }];
+  { r: 'conglomerate', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'block', growth: 1 }, { r: 'boulder', litho: 'granite', kind: 'tafoni', growth: 1 }, { r: 'boulder', litho: 'sandstone', growth: 1 },
+  { r: 'boulder', litho: 'granite', kind: 'split', growth: 1 }, { r: 'boulder', litho: 'diorite', kind: 'facet', growth: 1 }, { r: 'ledge', litho: 'sandstone', growth: 1 }];
 const OK_COBBLE = [{ r: 'boulder', litho: 'granite', detail: 2, growth: 1 }, { r: 'boulder', litho: 'diorite', kind: 'angular', detail: 2, growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'block', detail: 2, growth: 1 }, { r: 'boulder', litho: 'sandstone', detail: 2, growth: 1 }, { r: 'boulder', litho: 'greenstone', kind: 'angular', detail: 2, growth: 1 }];
 const OK_SLAB = [{ r: 'cracked', litho: 'slate', growth: 0.25 }, { r: 'cracked', litho: 'sandstone', growth: 0.25 }, { r: 'boulder', litho: 'granite', kind: 'block', growth: 0.25 }]; // big and flat: little growth (CLAUDE.md)
 const SLAB_QY = [-3, -2, -1]; // slabs are squashed (sy 0.3-0.6 of sc): their obstacle capsule fits

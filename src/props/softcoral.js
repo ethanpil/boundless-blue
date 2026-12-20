@@ -89,9 +89,13 @@ function dendroFar(seed, { h = 0.8 } = {}) {
   return t;
 }
 
+// each bommie its own outline: a round dome, a flat-topped table rock over an undercut, a fractured block, a split
+// boulder, a wedge (the six seeds of initSoftcoral fall on six different forms); proportions differ too
+const BOMMIE_FORM = ['block', 'round', 'shelf', 'facet', 'split', 'wedge'];
 function bommieTpl(seed) {
-  const b = new Builder();
-  rockInto(b, seed, { detail: 3, sx: 1.1 + (seed % 3) * 0.15, sy: 0.7 + (seed % 4) * 0.1, sz: 0.95, rough: 0.42, flat: 0.25, growth: 1.0, col: [0.75, 0.64, 0.56] });
+  const b = new Builder(), form = BOMMIE_FORM[seed % 6];
+  rockInto(b, seed, { detail: 3, sx: (1.1 + (seed % 3) * 0.15) * (form === 'split' ? 1.25 : 1), sy: (0.7 + (seed % 4) * 0.1) * (form === 'shelf' ? 1.2 : form === 'wedge' ? 1.25 : 1),
+    sz: form === 'facet' ? 0.75 : 0.95, rough: 0.42, flat: 0.25, growth: 1.0, col: [0.75, 0.64, 0.56], form });
   // living cover: patches of pink coralline algae, orange and purple sponge, green turf
   const PAL = [[0.95, 0.35, 0.55], [1.0, 0.42, 0.08], [0.55, 0.15, 0.75], [0.35, 0.55, 0.2], [0.9, 0.75, 0.2]];
   b.paint(0, (i, x, y, z, nx, ny, nz, o) => {

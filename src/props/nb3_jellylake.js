@@ -292,7 +292,7 @@ export const recipeOf = (g) => recipe(g, 'nb3jl', (g) => {
     logs: 0.6 + 1.2 * u(15),                           // sunken trees on the floor
   };
 });
-export const JL_ROCKS = [{ r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 1, detail: 3 }, { r: 'boulder', litho: 'limestone', growth: 1, detail: 3 }, { r: 'cracked', litho: 'limestone', growth: 1 }, { r: 'eroded', litho: 'limestone', growth: 1, detail: 3 }];
+export const JL_ROCKS = [{ r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 1, detail: 3 }, { r: 'boulder', litho: 'limestone', growth: 1, detail: 3 }, { r: 'cracked', litho: 'limestone', growth: 1 }, { r: 'eroded', litho: 'limestone', growth: 1, detail: 3 }, { r: 'ledge', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'shelf', growth: 1, detail: 3 }];
 export function initJellyLake(tier) {
   J.wall = [0, 1].map((i) => drainG(limestoneWall(8300 + i * 11, { Lw: 11 + i * 4, D: 4 + i, yN: 6, up: 2.5 + i, notch: 1.3 + i * 0.4, lip: 0.4 + i * 0.2, tier })));
   J.rock = [0, 1, 2].map((i) => drain(rockJob(JL_ROCKS[i], 8400 + i * 13)));

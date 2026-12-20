@@ -64,21 +64,33 @@ function sandDollar(seed) {
 // Seagrass shoot patch: n narrow ribbon blades rising from a disc of radius r. Each blade arcs smoothly
 // (constant curl, bent across its flat face), tapers gently to a blunt tip, and some carry a brownish film
 // of epiphytes toward the tip. Same vertex format as shapes.grassPatch (sway style 2, up-biased normals).
+// Blades grow in shoots of two to five from one sheath (fanning out from a shared base, the outer ones leaning
+// most); a shoot is mature or young (shorter, fewer, paler), and some blades are broken or cropped by grazers
+// (short, square-ended, darker with film), as in a real bed where every blade has its own history.
 function meadowPatch(seed, { n = 24, r = 0.45, h = 0.8, w = 0.016, segs = 4, base = [0.07, 0.15, 0.05], mid = [0.2, 0.44, 0.12], tipc = [0.34, 0.48, 0.17], epi = 0.35, sway = 0.22 } = {}) {
-  const b = new Builder(), rng = mulberry32(seed), EPI = [0.34, 0.3, 0.15];
+  const b = new Builder(), rng = mulberry32(seed), EPI = [0.34, 0.3, 0.15], shoots = [];
+  for (let left = n; left > 0;) { // shoots: [x, z, lean, size, blades left]
+    const m = Math.min(left, 2 + Math.floor(rng() * 4)), rr = r * Math.sqrt(rng()), a = rng() * TAU, young = rng() < 0.3;
+    shoots.push([Math.cos(a) * rr, Math.sin(a) * rr, rng() * TAU, young ? 0.45 + 0.25 * rng() : 0.95 + 0.35 * rng(), m, m, young]);
+    left -= m;
+  }
+  let si = 0;
   for (let k = 0; k < n; k++) {
-    const rr = r * Math.sqrt(rng()), a = rng() * TAU, cx = Math.cos(a) * rr, cz = Math.sin(a) * rr;
-    const L = h * (0.55 + 0.6 * Math.pow(rng(), 0.8));
-    const lean = rng() * TAU, lx = Math.cos(lean), lz = Math.sin(lean);
+    const sh = shoots[si], j = sh[5] - sh[4], fan = sh[5] > 1 ? j / (sh[5] - 1) - 0.5 : 0;
+    if (--sh[4] <= 0) si++;
+    const cx = sh[0] + (rng() - 0.5) * 0.05, cz = sh[1] + (rng() - 0.5) * 0.05;
+    const broken = rng() < 0.12;
+    const L = h * sh[3] * (0.75 + 0.45 * Math.pow(rng(), 0.8)) * (1 - 0.15 * Math.abs(fan)) * (broken ? 0.35 + 0.3 * rng() : 1);
+    const lean = sh[2] + fan * 1.6 + (rng() - 0.5) * 0.5, lx = Math.cos(lean), lz = Math.sin(lean);
     const fa = lean + Math.PI / 2 + (rng() - 0.5) * 0.5, fx = Math.cos(fa), fz = Math.sin(fa); // ribbon width: across the bend
-    const la = 0.08 + rng() * 0.4, th = 0.25 + rng() * 1.0;    // base lean, total arc over the blade (rad)
-    const ww = w * (0.7 + 0.6 * rng()), ck = 0.75 + 0.5 * rng(), cy = rng() * 0.25;
-    const ep = rng() < epi ? 0.35 + 0.5 * rng() : 0;
+    const la = 0.05 + Math.abs(fan) * 0.35 + rng() * 0.3, th = 0.25 + rng() * 1.0;    // base lean (outer blades of a shoot lean most), total arc (rad)
+    const ww = w * (0.7 + 0.6 * rng()) * (sh[6] ? 0.8 : 1), ck = (0.75 + 0.5 * rng()) * (sh[6] ? 1.12 : 1), cy = rng() * 0.25;
+    const ep = broken ? 0.6 + 0.3 * rng() : rng() < epi ? 0.35 + 0.5 * rng() : 0;
     let px = cx, py = 0, pz = cz;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       if (i > 0) { const am = la + th * (t - 0.5 / segs), st = L / segs; px += Math.sin(am) * lx * st; py += Math.cos(am) * st; pz += Math.sin(am) * lz * st; }
-      const wt = ww * (i === segs ? 0.32 : 1 - 0.1 * t - 0.2 * t * t * t);
+      const wt = ww * (i === segs && !broken ? 0.32 : 1 - 0.1 * t - 0.2 * t * t * t);
       const c0 = t < 0.5 ? [lerp(base[0], mid[0], t * 2), lerp(base[1], mid[1], t * 2), lerp(base[2], mid[2], t * 2)]
         : [lerp(mid[0], tipc[0], (t - 0.5) * 2), lerp(mid[1], tipc[1], (t - 0.5) * 2), lerp(mid[2], tipc[2], (t - 0.5) * 2)];
       const e = ep * sstep(0.35, 1, t), c = [lerp(c0[0] * (1 + cy), EPI[0], e) * ck, lerp(c0[1], EPI[1], e) * ck, lerp(c0[2] * (1 - cy), EPI[2], e) * ck];

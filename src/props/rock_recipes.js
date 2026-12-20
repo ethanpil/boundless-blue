@@ -77,6 +77,79 @@ export function* gridG(b, nu, nv, fn, flip = false) {
 // run a recipe generator to completion (startup / synchronous callers)
 export function drain(it) { let r; do r = it.next(); while (!r.done); return r.value; }
 
+// ---------- silhouettes: the outline families of natural rock (shared by rockInto and the boulder recipe) ----------
+// A rock's outline says how it broke and weathered: fractured blocks have flat faces and sharp edges, sedimentary
+// rock steps back in ledges with undercuts, a frost- or root-split boulder carries a cleft, a wedge has a tilted
+// top. Every form only moves the vertices of the same icosphere (no triangles are added). rockForm(kind, rng)
+// returns { map(p) -> tag }: p (x, y, z of the unit blob after its noise, before the axis scales) is changed in
+// place (y0: the unit height of the flattened base, where the visible rock starts); tag > 0 marks a vertex lying on cut face `tag`, which creaseNormals then shades flat.
+//   kinds: 'round' (unchanged), 'facet' (4-7 random fractures), 'block' (four sides and a top), 'wedge' (a block
+//   with a steeply tilted top face), 'shelf' (flat top over an undercut waist), 'ledge' (2-4 stepped beds, each
+//   undercut), 'split' (a V cleft through the middle, sometimes the halves a little apart)
+export const CLEFT = 200; // tag of the vertices in a split's cleft (shaded dark)
+export const ROCK_FORMS = ['round', 'facet', 'block', 'wedge', 'shelf', 'ledge', 'split'];
+export function rockForm(kind, rng, y0 = -0.3) {
+  const planes = [], F = { kind, planes, map: null };
+  const plane = (nx, ny, nz, c) => { const l = Math.hypot(nx, ny, nz); planes.push([nx / l, ny / l, nz / l, c]); };
+  if (kind === 'facet') for (let k = 0, n = 4 + Math.floor(rng() * 4); k < n; k++) {
+    const a = rng() * TAU, e = (rng() - 0.35) * 1.4; plane(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), 0.48 + rng() * 0.3);
+  } else if (kind === 'block' || kind === 'wedge') {
+    const a0 = rng() * TAU;
+    for (let k = 0; k < 4; k++) { const a = a0 + k * TAU / 4 + (rng() - 0.5) * 0.35; plane(Math.cos(a), (rng() - 0.5) * 0.25, Math.sin(a), 0.6 + rng() * 0.25); }
+    if (kind === 'wedge') { const a = rng() * TAU, t = 0.55 + rng() * 0.45; plane(Math.cos(a) * Math.sin(t), Math.cos(t), Math.sin(a) * Math.sin(t), 0.3 + rng() * 0.25); }
+    else plane((rng() - 0.5) * 0.25, 1, (rng() - 0.5) * 0.25, 0.45 + rng() * 0.3);
+  } else if (kind === 'shelf') {
+    plane((rng() - 0.5) * 0.2, 1, (rng() - 0.5) * 0.2, 0.22 + rng() * 0.3);
+    if (rng() < 0.6) { const a = rng() * TAU; plane(Math.cos(a), 0.1, Math.sin(a), 0.55 + rng() * 0.25); }
+  } else if (kind === 'ledge') plane((rng() - 0.5) * 0.15, 1, (rng() - 0.5) * 0.15, 0.4 + rng() * 0.35);
+  const nP = planes.length;
+  // shelf: the waist undercut below the cap; ledge: beds of their own reach, each pulled in at its foot
+  const und = kind === 'shelf' ? 0.3 + rng() * 0.22 : 0.16 + rng() * 0.16, uy = y0 + 0.35 + rng() * 0.3, iy = 1 / (1 - y0);
+  const nB = 2 + Math.floor(rng() * 3), bedR = [], bedPh = rng();
+  for (let k = 0; k < nB; k++) bedR.push(0.72 + rng() * 0.33 - 0.08 * k);
+  const sa = rng() * TAU, scx = Math.cos(sa), scz = Math.sin(sa), sw = 0.18 + rng() * 0.12, sdep = 0.4 + rng() * 0.25, gap = 0.02 + rng() * 0.05;
+  F.map = (p) => {
+    if (kind === 'shelf') { const k = 1 - und * (1 - sstep(uy - 0.3, uy + 0.12, p[1])); p[0] *= k; p[2] *= k; }
+    else if (kind === 'ledge') {
+      const t = Math.max(0, (p[1] - y0) * iy * nB + bedPh * 0.3), i = Math.min(nB - 1, Math.max(0, Math.floor(t))), f = t - Math.floor(t);
+      const k = bedR[i] * (1 - und * (1 - sstep(0.0, 0.4, f))); p[0] *= k; p[2] *= k;
+    } else if (kind === 'split') {
+      const d = p[0] * scx + p[2] * scz, a = Math.abs(d), w = 1 - sstep(0, sw, a); // 1 in the cleft, 0 outside
+      // the cleft is cut down from the top (a radial pull folded triangles in the notch: decorations then found
+      // "inside" where the cleft was open air)
+      if (w > 0) { const k = 1 - 0.3 * sdep * w * sstep(y0, y0 + 0.5, p[1]); p[0] *= k; p[2] *= k; if (p[1] > y0) p[1] = y0 + (p[1] - y0) * (1 - sdep * w); }
+      const s = d < 0 ? -gap : gap; p[0] += s * scx; p[2] += s * scz;
+      if (w > 0.5) return CLEFT;
+    }
+    let tag = 0;
+    for (let q = 0; q < nP; q++) {
+      const P = planes[q], v = p[0] * P[0] + p[1] * P[1] + p[2] * P[2] - P[3];
+      if (v > 0) { p[0] -= v * P[0]; p[1] -= v * P[1]; p[2] -= v * P[2]; tag = q + 1; }
+    }
+    return tag;
+  };
+  return F;
+}
+// Flat shading for cut faces without new vertices: a vertex tagged with face q (tag[v - v0] = q > 0) takes the mean
+// normal of the triangles whose three corners all lie on that face, so a fracture face reads as one plane and its
+// edge as a sharp break; the rest keep their smooth normals.
+export function creaseNormals(b, v0, i0, tag) {
+  const P = b.P, N = b.N, I = b.I, acc = new Float32Array(tag.length * 3), hit = new Uint8Array(tag.length);
+  for (let k = i0; k < I.length; k += 3) {
+    const ia = I[k] - v0, ib = I[k + 1] - v0, ic = I[k + 2] - v0, q = tag[ia];
+    if (!q || tag[ib] !== q || tag[ic] !== q) continue;
+    const a = I[k] * 3, c1 = I[k + 1] * 3, c2 = I[k + 2] * 3;
+    const e1x = P[c1] - P[a], e1y = P[c1 + 1] - P[a + 1], e1z = P[c1 + 2] - P[a + 2];
+    const e2x = P[c2] - P[a], e2y = P[c2 + 1] - P[a + 1], e2z = P[c2 + 2] - P[a + 2];
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    for (let j = 0; j < 3; j++) { const i = j === 0 ? ia : j === 1 ? ib : ic; acc[i * 3] += nx; acc[i * 3 + 1] += ny; acc[i * 3 + 2] += nz; hit[i] = 1; }
+  }
+  for (let i = 0; i < tag.length; i++) if (hit[i]) {
+    const x = acc[i * 3], y = acc[i * 3 + 1], z = acc[i * 3 + 2], l = Math.sqrt(x * x + y * y + z * z);
+    if (l > 0) { const o = (v0 + i) * 3; N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l; }
+  }
+}
+
 // ---------- lithologies: relative colours and surface character ----------
 // base/alt: two tones blended by blotch noise; speck: salt-and-pepper crystals; veins: quartz veins;
 // bands: layering strength (fold: folded bands as in gneiss); stain: iron-oxide streaks
@@ -143,15 +216,24 @@ function finish(b, name, fact) {
 function topOf(b, v0) { let top = 0; for (let i = v0; i < b.vc; i++) top = Math.max(top, b.P[i * 3 + 1]); return top; }
 
 // ---------- boulders: rounded, angular, erratic, tafoni-pitted; any lithology ----------
-// kind: 'round' | 'angular' | 'erratic' | 'tafoni' | 'block'
+// kind: 'round' | 'angular' | 'erratic' | 'tafoni' | 'block', or a silhouette of rockForm: 'wedge' | 'shelf' |
+// 'ledge' | 'split' | 'facet'. Proportions vary widely (squat, tall, elongated), and the cut faces of the angular
+// kinds are shaded flat with sharp edges (creaseNormals).
+const FORM_KINDS = { wedge: 1, shelf: 1, ledge: 1, split: 1, facet: 1 };
 export function* boulder(seed, { litho = 'granite', kind = 'round', detail = 3, growth = 0.7, big = false } = {}) {
+  if (kind === 'ledge') return yield* ledge(seed, { litho, detail, growth, big });
   const rng = mulberry32(seed * 7919 + 13), L = lithoOf(litho, rng), b = new Builder(), ox = rng() * 30;
-  const sx = 0.75 + rng() * 0.6, sz = 0.65 + rng() * 0.55;
-  const sy = kind === 'angular' ? 0.45 + rng() * 0.55 : kind === 'block' ? 0.55 + rng() * 0.45 : kind === 'erratic' ? 0.6 + rng() * 0.35 : 0.48 + rng() * 0.4;
-  const amp = kind === 'angular' || kind === 'block' ? 0.1 + rng() * 0.1 : 0.18 + rng() * 0.16, f1 = 0.75 + rng() * 0.9;
+  const cut = kind === 'angular' || kind === 'block' || kind === 'wedge' || kind === 'facet';
+  let sx = 0.75 + rng() * 0.6, sz = 0.65 + rng() * 0.55;
+  let sy = cut ? 0.45 + rng() * 0.55 : kind === 'erratic' ? 0.6 + rng() * 0.35 : kind === 'ledge' ? 0.6 + rng() * 0.5 : kind === 'shelf' ? 0.55 + rng() * 0.35 : 0.48 + rng() * 0.4;
+  { // the long tail of shapes: one in four elongated, one in six squat and broad, one in eight tall
+    const u = rng();
+    if (u < 0.25) sx *= 1.3 + rng() * 0.4; else if (u < 0.42) { sy *= 0.6; sx *= 1.15; sz *= 1.15; } else if (u < 0.54) sy *= 1.3 + rng() * 0.3;
+  }
+  const amp = cut ? 0.1 + rng() * 0.1 : kind === 'ledge' || kind === 'shelf' ? 0.1 + rng() * 0.08 : 0.18 + rng() * 0.16, f1 = 0.75 + rng() * 0.9;
   const skx = (rng() - 0.5) * 0.5, skz = (rng() - 0.5) * 0.5;
   const planes = [];
-  const np = kind === 'angular' ? 5 + Math.floor(rng() * 5) : kind === 'block' ? 6 : rng() < 0.4 ? 1 : 0;
+  const np = kind === 'angular' ? 5 + Math.floor(rng() * 5) : kind === 'block' ? 6 : !FORM_KINDS[kind] && rng() < 0.4 ? 1 : 0;
   for (let k = 0; k < np; k++) {
     let n;
     if (kind === 'block') { const a = (k % 4) * TAU / 4 + rng() * 0.3; n = k < 4 ? [Math.cos(a), (rng() - 0.5) * 0.2, Math.sin(a)] : [(rng() - 0.5) * 0.3, k === 4 ? 1 : -1, (rng() - 0.5) * 0.3]; }
@@ -160,29 +242,85 @@ export function* boulder(seed, { litho = 'granite', kind = 'round', detail = 3, 
     planes.push([n[0] / l, n[1] / l, n[2] / l, (kind === 'block' ? 0.62 : 0.5) + rng() * 0.32]);
   }
   const pitT = kind === 'tafoni' ? 0.2 + rng() * 0.12 : rng() < 0.2 ? 0.42 : 9, exf = litho.indexOf('ranite') > 0 && kind === 'round' ? 0.035 : 0;
-  const fl = -(0.2 + rng() * 0.16);
+  const fl = -(0.2 + rng() * 0.16), form = FORM_KINDS[kind] ? rockForm(kind, rng, fl) : null;
+  const tag = new Uint8Array(icosphere(detail).pos.length / 3), p = [0, 0, 0], i0 = b.I.length;
+  let vi = 0;
   const v0 = yield* blobG(b, detail, (x, y, z, o) => {
     let d = 1 + amp * fbm3(x * f1 + ox, y * f1, z * f1, 3, seed) + 0.06 * vn3(x * 4.6 + ox, y * 4.6, z * 4.6, seed + 3);
     if (kind === 'erratic') d -= amp * 0.6 * sstep(0.1, 0.8, y) * fbm3(x * f1 + ox, y * f1, z * f1, 2, seed); // ice-scoured top
     if (pitT < 1) d -= 0.13 * sstep(pitT, pitT + 0.12, vn3(x * 5.5 + ox, y * 5.5, z * 5.5, seed + 5));
     if (exf) d += exf * Math.abs(Math.sin((y + 0.3 * vn3(x, y, z, seed + 8)) * 9));
-    let px = x * d, py = y * d, pz = z * d;
-    for (const [nx, ny, nz, c] of planes) { const q = px * nx + py * ny + pz * nz; if (q > c) { px -= (q - c) * nx; py -= (q - c) * ny; pz -= (q - c) * nz; } }
-    py *= sy;
-    if (py < fl * sy) py = fl * sy + (py - fl * sy) * 0.1;
+    p[0] = x * d; p[1] = y * d; p[2] = z * d;
+    let tg = form ? form.map(p) : 0;
+    for (let q = 0; q < planes.length; q++) {
+      const P = planes[q], v = p[0] * P[0] + p[1] * P[1] + p[2] * P[2] - P[3];
+      if (v > 0) { p[0] -= v * P[0]; p[1] -= v * P[1]; p[2] -= v * P[2]; tg = 16 + q; }
+    }
+    let px = p[0], py = p[1] * sy, pz = p[2];
+    if (py < fl * sy) { py = fl * sy + (py - fl * sy) * 0.1; tg = 0; }
+    tag[vi++] = cut || form ? tg : 0;
     o[0] = px * sx + skx * (py - fl * sy); o[1] = py - fl * sy; o[2] = pz * sz + skz * (py - fl * sy);
   });
+  if (cut || form) creaseNormals(b, v0, i0, tag);
   const top = topOf(b, v0), key = texKey(rng), tmp = [0, 0, 0];
   yield* paintG(b, v0, (i, x, y, z, nx, ny, nz, o) => {
     lithoCol(L, x, y, z, seed, tmp);
-    const ao = aoOf(y, top, ny);
+    const ao = aoOf(y, top, ny) * (tag[i - v0] === CLEFT ? 0.5 : form && kind === 'shelf' && ny < -0.2 ? 0.8 : 1); // the cleft and the undercut in shade
     o[0] = tmp[0] * ao; o[1] = tmp[1] * ao; o[2] = tmp[2] * ao;
     o[3] = growth * sstep(0.1, 0.7, ny); o[4] = key;
   });
-  const nm = kind === 'erratic' ? 'Glacial erratic' : kind === 'tafoni' ? 'Honeycombed boulder' : kind === 'angular' && L.key === 'granite' ? 'Fractured granite' : L.name;
+  const sed = L.key === 'sandstone' || L.key === 'redSand' || L.key === 'limestone' || L.key === 'slate';
+  const nm = kind === 'erratic' ? 'Glacial erratic' : kind === 'tafoni' ? 'Honeycombed boulder' : kind === 'angular' && L.key === 'granite' ? 'Fractured granite'
+    : kind === 'split' ? 'Split boulder' : kind === 'ledge' && sed ? 'Rock ledge' : L.name;
   const ft = kind === 'erratic' ? 'Ice carried this boulder here: glaciers and icebergs drop rocks far from where they formed.'
     : kind === 'tafoni' ? 'Salt crystals growing in the pores of the rock pried out these honeycomb hollows, grain by grain.' : L.fact;
   return finish(b, nm, ft);
+}
+
+// ---------- ledge: sedimentary beds stacked into a stepped outcrop ----------
+// Two to four flattened, rounded-square slabs on top of each other, each shifted and of its own reach: where a bed
+// reaches further than the one below it there is an undercut, where it falls short a step. Bedding planes are the
+// dark seams between them. A bed is a coarse superellipsoid (the triangle count stays near a single boulder's).
+export function* ledge(seed, { litho = 'sandstone', detail = 3, growth = 0.7, big = false } = {}) {
+  const rng = mulberry32(seed * 3907 + 23), L = lithoOf(litho, rng), b = new Builder(), ox = rng() * 30;
+  const nB = 2 + Math.floor(rng() * 2.6), key = texKey(rng), tmp = [0, 0, 0];
+  // per-bed detail: the whole stack within ~15 % of one boulder's triangles at this detail
+  const TRI = [20, 80, 180, 320, 500, 720], cap = TRI[Math.min(5, detail)] * 1.15;
+  let det = 1; while (det < 5 && nB * TRI[det + 1] <= cap) det++;
+  const SX = (big ? 1.5 : 1) * (0.9 + rng() * 0.6), SZ = (big ? 1.5 : 1) * (0.7 + rng() * 0.5), ya = rng() * TAU;
+  const dX = Math.cos(ya), dZ = Math.sin(ya), creep = (rng() - 0.3) * 0.35; // beds creep one way: the outcrop leans or steps back
+  // a joint through the stack: every bed broken off along the same vertical plane (a flat, sharp-edged face)
+  const ja = rng() * TAU, jx = Math.cos(ja), jz = Math.sin(ja), jc = rng() < 0.65 ? 0.25 + rng() * 0.25 : 9;
+  let y = 0;
+  for (let k = 0; k < nB; k++) {
+    const th = (0.22 + rng() * 0.2) * (k === nB - 1 ? 1.2 : 1) * (big ? 1.4 : 1), reach = (1 - 0.1 * k) * (0.85 + rng() * 0.32);
+    const rx = SX * reach * 0.5, rz = SZ * reach * (0.85 + rng() * 0.3) * 0.5, p = 2.4 + rng() * 2, pv = 5 + rng() * 3;
+    const cx = dX * creep * k * 0.5 + (rng() - 0.5) * 0.12, cz = dZ * creep * k * 0.5 + (rng() - 0.5) * 0.12, y0 = y, tl = (rng() - 0.5) * 0.12;
+    const i0 = b.I.length, tag = new Uint8Array(TRI[det] / 2 + 2);
+    let vi = 0;
+    const v0 = yield* blobG(b, det, (x, yy, z, o) => {
+      const q = Math.pow(Math.pow(Math.pow(Math.abs(x), p) + Math.pow(Math.abs(z), p), pv / p) + Math.pow(Math.abs(yy), pv), 1 / pv); // squared-off sides
+      const d = 1 + 0.17 * fbm3(x * 1.3 + ox + k, yy * 0.6, z * 1.3, 2, seed + k) + 0.04 * vn3(x * 5 + ox, yy * 5, z * 5, seed + 2);
+      let px = x / q * d * rx, pz = z / q * d * rz, tg = 0;
+      const jd = px * jx + pz * jz - jc * Math.min(rx, rz) * 2 * (1 + 0.15 * k);
+      if (jd > 0) { px -= jd * jx; pz -= jd * jz; tg = 1; }
+      tag[vi++] = tg;
+      let py = (yy / q) * th * 0.5 + th * 0.5; // 0 .. th
+      if (py < th * 0.12) py = th * 0.12 * 0.3 + py * 0.3; // flat-ish bedding plane underneath
+      o[0] = cx + px; o[1] = Math.max(0, y0 - 0.015 + py + tl * px); o[2] = cz + pz;
+    });
+    if (jc < 9) creaseNormals(b, v0, i0, tag);
+    const top = y0 + th;
+    yield* paintG(b, v0, (i, x, yv, z, nx, ny, nz, o) => {
+      lithoCol(L, x, yv, z, seed, tmp);
+      const ao = (0.5 + 0.5 * sstep(0, 1, sat((yv - y0) / th))) * (0.72 + 0.28 * Math.max(0, ny)) * (0.8 + 0.2 * sat(top / 0.9));
+      o[0] = tmp[0] * ao; o[1] = tmp[1] * ao; o[2] = tmp[2] * ao;
+      o[3] = growth * sstep(0.2, 0.8, ny); o[4] = key;
+    });
+    y = y0 + th * 0.94;
+  }
+  const sed = L.key === 'sandstone' || L.key === 'redSand' || L.key === 'limestone' || L.key === 'slate';
+  return finish(b, sed ? 'Rock ledge' : L.name, L.fact);
 }
 
 // ---------- cracked slab: one slab split along 1-2 joints into pieces that settled differently ----------
@@ -454,13 +592,13 @@ export function* pile(seed, { lithos = ['granite'], growth = 0.8, big = false, f
 }
 
 // ---------- recipe dispatch: { r: recipe name, ...opts } -> iterator ----------
-export const RECIPES = { boulder, cracked, columnar, eroded, pillow, conglomerate, pile };
+export const RECIPES = { boulder, ledge, cracked, columnar, eroded, pillow, conglomerate, pile };
 export function rockJob(spec, seed) {
   const f = RECIPES[spec.r];
   return f(seed, spec);
 }
 // one more subdivision level on high / ultra GPUs
-const DEF_DETAIL = { boulder: 3, cracked: 2, eroded: 3, conglomerate: 5 };
+const DEF_DETAIL = { boulder: 3, ledge: 3, cracked: 2, eroded: 3, conglomerate: 5 };
 export function tiered(spec, tier) {
   if (tier !== 'high' && tier !== 'ultra') return spec;
   const d = spec.detail ?? DEF_DETAIL[spec.r];
