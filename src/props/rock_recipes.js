@@ -107,7 +107,7 @@ export function rockForm(kind, rng, y0 = -0.3) {
   const und = kind === 'shelf' ? 0.3 + rng() * 0.22 : 0.16 + rng() * 0.16, uy = y0 + 0.35 + rng() * 0.3, iy = 1 / (1 - y0);
   const nB = 2 + Math.floor(rng() * 3), bedR = [], bedPh = rng();
   for (let k = 0; k < nB; k++) bedR.push(0.72 + rng() * 0.33 - 0.08 * k);
-  const sa = rng() * TAU, scx = Math.cos(sa), scz = Math.sin(sa), sw = 0.16 + rng() * 0.12, sdep = 0.5 + rng() * 0.3, gap = 0.03 + rng() * 0.09;
+  const sa = rng() * TAU, scx = Math.cos(sa), scz = Math.sin(sa), sw = 0.18 + rng() * 0.12, sdep = 0.4 + rng() * 0.25, gap = 0.02 + rng() * 0.05;
   F.map = (p) => {
     if (kind === 'shelf') { const k = 1 - und * (1 - sstep(uy - 0.3, uy + 0.12, p[1])); p[0] *= k; p[2] *= k; }
     else if (kind === 'ledge') {
@@ -115,7 +115,9 @@ export function rockForm(kind, rng, y0 = -0.3) {
       const k = bedR[i] * (1 - und * (1 - sstep(0.0, 0.4, f))); p[0] *= k; p[2] *= k;
     } else if (kind === 'split') {
       const d = p[0] * scx + p[2] * scz, a = Math.abs(d), w = 1 - sstep(0, sw, a); // 1 in the cleft, 0 outside
-      if (w > 0) { const k = 1 - sdep * w * sstep(y0 - 0.1, y0 + 0.5, p[1]); p[0] = p[0] * k; p[2] = p[2] * k; p[1] -= 0.25 * sdep * w * Math.max(0, p[1]); }
+      // the cleft is cut down from the top (a radial pull folded triangles in the notch: decorations then found
+      // "inside" where the cleft was open air)
+      if (w > 0) { const k = 1 - 0.3 * sdep * w * sstep(y0, y0 + 0.5, p[1]); p[0] *= k; p[2] *= k; if (p[1] > y0) p[1] = y0 + (p[1] - y0) * (1 - sdep * w); }
       const s = d < 0 ? -gap : gap; p[0] += s * scx; p[2] += s * scz;
       if (w > 0.5) return CLEFT;
     }
