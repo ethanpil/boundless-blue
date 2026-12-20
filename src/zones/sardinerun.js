@@ -48,9 +48,12 @@ export const zone = {
   hud: 'open',
   // the streaming shoals and the passers-by; the bait-ball action itself is the scene (creatures/scenes/sardinerun.js),
   // which brings its own dolphins, sharks, gannets, seals and whales. Gannets are never table rows.
-  table: { cover: 6, target: 22, lat: 34, list: [
-    ['srSardineRun', 9, 10], ['srSardine', 3, 30], ['srDolphin', 6, 20], ['srCopper', 4, 30], ['srFurSeal', 3.5, 35],
-    ['srShad', 2.5, 45], ['srBrydes', 0.8, 220], ['humpback', 0.5, 300], ['srDusky', 1.2, 90],
+  // (no table bait balls: the scene makes them, and two of the table's took a third of the medium budget)
+  // `ensure` keeps a streaming shoal of the run ahead at all times; shad and dusky sharks are rare passers-by (as
+  // common rows their schools crowded the lens between episodes)
+  table: { cover: 6, target: 22, lat: 34, ensure: { N: ['srSardineRun'], S: ['srSardineRun'] }, list: [
+    ['srSardineRun', 10, 6], ['srDolphin', 7, 16], ['srCopper', 4.5, 24], ['srFurSeal', 3.5, 35],
+    ['srShad', 0.8, 120], ['srBrydes', 0.8, 220], ['humpback', 0.5, 300], ['srDusky', 0.5, 160],
   ], night: [
     ['srSardineRun', 5, 20], ['srCopper', 3, 40], ['srDusky', 1.5, 70], ['combJelly', 1.2, 90],
   ], dusk: [['srDolphin', 3, 40], ['srCopper', 2, 60]] },
