@@ -1998,11 +1998,25 @@ Object.assign(FACTS, {
 // a function of the kit below (it must not import this module: packs load first) returning any of:
 //   species { key: def }, names { key: 'Common name' }, facts { key: 'sourced fact' }, diel { key: 'day' | 'night' },
 //   families { zoneKey: [names for procedural fish] }, turn [['keyA keyB', [curv, flex, arch, bank]], ...],
-//   noGill [keys], mat [keys] (shelter under floating weed),
+//   noGill [keys], mat [keys] (shelter under floating weed), morphs { key: [{ p, col }] } (colour forms, see MORPHS),
 //   tables { zoneKey: { list: [...], night: [...], dusk: [...] } }: spawn-table entries added to EXISTING zones
 //     (same rows as TABLES in director.js; collected in PACK_TABLES and merged there). A zone that has no night
 //     or dusk table of its own ignores those parts.
 // Facts need a source that was opened and read (docs/SOURCES.md); a species without one simply has no fact.
+// --- skin morphs --- colour forms within a species, where they are real (sexes and phases, light and dark forms). Each
+// member of a group draws one (p: its share; the rest keep the species palette); col overrides the palette's channels
+// (d dorsal, b belly, p pattern, f fins, p2 second pattern, a accent). Keyed by species key, so species merged from
+// these do not inherit them; packs may add their own (pack `morphs`).
+export const MORPHS = {
+  // initial phase (females and young males): dull red-brown with grey-pink scale edges, no painted face
+  parrotfish: [{ p: 0.4, col: { d: 0x8a5446, b: 0xc89a88, p: 0x5e3428, f: 0x9a5a4a, p2: 0x9a6052, a: 0xc06a5a } }],
+  coralGrouper: [{ p: 0.3, col: { d: 0x86261c, b: 0xa04a3a, f: 0x7a2018 } }],            // the darker, browner phase
+  sheephead: [{ p: 0.55, col: { d: 0xd0645a, b: 0xe08c80, p: 0xc65a50, f: 0xb85a50, p2: 0xc65a50 } }], // females: rose all over
+  manta: [{ p: 0.06, col: { d: 0x0e1012, b: 0x303236, p: 0x0a0a0a, f: 0x0e1012, p2: 0x1a1c1e } }], // the rare black form
+  humpback: [{ p: 0.35, col: { b: 0x464c52, p: 0x8a9096, f: 0x9aa0a4 } }],               // dark bellies, greyer flippers
+  harbourSeal: [{ p: 0.35, col: { d: 0x3a3634, b: 0x6a645e, p: 0x9a948a, f: 0x3a3634 } }], // the dark form: pale rings on near-black
+  seaLion: [{ p: 0.4, col: { d: 0x8e6c4a, b: 0xb29270, f: 0x6a4e34 } }, { p: 0.25, col: { d: 0x3a2818, b: 0x4c3626, f: 0x2a1c12 } }], // tan females, dark males
+};
 export const PACK_TABLES = {};
 {
   const kit = { merge, fish, jelly, C, ST, FISH, SHARK, EEL, CETACEAN, RAY, JELLY, WALKER, OTTER, SHOAL, SCHOOL, SOLO, CRUISE, POD, GIANT, HOVER, DRIFT, S: SPECIES };
@@ -2022,5 +2036,6 @@ export const PACK_TABLES = {};
     for (const [keys, v] of p.turn || []) for (const k of keys.split(' ')) if (SPECIES[k]) SPECIES[k].mot = { ...SPECIES[k].mot, turn: v };
     for (const k of p.noGill || []) if (SPECIES[k]) SPECIES[k].gill = false;
     for (const k of p.mat || []) if (SPECIES[k]) SPECIES[k].mat = true;
+    Object.assign(MORPHS, p.morphs);
   }
 }
