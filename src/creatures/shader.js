@@ -306,7 +306,7 @@ vec3 crCellX(vec2 p) {
 }
 
 // Pattern masks: returns (colour mix amount, darkening (negative = lightening)). ty is the pattern id (the comment on
-// each branch is its documentation; 29 is free, 31-37 read the baked fields of patfield.js), sc its scale and pr its
+// each branch is its documentation; 29 is the spawning squid's pulse, 31-37 read the baked fields of patfield.js), sc its scale and pr its
 // parameter (species.js: pat / pat2 = [id, sc, pr]).
 vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, float part) {
   int T = int(ty + 0.5);
@@ -417,6 +417,15 @@ vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, fl
     vec3 c = crCell(q * sc + sd);
     float r = pr * (0.6 + 0.5 * c.z);
     m = (1.0 - smoothstep(r - 0.08, r, c.x)) * smoothstep(0.0, 0.3, vN);
+  } else if (T == 29) {    // --- squidrun --- pulsing chromatophores (spawning squid): the skin flushes red-brown and
+    // blanches white again, each animal on its own beat (sd), the flush running back along the mantle; the pigment
+    // cells stay dark points while it blanches. pr: the beat in rad/s (rounded to whole cycles per uTime wrap), sc: cells
+    float w = floor(pr * 651.8986 + 0.5) * 0.0015339808;
+    float ph = uTime * w + sd * 1.7 - t * 4.0;
+    float fl = smoothstep(-0.35, 0.75, 0.75 * sin(ph) + 0.45 * sin(ph * 0.43 + sd));
+    vec3 c = crCell(q * sc + sd);
+    float spot = 1.0 - smoothstep(0.12 + 0.3 * fl, 0.32 + 0.35 * fl, c.x);
+    m = clamp(0.8 * fl + spot * (0.35 + 0.5 * fl), 0.0, 1.0);
   } else if (T == 30) {    // animated chromatophores (octopus): drifting, flickering mottle
     vec2 drift = vec2(uTime * 0.05, -uTime * 0.035) * pr;
     float n = crFbm(q * sc + sd + drift);
