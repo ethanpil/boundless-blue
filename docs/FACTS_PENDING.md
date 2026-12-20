@@ -89,3 +89,13 @@ Props (`PENDING_FACT` in `z_rockyreef.js`):
 | `jewel` (Jewel anemones) | Jewel anemones multiply by splitting in two, so they are found packed together in close groups. | none recorded |
 | `tulip` (Sea tulip) | A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it. | none recorded |
 | `ground` (Cuttlefish ground) | Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females. | none recorded |
+
+## Blue Chase (`src/creatures/packs/bluechase.js`)
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `bcSailfish` | Sailfish hunt in groups, raising their sails to herd sardines into tight balls and taking turns to slash at them with their bills. | none recorded (drafted without a source page) |
+| `bcMarlin` | Blue marlin can light up the bars on their flanks when excited, and are among the fastest fish in the sea. | none recorded |
+| `bcMahi` | Mahi-mahi change colour rapidly while hunting, flashing through blue, green and gold. | none recorded |
+| `bcFlying` | Flying fish escape predators by leaping from the water and gliding on their enlarged pectoral fins. | none recorded |
+| `bcSkipjack` | Skipjack tuna are among the most abundant tunas, schooling in large numbers in warm ocean waters. | none recorded |
