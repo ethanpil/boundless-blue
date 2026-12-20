@@ -18,6 +18,7 @@ All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepac
 - Sound is off at every start; turn it on with the Sound button or `A`.
 - Scenery no longer looks like plastic: rock, coral, sand and stone are lit as matte surfaces under water, with stronger relief, crusts, algae on blades, textured rock floors, shading in crevices and at the base, and every placed object gets a colour of its own.
 - Rocks, corals and seagrass vary more in shape: fractured, wedge, undercut, split and stacked-ledge rocks with sharp cut faces; squat, tall and long boulders; oval, off-centre and broken table corals; leaning sponges; seagrass in shoots with young and grazed blades; mostly small sizes with a few big ones.
+- More shapes for plants and soft life: sea fans (broad, tall, twin, young, torn), whips (spiral wire coral, candelabra, stiff, broken), soft and leather corals, rope and chimney sponges, Acropora and finger coral forms with dead patches, retracted and long-tentacled anemones, storm-snapped and young kelp, young and crusted mangrove roots, and textured reef pavement.
 - Animal skin is no longer plastic: only silvery fish stay mirror-bright; sharks, rays, turtles and scaled fish are matte with a soft sheen, whales and dolphins wet but not lacquered. Individuals differ in countershading, mottling, juvenile colour, rake marks, turtle scute streaks and algae.
 - Much fainter colour fringing toward the corners of the frame.
 
