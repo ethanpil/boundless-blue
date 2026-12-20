@@ -12,8 +12,9 @@
 import react from './react.js';
 import animals from './animals.js';
 import macro from './macro.js';
+import sardinerun from './sardinerun.js';
 
-export const SCENES = [react, animals, macro];
+export const SCENES = [react, animals, macro, sardinerun];
 
 export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, kind: '' });
 // True while a signature moment or another scene module holds (or is still easing) a camera request. Ask this, not
