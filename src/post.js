@@ -349,7 +349,7 @@ export class Post {
             if (uSharp > 0.001) col = rcas(col, rgbN, rgbW, rgbE, rgbS); // (the same four taps: no extra reads)
           } else {
             // subtle radial chromatic aberration (housing port)
-            vec2 ca = cc * r2 * 0.012;
+            vec2 ca = cc * r2 * 0.0045; // (0.012 read as a cheap lens: colour fringes on every edge near the corners)
             vec3 mid = texture2D(tScene, uv).rgb;
             col.r = texture2D(tScene, uv - ca).r;
             col.g = mid.g;
