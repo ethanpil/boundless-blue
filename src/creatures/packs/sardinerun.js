@@ -28,7 +28,7 @@ export default function pack(kit) {
     srDusky: merge(SHARK, {
       body: { depth: 0.16 },
       col: { d: 0x6b6d6a, b: 0xedede8, p: 0x222222, f: 0x666864, a: 0x3a3a38 }, finEdge: 0.4, cs: [-0.05, 0.3], sheen: 0.18, rough: 0.48,
-      beh: { kind: 'solo', n: [1, 2], speed: [0.8, 1.3], zone: 'mid', dist: [10, 32], routes: { cross: 2, oncoming: 1, along: 1 } }, size: [2.4, 3.2], interest: 0.8,
+      beh: { kind: 'solo', n: [1, 2], speed: [0.8, 1.3], zone: 'mid', dist: [14, 34], routes: { cross: 2, oncoming: 1, along: 1 } }, size: [2.4, 3.2], interest: 0.8,
     }),
     // Cape fur seal: a dark brown otariid, paler on the chest, swimming on its long fore flippers
     srFurSeal: merge(S.seaLion, {
@@ -39,7 +39,7 @@ export default function pack(kit) {
     srShad: merge(S.jack, {
       body: { depth: 0.24, width: 0.5, nose: 0.75 },
       col: C(0x3c6b6a, 0xe7eee9, 0, 0x587a72), cs: [0.25, 0.4], sheen: 0.9,
-      beh: { ...SCHOOL, n: [18, 44], speed: [1.2, 2.0], zone: 'mid', dist: [6, 24], routes: { cross: 2, oncoming: 1, along: 1 } }, size: [0.45, 0.7],
+      beh: { ...SCHOOL, n: [18, 36], speed: [1.2, 2.0], zone: 'mid', dist: [12, 28], routes: { cross: 1, oncoming: 2, along: 1 } }, size: [0.45, 0.7],
     }),
     // Bryde's whale: a slim rorqual, smoky grey above and pale below, a tall hooked dorsal fin, small flippers
     srBrydes: merge(S.blueWhale, {
@@ -50,15 +50,16 @@ export default function pack(kit) {
     // Cape gannet: white, the head and nape washed buff-yellow, black flight feathers and tail, pale bill, dark feet.
     // Scene-only (never a table row): posed through Encounter.HOLD by scenes/sardinerun.js.
     srGannet: {
-      plan: 'gannet', det: 1, gannet: { span: 0.95, chord: 0.15, bill: 0.13 },
+      plan: 'gannet', det: 1, gannet: { span: 0.98, chord: 0.115, bill: 0.165 },
       col: C(0xffffff, 0xffffff, 0xf0c860, 0xfcfcfa, 0x17181b, 0x121316), pat: [22, 0.15, 0.6], pat2: [0, 1, 0], cs: [0.0, 0.3],
       finEdge: 1, finRays: 0, iris: 0.35, glowMode: 0, glow: 0, sheen: 0.12, rough: 0.62,
-      mot: { mode: 3, amp: 0.95, waves: 0, c0: 1.23, beat: 1.2, idle: 0.6 }, // (c0: the bird-wing flag, 1 + z of the wing's front root at t = 0.27)
+      mot: { mode: 3, amp: 0.95, waves: 0, c0: 1.2, beat: 1.2, idle: 0.6 }, // (c0: the bird-wing flag, 1 + z of the wing's front root at t = 0.3)
       beh: { kind: 'solo', n: [1, 1], speed: [1, 3], zone: 'surface', dist: [4, 12] }, size: [0.84, 0.94], interest: 1.0, gill: false,
     },
   };
   // the long travelling shoal (the bait-ball form above mills in place and is the one hunters strike)
-  species.srSardineRun = merge(species.srSardine, { beh: { ...SCHOOL, n: [320, 520], speed: [0.9, 1.4], zone: 'mid', dist: [4, 18], routes: { along: 2, oncoming: 2, cross: 1 } } });
+  // (det -1: the coarsest body, so the run can stream past all the time without taking the budget the bait-ball scene needs)
+  species.srSardineRun = merge(species.srSardine, { det: -1, interest: 0.95, beh: { ...SCHOOL, n: [240, 380], speed: [0.9, 1.4], zone: 'mid', dist: [5, 14], routes: { along: 1, oncoming: 3, cross: 2 } } });
   const names = {
     srSardine: 'Southern African sardine', srSardineRun: 'Southern African sardine', srDolphin: 'Common dolphin', srCopper: 'Copper shark',
     srDusky: 'Dusky shark', srFurSeal: 'Cape fur seal', srShad: 'Shad (elf)', srBrydes: "Bryde's whale", srGannet: 'Cape gannet',
