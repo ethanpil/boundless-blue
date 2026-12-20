@@ -100,7 +100,7 @@ function* layoutA(ctx) {
   const enc = new Batch(MAT.static, 30000 * bk); enc.lod = 'mid'; enc.noCast = true;
   // tree corals in clusters (clones of one colony share a hue), crowding the face: the detailed build low on the face
   // near the route, the coarse one (~230 triangles) everywhere else; per chunk [low, medium, high]
-  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([130, 190, 200][ti] * bk);
+  const wantN = Math.round([6, 10, 12][ti] * bk), wantM = Math.round([130, 170, 200][ti] * bk);
   let nN = 0, nM = 0;
   for (let k = 0; k < 400 && (nN < wantN || nM < wantM); k++) {
     if (Y.over()) { yield; Y.reset(); }
