@@ -18,6 +18,7 @@ import { itemSpots, decoOn, planned } from './nb2_common.js';
 import { tintFrom } from './scatter.js';
 
 const W = {};
+export const WALL_T = W; // (the templates, for zones that reuse them: props/z_ctpass.js)
 const UP = [0, 1, 0];
 
 // ---------------------------------------------------------------- templates

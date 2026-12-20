@@ -29,8 +29,8 @@ const _q = [], _p = [0, 0, 0, 0, 0, 0, 0];
 const KINDS = ['bubblenet', 'sharkwall', 'mantaloop', 'thresher'];
 const ZONES = {
   bubblenet: ['pelagic', 'polar', 'iceedge'], // (kelp and otter-kelp water is 7-15 m deep along the route: no room under the craft for 13 m whales)
-  sharkwall: ['wall', 'reef', 'seamount'],
-  mantaloop: ['reef', 'sandflat', 'softcoral', 'wall', 'seamount', 'bluehole', 'whaleshark', 'wreck', 'ruins', 'pelagic'],
+  sharkwall: ['wall', 'reef', 'seamount', 'ctpass'],
+  mantaloop: ['reef', 'sandflat', 'softcoral', 'wall', 'seamount', 'bluehole', 'whaleshark', 'wreck', 'ruins', 'pelagic', 'ctpass'],
   thresher: ['seamount', 'wall', 'pelagic'],
 };
 // per tier (low, medium, high, ultra). Three whales on every tier: with four or five, 13 m bodies crossed each other

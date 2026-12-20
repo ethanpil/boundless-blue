@@ -611,6 +611,7 @@ const POOL_USERS = { // zone -> the shared coral pools its populators read
   whaleshark: ['brain', 'boulder', 'coralMound'],
   whalefall: ['boulder', 'coralMound'],
   ruins: ['brain'],
+  ctpass: ['reefStag', 'table', 'plateC', 'brain', 'boulder', 'coralMound', 'finger'], // --- ctpass ---
 };
 function segPools() {
   for (const f of Object.keys(FAMS)) T['knoll' + f[0].toUpperCase() + f.slice(1)] = T.knoll[f]; // flat aliases (the same arrays) for the pool swap

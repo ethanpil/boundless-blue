@@ -19,5 +19,6 @@ import { zone as blackwater } from './blackwater.js';
 import { zone as brinepool } from './brinepool.js';
 import { zone as galapagos } from './galapagos.js';
 import { zone as rockyreef } from './rockyreef.js';
+import { zone as ctpass } from './ctpass.js';
 
-export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
+export const ZONES = [blackwater, brinepool, galapagos, rockyreef, ctpass];
