@@ -89,3 +89,16 @@ Props (`PENDING_FACT` in `z_rockyreef.js`):
 | `jewel` (Jewel anemones) | Jewel anemones multiply by splitting in two, so they are found packed together in close groups. | none recorded |
 | `tulip` (Sea tulip) | A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it. | none recorded |
 | `ground` (Cuttlefish ground) | Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females. | none recorded |
+
+## Squid Run (`src/creatures/packs/squidrun.js`)
+
+Written from general knowledge while no source page could be opened; none is shown. Props in `z_squidrun.js` carry
+names only and no `PENDING_FACT`.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `srSwarmA`-`D`, `srSquidBall`, `srSquidRun` | Market squid gather in huge numbers to spawn over sandy bottoms, and most die soon after spawning. | none recorded |
+| `srSquidSpawn` | A female market squid attaches finger-like capsules, each holding a couple of hundred eggs, to the sand. | none recorded |
+| `srAngelShark` | Pacific angel sharks lie buried in sand and ambush passing fish and squid. | none recorded |
+| `srHornShark` | Horn sharks are nocturnal and have a sharp spine in front of each dorsal fin. | none recorded |
+| `srBatRay` | Bat rays feed on the bottom, digging out clams and other animals from the sand. | none recorded |
