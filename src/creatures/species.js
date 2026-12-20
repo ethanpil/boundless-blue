@@ -37,7 +37,7 @@ const FISH = {
   eye: { t: 0.1, v: 0.3, r: 0.034 },
   col: { d: 0x55606a, b: 0xdde2e6, p: 0x222222, f: 0x8090a0, p2: 0x000000, a: 0xc0a060 },
   pat: [0, 1, 0.5], pat2: [0, 1, 0.5], cs: [0.0, 0.12],
-  finEdge: 0, finRays: 0.45, iris: 0.6, glowMode: 0, glow: 0, sheen: 0.3, rough: 0.42,
+  finEdge: 0, finRays: 0.45, iris: 0.6, glowMode: 0, glow: 0, sheen: 0.25, rough: 0.62, // scaled skin: a soft sheen, no plastic hotspot
   mot: { mode: 0, amp: 0.07, waves: 0.9, c0: 0.12, beat: 1.4, idle: 0.7 },
   beh: SHOAL, size: [0.15, 0.3],
 };
@@ -55,7 +55,7 @@ const SHARK = fish({
   },
   eye: { t: 0.085, v: 0.25, r: 0.0085 },
   col: { d: 0x6a7480, b: 0xeef0f0, p: 0x222222, f: 0x6a7480, a: 0x101010 },
-  pat: [24, 0.18, 0], cs: [-0.05, 0.25], sheen: 0.15, rough: 0.42, iris: 0.2, scars: 0.9,
+  pat: [24, 0.18, 0], cs: [-0.05, 0.25], sheen: 0.13, rough: 0.8, iris: 0.2, scars: 0.9, // denticle skin: matte
   mot: { mode: 0, amp: 0.065, waves: 0.8, c0: 0.1, beat: 0.8, idle: 0.35 },
   beh: CRUISE, size: [1.6, 2.4],
 });
@@ -75,7 +75,7 @@ const CETACEAN = fish({
   body: { n: 2.1, st: null },
   fins: { anal: null, pelv: null, pect: null, dorsal: null, caudal: { shape: 'fluke', size: 0.13 } },
   eye: { t: 0.105, v: 0.0, r: 0.006, axis: [1, 0, 0.3] },
-  sheen: 0.22, rough: 0.28, iris: 0.15, cs: [-0.15, 0.2],
+  sheen: 0.17, rough: 0.5, iris: 0.15, cs: [-0.15, 0.2], // wet and smooth, but no lacquer
   mot: { mode: 1, amp: 0.05, waves: 0.6, c0: 0.08, beat: 0.9, idle: 0.25 },
   beh: POD,
 });
@@ -85,7 +85,7 @@ const RAY = fish({
   fins: { dorsal: null, anal: null, pect: null, pelv: null, caudal: null },
   eye: { t: 0.06, v: 0.5, r: 0.012, axis: [1, 0.6, 0.2] },
   mot: { mode: 2, amp: 0.25, waves: 0.35, c0: 0, beat: 0.5, idle: 0.3 },
-  sheen: 0.12, rough: 0.45, cs: [0.0, 1.0],
+  sheen: 0.1, rough: 0.74, cs: [0.0, 1.0], // denticle skin, as sharks
   beh: { ...CRUISE, zone: 'floor', alt: [1, 5] },
 });
 const JELLY = {
@@ -254,7 +254,7 @@ export const SPECIES = {
     mot: { amp: 0.05, waves: 0.75, c0: 0.06 },
     beh: { kind: 'mill', n: [60, 150], speed: [0.9, 1.4], zone: 'mid', spread: 1 }, size: [0.5, 0.8],
   }),
-  reefShark: SHARK,
+  reefShark: merge(SHARK, { finEdge: 0.55 }), // the black trailing edge of the tail and dusky fin tips
   whitetip: merge(SHARK, { body: { depth: 0.15 }, col: { d: 0x7a7a74, b: 0xe6e6e0, a: 0xf6f6f2 }, finEdge: 0.95, beh: { ...SOLO, dist: [6, 25], speed: [0.5, 1] } }),
   blacktip: merge(SHARK, { col: { d: 0x8a8e88, a: 0x0c0c0c }, finEdge: 0.95, size: [1.3, 1.8] }),
   eagleRay: merge(RAY, {
@@ -301,13 +301,13 @@ export const SPECIES = {
     body: { depth: 0.085, width: 0.62, tm: 0.13, nose: 0.6, bumps: [['t', 0.07, 0.04, 0.18]] },
     fins: { pect: null },
     col: C(0x4f6a22, 0x6a8a32, 0x2a3a14, 0x4f6a22), pat: [6, 5, 0.6], eye: { r: 0.007 },
-    mot: { mode: 8, amp: 0.035, waves: 0.6 }, beh: { kind: 'peek', n: [1, 2] }, size: [1.0, 1.6], sheen: 0.3, rough: 0.3,
+    mot: { mode: 8, amp: 0.035, waves: 0.6 }, beh: { kind: 'peek', n: [1, 2] }, size: [1.0, 1.6], sheen: 0.18, rough: 0.36, // mucus: wet, not lacquered
   }),
   spotMoray: merge(EEL, {
     body: { depth: 0.08, width: 0.62, tm: 0.13, nose: 0.6, bumps: [['t', 0.07, 0.04, 0.15]] },
     fins: { pect: null },
     col: C(0xe8dcc0, 0xf2eadc, 0x2a2018, 0xe0d4b8), pat: [32, 34, 0.62], eye: { r: 0.007 },
-    mot: { mode: 8, amp: 0.035, waves: 0.6 }, beh: { kind: 'peek', n: [1, 2] }, size: [0.8, 1.2], sheen: 0.3, rough: 0.3,
+    mot: { mode: 8, amp: 0.035, waves: 0.6 }, beh: { kind: 'peek', n: [1, 2] }, size: [0.8, 1.2], sheen: 0.18, rough: 0.36,
   }),
   gardenEel: merge(EEL, {
     det: 0, body: { depth: 0.028, width: 0.9, tm: 0.1, segL: 1.2 }, fins: { pect: null, anal: null },
@@ -331,7 +331,7 @@ export const SPECIES = {
       pelv: { t: 0.74, span: 0.05, a: -0.3, h: 0.14, dip: 0.2, sweep: 1.7, shape: 'paddle', thick: 0.08, inset: 0.85 },
     },
     eye: { t: 0.05, v: 0.3, r: 0.01 },
-    col: C(0x5e4a28, 0xe0d4a8, 0x9a7a44, 0x5a4a30, 0x2a2416, 0x3a2a10), pat: [20, 5.5, 0], pat2: [4, 45, 0.25], cs: [-0.2, 0.3], sheen: 0.15, rough: 0.4,
+    col: C(0x56492c, 0xe0d4a8, 0x8e7848, 0x5a4a30, 0x2a2416, 0x3a2a10), pat: [20, 5.5, 0], pat2: [4, 45, 0.25], cs: [-0.2, 0.3], sheen: 0.08, rough: 0.66, // scaly skin; the shell (part 10) is rougher still
     mot: { mode: 3, amp: 0.7, beat: 0.5, idle: 0.22 },
     beh: { ...SOLO, speed: [0.4, 0.8], dist: [6, 25], zone: 'floor', alt: [1, 4] }, size: [0.9, 1.2], barnacles: 0.08, scars: 0.3,
   }),
@@ -593,7 +593,7 @@ export const SPECIES = {
       [0, 0.03, 0.05, 0.065, 0.06, 0.065, 0.1, 0.12, 0.11, 0.075, 0.04, 0.025, 0]), n: 2.0 },
     fins: { dorsal: null, anal: null, pelv: null, pect: { t: 0.24, span: 0.04, a: -0.6, aSpan: 0, h: 0.09, dip: 0.8, sweep: 1.2, shape: 'paddle', thick: 0.12 }, caudal: { shape: 'seal', size: 0.15, inset: 0.02 } },
     eye: { t: 0.055, v: 0.35, r: 0.012 },
-    col: C(0x6a6c6c, 0xb8b6ae, 0x2a2c2e, 0x5a5c5c), pat: [32, 26, 0.5], cs: [-0.3, 0.15], sheen: 0.3, rough: 0.3, iris: 0.1,
+    col: C(0x6a6c6c, 0xb8b6ae, 0x2a2c2e, 0x5a5c5c), pat: [32, 26, 0.5], cs: [-0.3, 0.15], sheen: 0.2, rough: 0.46, iris: 0.1, // wet fur
     mot: { mode: 0, amp: 0.06, waves: 0.6, c0: 0.12, beat: 0.9, idle: 0.3 },
     beh: { ...POD, n: [1, 3], speed: [1, 2.2], zone: 'mid', dist: [6, 25], routes: { cross: 1, oncoming: 1, escort: 1 } }, size: [1.4, 1.8],
   }),
