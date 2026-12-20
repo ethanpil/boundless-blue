@@ -22,7 +22,7 @@ Tap or click an animal or a named object to **identify** it: a card at the tap p
 
 Drag the view with the mouse or one finger to **look around** (up to 150° either way) while the craft keeps to its route; a few seconds after you let go the view drifts back to the camera's own gaze. Double-tap or double-click to look ahead again. More → Drag to look: On / Hold / Off. Tap a name card to dismiss it at once.
 
-Ambient sound (generated in the browser, no audio files) starts on the first tap or key press, because browsers block autoplay.
+Ambient sound (generated in the browser, no audio files) is off at every start; turn it on with the Sound button or `A`.
 
 The screen is kept awake while the dive is visible (where the browser supports it; `wake=0` turns this off).
 

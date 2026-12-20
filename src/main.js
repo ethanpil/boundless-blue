@@ -334,7 +334,7 @@ const app = {
   // ambient sound (see src/audio): starts on the first tap/key press (browsers block autoplay)
   get soundOn() { return soundOn; }, get soundVolume() { return soundVol; },
   get soundActive() { return !!(ambience && ambience.active); },
-  setSound(v) { soundOn = !!v; savePref('sound', soundOn ? 'on' : 'off'); if (ambience) { ambience.setEnabled(soundOn); if (soundOn) ambience.unlock(); } },
+  setSound(v) { soundOn = !!v; if (ambience) { ambience.setEnabled(soundOn); if (soundOn) ambience.unlock(); } },
   setSoundVolume(v) { soundVol = Math.max(0, Math.min(1, v)); savePref('volume', String(soundVol)); if (ambience) ambience.setVolume(soundVol); },
   // What is under a screen point (CSS px)? Precise per-animal ray picks first, then the nearest named
   // object or set piece on screen. Returns { name, fact, dist } or null.
@@ -594,7 +594,8 @@ function placeSun() {
 // ---------- preferences ----------
 function loadPref(k, d) { try { const v = localStorage.getItem('boundlessBlue.' + k); return v === null ? d : v; } catch (e) { return d; } }
 function savePref(k, v) { try { localStorage.setItem('boundlessBlue.' + k, v); } catch (e) { /* private mode */ } }
-let soundOn = loadPref('sound', 'on') !== 'off', soundVol = parseFloat(loadPref('volume', '0.6')) || 0.6;
+// Sound always starts off (the viewer's choice); the volume is remembered.
+let soundOn = false, soundVol = parseFloat(loadPref('volume', '0.6')) || 0.6;
 addEventListener('pointerdown', () => { if (ambience && soundOn) ambience.unlock(); }, { passive: true });
 addEventListener('keydown', () => { if (ambience && soundOn) ambience.unlock(); });
 
