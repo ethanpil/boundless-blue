@@ -3,7 +3,7 @@
 // gap audit and the label / obstacle registration understand, ceiling sampling and hanging, staged merging.
 import * as THREE from 'three';
 import { applyWater } from '../water.js';
-import { Batch, Inst, CHUNK, ceilSampler, releaseAfterUpload, flexVerts } from './core.js';
+import { Batch, Inst, CHUNK, ceilSampler, releaseAfterUpload, flexVerts, tintItem } from './core.js';
 import { NBDBG, statWrap, basePts, surfGrid, registerNB, finishNB } from './nb_common.js';
 import { hangY, itemSpots } from './nb2_common.js';
 import { mulberry32 } from '../noise.js';
@@ -162,19 +162,18 @@ const JOIN = 40000, STAGE_MS = 1.5;
 // per-instance texture-key shift.
 function fillItems(b, i0, i1, A, vo, io) {
   const { pos, nor, col, fx, idx } = A;
+  const tone = b.mat && b.mat.isMeshStandardMaterial === true;
   for (let q = i0; q < i1; q++) {
     const it = b.items[q];
     const t = it.tpl, R = it.R, sx = it.sx, sy = it.sy, sz = it.sz;
     const r0 = R[0], r1 = R[1], r2 = R[2], r3 = R[3], r4 = R[4], r5 = R[5], r6 = R[6], r7 = R[7], r8 = R[8];
-    const P = t.pos, N = t.nor, C = t.col, F = t.fx, tx = it.x, ty = it.y, tz = it.z;
-    const cr = it.cr, cg = it.cg, cb = it.cb, fa = it.fa, ko = it.ko;
+    const P = t.pos, N = t.nor, F = t.fx, tx = it.x, ty = it.y, tz = it.z;
+    const fa = it.fa, ko = it.ko;
     const uni = sx === sy && sy === sz;
     const isx = 1 / sx, isy = 1 / sy, isz = 1 / sz;
     const nv = t.vc, ob = vo * 3, dr = it.drape, minY = t.minY, ds0 = it.s0, dl = t.dLift - 0.012;
-    if (it.df) { // per-placement lean, bend and lumps (core.flexVerts), then the tint
-      flexVerts(it, pos, nor, ob);
-      for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; }
-    } else for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
+    if (it.df) flexVerts(it, pos, nor, ob); // per-placement lean, bend and lumps (core.flexVerts)
+    else for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
       const o = ob + k3;
       const px = P[k3] * sx, py = P[k3 + 1] * sy, pz = P[k3 + 2] * sz;
       pos[o] = r0 * px + r1 * py + r2 * pz + tx;
@@ -190,8 +189,8 @@ function fillItems(b, i0, i1, A, vo, io) {
         const l = 1 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1);
         nor[o] = ax * l; nor[o + 1] = ay * l; nor[o + 2] = az * l;
       }
-      col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb;
     }
+    tintItem(it, col, ob, tone); // the tint, the template's shading and this placement's colour (as Batch.build)
     const fo = vo * 2;
     if (it.dead) { // a dead colony: tissue modes become old skeleton under algal turf (as in Batch.build)
       const dk = 6.05 + ((ko * 7.3) % 0.9);

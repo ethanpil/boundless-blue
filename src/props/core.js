@@ -288,7 +288,7 @@ export class Template {
     const fb = bandPoints(this.pos, (y) => y <= minY + band, 96, true);
     this.foot = fb.pts; this.footBox = fb.box;
     this.head = bandPoints(this.pos, (y) => y >= maxY - band, 64, false).pts;
-    this._geo = null; this._pts = null; this._rb = null;
+    this._geo = null; this._pts = null; this._rb = null; this._tone = null;
   }
   // Few-point contact set for small footprints: the band's convex hull in xz plus its 4 lowest points.
   get footFew() {
@@ -434,7 +434,10 @@ export class Template {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+      // instances get the template's own shading (crevices, base) baked in; their tint is the instance colour
+      const tn = templateTone(this), c = new Float32Array(this.col.length);
+      for (let i = 0; i < this.vc; i++) { const f = tn[i]; c[i * 3] = this.col[i * 3] * f; c[i * 3 + 1] = this.col[i * 3 + 1] * f; c[i * 3 + 2] = this.col[i * 3 + 2] * f; }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       g.setAttribute('aFx', new THREE.BufferAttribute(this.fx, 2));
       g.setIndex(new THREE.BufferAttribute(this.vc > 65535 ? this.idx : Uint16Array.from(this.idx), 1));
       g.computeBoundingSphere();
@@ -513,21 +516,20 @@ export class Batch {
     const col = new Float32Array(vc * 3), fx = new Float32Array(vc * 2);
     const idx = vc > 65535 ? new Uint32Array(ic) : new Uint16Array(ic);
     let vo = 0, io = 0, itemR = 0;
+    const tone = this.mat && this.mat.isMeshStandardMaterial === true;
     for (let q = i0; q < i1; q++) {
       const it = this.items[q];
       const t = it.tpl, R = it.R, sx = it.sx, sy = it.sy, sz = it.sz;
       const ext = Math.max(t.r ?? 99, (t.maxY - t.minY) || 0) * Math.max(sx, sy, sz); // largest item (far culling, finish)
       if (!(ext <= itemR)) itemR = ext;
       const r0 = R[0], r1 = R[1], r2 = R[2], r3 = R[3], r4 = R[4], r5 = R[5], r6 = R[6], r7 = R[7], r8 = R[8];
-      const P = t.pos, N = t.nor, C = t.col, F = t.fx, tx = it.x, ty = it.y, tz = it.z;
-      const cr = it.cr, cg = it.cg, cb = it.cb, fa = it.fa, ko = it.ko;
+      const P = t.pos, N = t.nor, F = t.fx, tx = it.x, ty = it.y, tz = it.z;
+      const fa = it.fa, ko = it.ko;
       const uni = sx === sy && sy === sz;
       const isx = 1 / sx, isy = 1 / sy, isz = 1 / sz;
       const nv = t.vc, ob = vo * 3, dr = it.drape, minY = t.minY, ds0 = it.s0, dl = t.dLift - 0.012;
-      if (it.df) { // per-placement lean, bend and lumps (flexVerts), then the tint
-        flexVerts(it, pos, nor, ob);
-        for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; }
-      } else for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
+      if (it.df) flexVerts(it, pos, nor, ob); // per-placement lean, bend and lumps
+      else for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) {
         const o = ob + k3;
         const px = P[k3] * sx, py = P[k3 + 1] * sy, pz = P[k3 + 2] * sz;
         pos[o] = r0 * px + r1 * py + r2 * pz + tx;
@@ -544,8 +546,8 @@ export class Batch {
           const l = 1 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1);
           nor[o] = ax * l; nor[o + 1] = ay * l; nor[o + 2] = az * l;
         }
-        col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb;
       }
+      tintItem(it, col, ob, tone); // the tint, the template's shading and this placement's own colour
       const fo = vo * 2;
       if (it.dead) { // a dead colony: its tissue modes (brain 1, polyps 2, bushy tips 9) become old skeleton (stone 6.x) under algal turf
         const dk = 6.05 + ((ko * 7.3) % 0.9);
@@ -574,6 +576,62 @@ export class Batch {
     if (this.lod) m.userData.lod = this.lod;
     m.userData.itemR = itemR;
     return m;
+  }
+}
+
+// ---------- template shading and per-placement colour (shared by Batch.build and nb4_common.fillItems) ----------
+// Scenery used to read as plastic: every copy of a template had one flat colour, lit evenly into its folds. Two
+// cheap terms are baked into the vertex colour when a batch merges, so they cost nothing per pixel:
+//   templateTone(t): once per template, a factor per vertex: crevices and folds darker, ridges and worn edges a
+//     little paler (the sign of the mean curvature: how far the neighbours along the mesh edges rise above the
+//     vertex's tangent plane), the lowest part of an upright item shaded where it meets the ground, and downward
+//     faces a little darker.
+//   tintItem: each placement shifts value (+-12 %), hue (per-channel +-6 %) and saturation (+-18 %) from its own
+//     position (a hash, no rng draw, so no layout changes), with a gentle gradient across the item (one side
+//     paler, as sun-bleached or silted), on top of the populator's tint.
+function _sm(a, b, x) { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); }
+export function templateTone(t) {
+  if (t._tone) return t._tone;
+  const P = t.pos, N = t.nor, I = t.idx, n = t.vc, cs = new Float32Array(n), cn = new Float32Array(n);
+  for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) {
+    const a = I[i + e], b = I[i + (e + 1) % 3], a3 = a * 3, b3 = b * 3;
+    const dx = P[b3] - P[a3], dy = P[b3 + 1] - P[a3 + 1], dz = P[b3 + 2] - P[a3 + 2], l2 = dx * dx + dy * dy + dz * dz;
+    if (!(l2 > 1e-12)) continue;
+    const il = 1 / Math.sqrt(l2);
+    cs[a] += (N[a3] * dx + N[a3 + 1] * dy + N[a3 + 2] * dz) * il; cn[a]++;
+    cs[b] -= (N[b3] * dx + N[b3 + 1] * dy + N[b3 + 2] * dz) * il; cn[b]++;
+  }
+  const H = t.maxY - t.minY, hb = Math.min(0.3 * H, 0.45), base = !t.drape && H > 0.12, out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const c = cn[i] ? cs[i] / cn[i] : 0;
+    let f = 1 - 0.3 * _sm(0.04, 0.42, c) + 0.06 * _sm(0.06, 0.4, -c);
+    if (base) f *= 0.72 + 0.28 * _sm(0, hb, P[i * 3 + 1] - t.minY);
+    const ny = N[i * 3 + 1];
+    if (ny < 0) f *= 1 + 0.14 * ny;
+    out[i] = f;
+  }
+  return (t._tone = out);
+}
+// colour of item `it` into col at offset ob; tone = false (unlit materials) keeps the plain tint
+export function tintItem(it, col, ob, tone) {
+  const t = it.tpl, C = t.col, nv = t.vc;
+  const cr = it.cr, cg = it.cg, cb = it.cb;
+  if (!tone) { for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; } return; }
+  let h = (Math.imul(Math.floor(it.x * 37), 0x9e3779b1) ^ Math.imul(Math.floor(it.z * 37), 0x85ebca6b) ^ Math.imul(Math.floor(it.y * 53) + nv, 0xc2b2ae35)) >>> 0;
+  const r = () => { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 - 0.5; };
+  const v = 1 + 0.24 * r(), kr = cr * v * (1 + 0.12 * r()), kg = cg * v * (1 + 0.12 * r()), kb = cb * v * (1 + 0.12 * r());
+  const sat = 1 + 0.36 * r();
+  const bx = t.box, ex = Math.max(1e-3, bx[3] - bx[0], bx[5] - bx[2], bx[4] - bx[1]), ga = r() * 6.2832, gk = 0.2 / ex;
+  const gx = Math.cos(ga) * gk, gz = Math.sin(ga) * gk, gy = (0.06 + 0.1 * r()) / ex;
+  const cx = (bx[0] + bx[3]) * 0.5, cy = (bx[1] + bx[4]) * 0.5, cz = (bx[2] + bx[5]) * 0.5;
+  const A = templateTone(t), P = t.pos;
+  for (let i = 0, k3 = 0; i < nv; i++, k3 += 3) {
+    const f = A[i] * (1 + gx * (P[k3] - cx) + gy * (P[k3 + 1] - cy) + gz * (P[k3 + 2] - cz));
+    let x = C[k3] * kr, y = C[k3 + 1] * kg, z = C[k3 + 2] * kb;
+    const L = 0.3 * x + 0.55 * y + 0.15 * z;
+    x = L + (x - L) * sat; y = L + (y - L) * sat; z = L + (z - L) * sat;
+    const o = ob + k3;
+    col[o] = (x > 0 ? x : 0) * f; col[o + 1] = (y > 0 ? y : 0) * f; col[o + 2] = (z > 0 ? z : 0) * f;
   }
 }
 
