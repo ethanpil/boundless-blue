@@ -331,7 +331,7 @@ export const SPECIES = {
       pelv: { t: 0.74, span: 0.05, a: -0.3, h: 0.14, dip: 0.2, sweep: 1.7, shape: 'paddle', thick: 0.08, inset: 0.85 },
     },
     eye: { t: 0.05, v: 0.3, r: 0.01 },
-    col: C(0x56492c, 0xe0d4a8, 0x8e7848, 0x5a4a30, 0x2a2416, 0x3a2a10), pat: [20, 5.5, 0], pat2: [4, 45, 0.25], cs: [-0.2, 0.3], sheen: 0.08, rough: 0.66, // scaly skin; the shell (part 10) is rougher still
+    col: C(0x50492e, 0xe0d4a8, 0x88784a, 0x5a4a30, 0x2a2416, 0x3a2a10), pat: [20, 5.5, 0], pat2: [4, 45, 0.25], cs: [-0.2, 0.3], sheen: 0.08, rough: 0.66, // scaly skin; the shell (part 10) is rougher still
     mot: { mode: 3, amp: 0.7, beat: 0.5, idle: 0.22 },
     beh: { ...SOLO, speed: [0.4, 0.8], dist: [6, 25], zone: 'floor', alt: [1, 4] }, size: [0.9, 1.2], barnacles: 0.08, scars: 0.3,
   }),
