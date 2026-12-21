@@ -127,6 +127,7 @@ export class CameraDirector {
     // stilled. The stand point is kept after the request ends, so the lens eases back from where it was.
     this.mac = { s: { x: 0, v: 0 }, x: 0, y: 0, z: 0, fov: camera.fov, fov0: camera.fov };
     this.aperK = 1;
+    this.rov = { k: 1, t: 0, roll: 0, pitch: 0 }; // ROV drift (update): its clock and weight (eased out while the viewer drags)
     this.zoneZoom = 1; // a zone's own lens: focal-length factor, blended across zone cross-fades (main.js P.zoom)
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
     this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
@@ -359,9 +360,28 @@ export class CameraDirector {
     }
     const gz = -s;
     const hand = 1 + 2 * surge;
-    const hx = 0.1 * noise1(time / 3.1, 911) * hand + 0.35 * surge * Math.sin(time * 0.55);
-    const hy = 0.08 * noise1(time / 2.7, 912) * hand + 0.18 * Math.sin(time * 0.35);
-    cam.position.set(px + hx, py + this.alt.x + hy, gz - Oz);
+    // ---- ROV drift ---- A craft holding its line in moving water is never quite still: a slow wander of a few cm
+    // (periods of 7-11 s) and a little slow roll on top of the hand-held sway, and near the surface the swell's orbit,
+    // on the same 11 s surge as the plants and the snow (pSurge in props/materials.js, evaluated at the lens; it
+    // pushes along x, the lift a quarter beat later), dying away with depth (e^(-d/12)) and much stronger in surge
+    // weather. While the viewer drags the view (and, slowed to a tenth, in a macro moment) the drift's own clock R.t
+    // eases to a stop, so the view holds still where it is instead of jumping; the swell's orbit fades out instead.
+    const R = this.rov;
+    R.k += ((L.drag ? 0 : 1 - 0.9 * clamp(this.mac.s.x, 0, 1)) - R.k) * Math.min(1, (dt > 0 ? dt : L.dt) / 0.6);
+    R.t += dt * R.k;
+    const t = R.t, tw = time % 4096, rz = gz - Oz;              // (pSurge's clock and render-space position)
+    const sa = tw * 0.57 - (px * 0.0981748 + rz * 0.0490874);
+    const gust = 0.6 + 0.4 * Math.sin(tw * 0.13 - (px * 0.0490874 + rz * 0.0429515));
+    const deepK = Math.exp(-Math.max(0, -py) / 12);
+    const orb = (0.05 + 0.3 * surge) * deepK * gust * R.k;     // orbit radius (m)
+    const sw = -Math.cos(sa) - 0.11 * Math.cos(2 * sa + 0.8);  // displacement (pSurge is the water's push)
+    R.roll = 0.006 * noise1(t / 7.5, 924) + (0.004 + 0.03 * surge) * deepK * gust * R.k * Math.sin(sa);
+    R.pitch = 0.004 * noise1(t / 8.3, 925);
+    const wan = 1 + surge * deepK;
+    const hx = 0.1 * noise1(t / 3.1, 911) * hand + wan * 0.05 * noise1(t / 9.1, 921) + orb * 0.95 * sw;
+    const hy = 0.08 * noise1(t / 2.7, 912) * hand + 0.18 * Math.sin(t * 0.35) + wan * 0.04 * noise1(t / 7.3, 922) + orb * 0.6 * Math.sin(sa);
+    const hz = wan * 0.05 * noise1(t / 10.7, 923) + orb * 0.3 * sw;
+    cam.position.set(px + hx, py + this.alt.x + hy, gz - Oz + hz);
     // ---- macro moment: off the route line to the stand point (the viewer's look and curiosity 0 bring it back) ----
     const M = this.mac;
     let mT = 0;
@@ -370,7 +390,7 @@ export class CameraDirector {
     const mk = M.s.x < 1e-4 ? 0 : M.s.x > 1 ? 1 : M.s.x * M.s.x * (3 - 2 * M.s.x);
     if (mk > 0) {
       const P = cam.position, still = 1 - 0.9 * mk;
-      P.set(px + hx * still, py + this.alt.x + hy * still, gz - Oz);
+      P.set(px + hx * still, py + this.alt.x + hy * still, gz - Oz + hz * still);
       P.x += (M.x - P.x) * mk; P.y += (M.y - P.y) * mk; P.z += (M.z - Oz - P.z) * mk;
       const fl = sh.floorAt(P.x, -(P.z + Oz)) + 0.25; // never into the seabed, whatever the stand point says
       if (P.y < fl) P.y = fl;
@@ -493,10 +513,11 @@ export class CameraDirector {
 
     // ---- orientation: the craft (heading, pitch, bank), then the head turn and the viewer's look inside it ----
     const e = this._e;
-    e.set(cr.pitch, cr.yaw, cr.roll.x + 0.012 * noise1(time / 2.3, 915) * hand + 0.03 * surge * Math.sin(time * 0.55), 'YXZ');
+    const rt = R.t;
+    e.set(cr.pitch + R.pitch, cr.yaw, cr.roll.x + 0.008 * noise1(rt / 2.3, 915) * hand + R.roll, 'YXZ');
     const q = this._q.setFromEuler(e);
-    e.set(clamp(this.pitch.x + L.pitch + 0.008 * noise1(time / 1.9, 913) * hand, -1.35, 1.35),
-      this.yaw.x + L.yaw + 0.01 * noise1(time / 1.7, 914) * hand, 0, 'YXZ');
+    e.set(clamp(this.pitch.x + L.pitch + 0.008 * noise1(rt / 1.9, 913) * hand, -1.35, 1.35),
+      this.yaw.x + L.yaw + 0.01 * noise1(rt / 1.7, 914) * hand, 0, 'YXZ');
     cam.quaternion.copy(q).multiply(this._q2.setFromEuler(e));
     cam.updateMatrixWorld();
     // focus: what is at the centre of the view while the viewer looks around (the subject is not in view then)
