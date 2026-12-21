@@ -811,11 +811,14 @@ export class Director {
     const T = TABLES[w.key];
     if (!T || !T.ensure || w.w < 0.6) return false;
     const set = T.ensure[this.hemi(this.region(s))] || [];
-    if (!set.length || sys.enc.some((e) => set.includes(e.sp.key) && !e.done && -(e.anchorZ + e.bounds.z) - c.s > -10)) return false;
+    // (a leading group counts until the craft reaches it, so the next one is already ahead while it passes through)
+    const ah = T.ensureLead ? 3 : -10;
+    if (!set.length || sys.enc.some((e) => set.includes(e.sp.key) && !e.done && -(e.anchorZ + e.bounds.z) - c.s > ah)) return false;
     if (sys.enc.length >= sys.maxEnc) return false;
     const sp = this.species(set[Math.floor(this.rng() * set.length)]);
-    // (ensureLead: the ensured group leads the craft, ahead and in view, instead of taking a random route)
-    const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 50), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, !this.primedEnsure, !!T.ensureLead);
+    // (ensureLead: the ensured group leads the craft, ahead and in view, instead of taking a random route; an array
+    // [min, max] sets how far ahead it holds, in metres)
+    const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 50), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, !this.primedEnsure, T.ensureLead || false);
     this.primedEnsure = true;
     if (!plan) return false;
     const e = sys.spawn(sp, plan);
@@ -1042,7 +1045,7 @@ export class Director {
       let l = 0;
       if (route === 'lead') {
         const R = kind === 'bait' ? sz * 2.0 * Math.cbrt(n) * 0.75 : 0;
-        const A = big ? rr([25, 40]) : kind === 'bait' ? R + rr([2.5, 4]) : Math.max(7, Math.min(28, readDist * rr([0.55, 0.8])));
+        const A = big ? rr([25, 40]) : kind === 'bait' ? R + rr([2.5, 4]) : Array.isArray(lead) ? rr(lead) : Math.max(7, Math.min(28, readDist * rr([0.55, 0.8])));
         plan.leadA = A; plan.leadT = kind === 'bait' ? rr([8, 16]) : rr([12, 35]);
         const fromBehind = !prime && (beh.speed?.[1] ?? 0) * 1.5 > c.speed + 1 && rng() < 0.5;
         plan.s0 = fromBehind ? c.s - rr([15, 30]) : c.s + A + (prime ? rr([0, 10]) : rr([5, 15]));
