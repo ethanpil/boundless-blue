@@ -10,6 +10,7 @@
 // world-space pattern here uses periods that divide 1024 to stay seamless.
 import * as THREE from 'three';
 import { noiseTextureData } from './noise.js';
+import { detailTexture, DETAIL } from './detailtex.js';
 
 // Shader quality for every water-patched material: 0 low, 1 medium, 2 high, 3 ultra.
 // quality.js sets it from the GPU tier before any material compiles; it is baked into the shaders as WQ.
@@ -47,6 +48,9 @@ export const U = {
   uSkyOrigin: { value: new THREE.Vector2(-1e5, -1e5) }, // render-space xz of texel (0,0)
   uSkySize: { value: 256 },
   uSkyActive: { value: 0 },
+  // Close-up detail texture (detailtex.js), high and ultra only: set by applyWater at the first compile that needs it.
+  uDetailTex: { value: null },
+  uDetailK: { value: new THREE.Vector4(1, 1, 1, 1) },   // slope scale per layer
   // Colour grade of the zone around the camera (written by terrain.js, read by the post composite).
   uGrade: { value: new THREE.Vector4(1, 1, 0, 0) },        // saturation, contrast, white balance, vibrance
   uGradeLift: { value: new THREE.Vector3(0, 0, 0) },      // shadow tint (added, linear)
@@ -126,6 +130,39 @@ float cloudShade(vec2 xz, float dB) {
 }
 `;
 
+// Close-up surface detail (high and ultra: WQ >= 2; nothing is declared below that). One fetch of the detail
+// texture array (detailtex.js): layer 0 coral corallites, 1 rock grain and pits, 2 scales, 3 barnacles.
+//   vec4 dtRead(vec2 uv, vec2 gx, vec2 gy, float layer)
+//        uv in tiles, gx / gy its screen derivatives (explicit, so it can be read inside branches). Returns the
+//        screen derivatives of the height (0..1 over the layer's relief) in xy, the height in z and the albedo
+//        detail in w (mean 0.5). Multiply xy by the relief (in the units of the surface's bump) for a bump.
+//   vec4 dtWorld(vec3 p, vec3 n, vec3 dpx, vec3 dpy, float P, float layer)
+//        the same for a render-space surface point p with world normal n, projected on its dominant axis (one
+//        fetch; the plane switch is dithered over about +-10 degrees). dpx / dpy are dFdx / dFdy of p, taken by the
+//        caller in uniform control flow; P is the tile in metres and must divide 1024 (floating origin).
+// Callers fade the result in near the camera and out by pixel footprint (mips flatten it too).
+export const DETAIL_GLSL = /* glsl */`
+#if WQ >= 2
+uniform sampler2DArray uDetailTex;
+uniform vec4 uDetailK;
+vec4 dtRead(vec2 uv, vec2 gx, vec2 gy, float layer) {
+  vec4 t = textureGrad(uDetailTex, vec3(uv, layer), gx, gy);
+  vec2 s = (t.rg * 2.0 - 1.0) * uDetailK[int(layer + 0.5)];
+  return vec4(dot(s, gx), dot(s, gy), t.b, t.a);
+}
+vec4 dtWorld(vec3 p, vec3 n, vec3 dpx, vec3 dpy, float P, float layer) {
+  vec3 w = abs(n); w *= w; w *= w; w *= w;
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * (w.x + w.y + w.z);
+  vec2 uv, gx, gy;
+  if (ign < w.x) { uv = p.zy; gx = dpx.zy; gy = dpy.zy; }
+  else if (ign < w.x + w.y) { uv = p.xz; gx = dpx.xz; gy = dpy.xz; }
+  else { uv = p.xy; gx = dpx.xy; gy = dpy.xy; }
+  float iP = 1.0 / P;
+  return dtRead(uv * iP, gx * iP, gy * iP, layer);
+}
+#endif
+`;
+
 export const WATER_PARS = /* glsl */`
 #ifndef WQ
 #define WQ 1
@@ -158,6 +195,7 @@ uniform float uSkySize;
 uniform float uSkyActive;
 ${TILE_BREAKUP}
 ${SWELL_GLSL}
+${DETAIL_GLSL}
 float skyVis(vec3 wp) {
   if (uSkyActive < 0.5) return 1.0;
   vec2 p = wp.xz - uSunDir.xz / max(uSunDir.y, 0.35) * (wp.y - uSurfaceY) * 0.5;
@@ -366,6 +404,7 @@ const LIGHT_PATCH = /* glsl */`
 export function applyWater(material, opts = {}) {
   if (!opts.key) throw new Error('applyWater: opts.key required');
   material.onBeforeCompile = (shader) => {
+    if (WQ >= 2 && !U.uDetailTex.value) { U.uDetailTex.value = detailTexture(); U.uDetailK.value.fromArray(DETAIL.K); }
     Object.assign(shader.uniforms, U, opts.uniforms || {});
     const def = '#define WQ ' + WQ + '\n';
     // scenery is matte under water (see UW_MATTE in LIGHT_PATCH); creatures keep their own skin sheen

@@ -673,6 +673,33 @@ if (crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5))) {
   crRel += (wr - 0.5) * 0.0012 * (1.0 - smoothstep(0.0015, 0.004, crFp)) + (bm - 0.5) * 0.006 * (1.0 - smoothstep(0.01, 0.03, crFp));
 }
 #endif
+#if WQ >= 2
+// Close-up skin (detailtex.js, one fetch, within 4-7 m of the lens, eased out by footprint): imbricate scales on bony
+// fish (~32 a body length, free edges toward the tail), fine denticle rows on sharks, eels and rays, a faint grain on
+// cetaceans, grain and pits on turtle shells. crDtH is the screen derivative of that relief in body lengths
+// (FRAG_BUMP turns it into metres); the albedo and, on scaled skin, the sheen follow the scale edges.
+vec2 crDtH = vec2(0.0);
+float crDtK = 0.0;
+{
+  vec2 dq = crMode == 2.0 ? q : qw;
+  vec2 dqx = dFdx(dq), dqy = dFdy(dq);
+  float dL = -1.0, dR = 0.0, dC = 0.0; vec2 dS = vec2(1.0);
+  if (crPart == 0.0 && crMode == 0.0) {
+    if (crNoGill < 0.5) { dL = 2.0; dS = vec2(4.0); dR = 0.003; dC = 0.12; }       // bony fish: scales
+    else { dL = 2.0; dS = vec2(24.0); dR = 0.0004; dC = 0.05; }                      // sharks, eels: denticle rows
+  } else if (crPart == 0.0 && crMode == 2.0) { dL = 2.0; dS = vec2(24.0); dR = 0.0004; dC = 0.05; }   // rays
+  else if (crPart == 0.0 && crMode == 1.0) { dL = 1.0; dS = vec2(3.0, 8.0); dR = 0.0005; dC = 0.06; } // cetaceans
+  else if (crPart == 10.0) { dL = 1.0; dS = vec2(4.0); dR = 0.0008; dC = 0.12; }                    // turtle shell: horn grain, pits
+  float dF = (dL < 0.5 ? 0.0625 : dL < 1.5 ? 0.05 : 0.125) / dS.x;   // feature size, body lengths
+  crDtK = dL < 0.0 ? 0.0 : (1.0 - smoothstep(4.0, 7.0, length(vViewPosition))) * (1.0 - smoothstep(0.6, 1.2, crFp / dF));
+  if (crDtK > 0.001) {
+    vec4 dt = dtRead(dq * dS, dqx * dS, dqy * dS, dL);
+    crDtH = dt.xy * dR * crDtK;
+    crCol *= 1.0 + (dt.w - 0.5) * 2.0 * dC * crDtK;
+    crSheen *= 1.0 + (dt.w - 0.5) * 0.6 * crDtK * step(1.5, dL);
+  }
+}
+#endif
 if (crMode == 0.0 && crPart == 0.0 && vPat2.z > 0.12) {
   vec2 sq = qw * vec2(68.0, 92.0);
   float scl = abs(sin(sq.x + sq.y * 0.5)) * abs(sin(sq.x - sq.y * 0.5));
@@ -681,7 +708,11 @@ if (crMode == 0.0 && crPart == 0.0 && vPat2.z > 0.12) {
   scl = mix(0.405, scl, sclK);
 #if WQ > 0
   // every scale a low dome, so a flank catches the light scale by scale (bony fish: a shark's skin is smooth)
+#if WQ >= 2
+  crRel += scl * 0.002 * sclK * (1.0 - crNoGill) * (1.0 - crDtK);   // (the detail texture's scales take over up close)
+#else
   crRel += scl * 0.002 * sclK * (1.0 - crNoGill);
+#endif
 #endif
   crCol *= 0.95 + 0.07 * scl;
   // (on a silver flank the rows modulate the mirror: a strong modulation drew a regular diamond net)
@@ -829,7 +860,13 @@ const FRAG_BUMP = /* glsl */`
   float crRs = sqrt((dot(crDpx, crDpx) + dot(crDpy, crDpy)) / max(dot(crLx, crLx) + dot(crLy, crLy), 1e-14));
   crBx += clamp(dFdx(crRel) * crRs, -0.6 * length(crDpx), 0.6 * length(crDpx));
   crBy += clamp(dFdy(crRel) * crRs, -0.6 * length(crDpy), 0.6 * length(crDpy));
+#if WQ >= 2
+  crBx += clamp(crDtH.x * crRs, -0.6 * length(crDpx), 0.6 * length(crDpx));
+  crBy += clamp(crDtH.y * crRs, -0.6 * length(crDpy), 0.6 * length(crDpy));
+  if (crMode == 6.0 || crRel != 0.0 || crDtK > 0.001) {
+#else
   if (crMode == 6.0 || crRel != 0.0) {
+#endif
 #else
   if (crMode == 6.0) {
 #endif

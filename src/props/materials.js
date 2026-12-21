@@ -39,6 +39,9 @@ vec2 pSurge(vec3 wq) {
 }
 `;
 const SWAY = /* glsl */`
+#if WQ >= 2
+varying vec3 vDtP;
+#endif
 uniform float uSurge;
 ${SURGE}
 vec3 pSway(vec3 wq, vec2 fx) {
@@ -89,6 +92,9 @@ const SWAY_PROJECT = /* glsl */`
 vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
+#endif
+#if WQ >= 2
+vDtP = ( modelMatrix * mvPosition ).xyz;   // rest position: the close-up detail stays on the plant as it sways
 #endif
 mvPosition.xyz += pSway( ( modelMatrix * mvPosition ).xyz, aFx );
 mvPosition = modelViewMatrix * mvPosition;
@@ -274,11 +280,60 @@ if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)
 }
 `;
 
+// Close-up detail (high and ultra): one fetch of the shared detail texture (detailtex.js, water.js dtWorld) by
+// material class: corallites on massive and bushy coral, soft corals, fans and sea pens; grain and pits on rock and
+// generic hard props; barnacles in patches on rusty steel and Rig Reef's growth (tiny anemones between them); a
+// blistered kelp blade. It fades in within 5-8 m of the lens and out once its features shrink under ~2 px, and adds
+// a bump (pDtH, NORMAL_BUMP), albedo and cavity detail, and breaks the caustic net a little more. Swaying props read
+// it at their rest position (vDtP), so it does not slide over the plant. Tiles divide 1024 m.
+function detailBlock(sway) {
+  const pick = sway ? `
+  if (pMode < 0.5 || (pMode > 5.5 && pMode < 6.5)) { dL = 0.0; dT = 0.5; dR = 0.003; dC = 0.3; }   // soft corals, fans, sea pens
+  else if (pMode < 1.5) { dL = 0.0; dT = 1.0; dR = -0.004; dC = 0.05; }                            // kelp: a blistered blade
+  else if (pMode > 3.5 && pMode < 4.5) { dL = 0.0; dT = 0.25; dR = 0.002; dC = 0.3; }              // gorgonian net: polyps` : `
+  float dPatch = pA.a * 0.7 + pB.b * 0.3;   // barnacle patches (where it is over 0.5)
+  if (pMode < 0.5) { dL = 1.0; dT = 1.0; dR = 0.009; dC = 0.2; }                       // generic hard props: grain
+  else if (pMode < 1.5) { dL = 1.0; dT = 0.5; dR = 0.002; dC = 0.1; }                 // brain coral: fine grain on the ridges
+  else if (pMode < 2.5) { dL = 0.0; dT = 0.5; dR = 0.006; dC = 0.4; }                  // massive coral, sponge: corallites, pores
+  else if (pMode > 3.5 && pMode < 4.5) {                                                // rusty steel
+    if (dPatch > 0.5) { dL = 3.0; dT = 0.5; dR = 0.02; dC = 0.45; } else { dL = 1.0; dT = 0.5; dR = 0.003; dC = 0.2; }
+  } else if (pMode > 5.5 && pMode < 6.97) { dL = 1.0; dT = 1.0; dR = 0.018; dC = 0.3; }   // rock and dressed stone
+  else if (pMode > 7.5 && pMode < 8.5) {
+    if (vFx.x != 0.0) { dL = 1.0; dT = 0.5; dR = 0.002; dC = 0.1; }                   // clam mantle
+    else if (dPatch > 0.52) { dL = 3.0; dT = 0.5; dR = 0.02; dC = 0.4; }                 // Rig Reef growth: barnacles ...
+    else { dL = 0.0; dT = 0.5; dR = 0.005; dC = 0.35; }                                // ... and tiny anemones / polyps
+  } else if (pMode > 8.5 && pMode < 9.5) { dL = 0.0; dT = 0.25; dR = 0.003; dC = 0.3; }   // bushy coral tips: corallites`;
+  return `
+#if WQ >= 2
+vec2 pDtH = vec2(0.0);
+{
+  vec3 dP = ${sway ? 'vDtP' : 'vWPos'};
+  vec3 dPx = dFdx(dP), dPy = dFdy(dP);
+  float dL = -1.0, dT = 0.5, dR = 0.0, dC = 0.0;   // layer, tile (m), relief (m), albedo strength
+${pick}
+  // feature size per layer (m): corallite, pit and grain cluster, scale, barnacle (the mips already flatten what is finer)
+  float dF = dT * (dL < 0.5 ? 0.0625 : dL < 1.5 ? 0.05 : dL < 2.5 ? 0.125 : 0.1);
+  float dk = (1.0 - smoothstep(5.0, 8.0, length(vWPos - cameraPosition))) * (1.0 - smoothstep(0.6, 1.2, pFw / dF));
+  if (dL >= 0.0 && dk > 0.001) {
+    vec4 dt = dtWorld(dP, pN, dPx, dPy, dT, dL);
+    pDtH = dt.xy * dR * dk;
+    diffuseColor.rgb *= 1.0 + (dt.w - 0.5) * 2.0 * dC * dk;
+    pCaK *= 1.0 + (dt.z - 0.5) * 0.5 * dk;
+  }
+}
+#endif
+`;
+}
+
 const NORMAL_BUMP = /* glsl */`
 #include <normal_fragment_maps>
 // (the relief eases off as its finer features approach the pixel: derivatives are taken per 2 x 2 pixel quad, so
 // near-pixel relief shades in blocks)
-normal = pBump(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)) * pBumpK * (1.0 - 0.55 * smoothstep(0.008, 0.04, pFw)), faceDirection);
+normal = pBump(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)) * pBumpK * (1.0 - 0.55 * smoothstep(0.008, 0.04, pFw))
+#if WQ >= 2
+  + pDtH
+#endif
+  , faceDirection);
 `;
 
 const EMISSIVE_STATIC = /* glsl */`
@@ -367,14 +422,14 @@ function propMaterial(key, sway) {
   return applyWater(m, {
     key,
     vertexHead: V_HEAD + (sway ? SWAY : ''),
-    fragmentHead: F_HEAD,
+    fragmentHead: F_HEAD + (sway ? '#if WQ >= 2\nvarying vec3 vDtP;\n#endif\n' : ''),
     patch(sh) {
       sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvFx = aFx;');
       if (sway) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', SWAY_PROJECT);
       else sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', CLAM_VERTEX);
       if (!sway) sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vFx.y > 6.97 && vFx.y < 7.5) metalnessFactor = 0.85;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <color_fragment>', sway ? COLOR_COMMON + LATTICE : COLOR_STATIC)
+        .replace('#include <color_fragment>', sway ? COLOR_COMMON + LATTICE + detailBlock(true) : COLOR_STATIC + detailBlock(false))
         .replace('#include <normal_fragment_maps>', sway ? NORMAL_BUMP + 'if (pMode > 1.5 && pMode < 2.5) normal = normalize(vNormal);' : NORMAL_BUMP)
         .replace('#include <emissivemap_fragment>', sway ? EMISSIVE_SWAY : EMISSIVE_STATIC);
       if (!sway) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', ROUGH_STATIC);
