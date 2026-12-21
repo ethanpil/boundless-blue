@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { TUBE, LENS, LOW_GAP, CHUNK, alignY, rotY, mul3, releaseAfterUpload, spatialSort, lodDistance, addLod } from './core.js';
 import { applyWater } from '../water.js';
+import { fineSplitAll } from './fine.js';
 
 export const NBSTATS = { init: 0, pops: {} };
 export const NBDBG = { audit: false, layouts: {} }; // the gap audit switches `audit` on and reads `layouts`
@@ -346,15 +347,17 @@ export function stagedNB(layout, nBuild = 8) {
   const cache = new WeakMap();
   const finalize = (ctx, L) => {
     L.jobs = []; L.j = 0;
-    for (const b of L.batches) {
-      if (!b || !b.items.length) continue;
-      const n = Math.max(1, Math.ceil(b.vc / VERTS_PER_STAGE));
-      for (let k = 0; k < n; k++) L.jobs.push([b, k, n]);
-    }
     cache.set(ctx.group, L);
     registerNB(ctx, L.batches, L.labels);
     if (L.pois && ctx.addPOI) for (const p of L.pois) ctx.addPOI(p.type, p.x, p.y, p.s, p.r, p.data);
-    for (const b of L.batches) if (b && b.vc > VERTS_PER_STAGE) spatialSort(b, ctx); // after registration (see core.js)
+    for (const b of L.batches) if (b && b.items.length && b.vc > VERTS_PER_STAGE) spatialSort(b, ctx); // after registration (see core.js)
+    const FS = fineSplitAll(ctx, L.batches); // high / ultra: finer twins near the route (fine.js)
+    for (const b of L.batches) {
+      if (!b || !b.items.length) continue;
+      const mb = (FS && FS.far.get(b)) || b, n = Math.max(1, Math.ceil(mb.vc / VERTS_PER_STAGE));
+      if (mb.items.length) for (let k = 0; k < n; k++) L.jobs.push([mb, k, n]);
+    }
+    if (FS) for (const j of FS.jobs) L.jobs.push([j, 0, 1]);
     return L.extra && L.extra.length ? L.extra : [];
   };
   const buildJobs = (st, last) => {

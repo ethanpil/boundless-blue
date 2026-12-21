@@ -482,7 +482,7 @@ function recordHero(ctx, obj) {
   if (!q) HEROQ.set(ctx.group, (q = []));
   obj.updateMatrixWorld(true);
   obj.traverse((m) => {
-    if (!m.isMesh || !m.geometry) return;
+    if (!m.isMesh || !m.geometry || m.userData.fineTwin) return; // (fine.js: the coarse level stands for both)
     const e = m.matrixWorld.elements, geo = m.geometry, id = e[0] === 1 && e[5] === 1 && e[10] === 1 && !e[12] && !e[13] && !e[14] && !e[1] && !e[2] && !e[4] && !e[6] && !e[8] && !e[9];
     if (m.isInstancedMesh) {
       if (!geo.boundingBox) geo.computeBoundingBox();

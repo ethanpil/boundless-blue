@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash3i } from '../noise.js';
+import { fineSplitAll } from './fine.js';
 
 export const TUBE = 3.5;        // hard clearance radius around the camera path
 export const TAU = Math.PI * 2;
@@ -617,7 +618,7 @@ export function tintItem(it, col, ob, tone) {
   const t = it.tpl, C = t.col, nv = t.vc;
   const cr = it.cr, cg = it.cg, cb = it.cb;
   if (!tone) { for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; } return; }
-  let h = (Math.imul(Math.floor(it.x * 37), 0x9e3779b1) ^ Math.imul(Math.floor(it.z * 37), 0x85ebca6b) ^ Math.imul(Math.floor(it.y * 53) + nv, 0xc2b2ae35)) >>> 0;
+  let h = (Math.imul(Math.floor(it.x * 37), 0x9e3779b1) ^ Math.imul(Math.floor(it.z * 37), 0x85ebca6b) ^ Math.imul(Math.floor(it.y * 53) + (t.hv || nv), 0xc2b2ae35)) >>> 0;
   const r = () => { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 - 0.5; };
   const v = 1 + 0.32 * r(), kr = cr * v * (1 + 0.16 * r()), kg = cg * v * (1 + 0.16 * r()), kb = cb * v * (1 + 0.16 * r());
   const sat = 0.95 + 0.26 * r(); // mostly a little duller: natural colour is seldom more saturated than authored
@@ -947,12 +948,14 @@ export function staged(layout, nBuild = 96) { // ~3x the stages a reef chunk nee
   const cache = new WeakMap();
   const plan = (ctx, L) => { // slice into merge jobs; queue the registration steps
     L.jobs = [];
+    for (const b of L.batches) if (b && b.items.length && b.vc > VERTS_PER_STAGE) spatialSort(b, ctx);
+    const FS = fineSplitAll(ctx, L.batches); // high / ultra: finer twins of the items beside the route (fine.js)
     for (const b of L.batches) {
       if (!b || !b.items.length) continue;
-      if (b.vc > VERTS_PER_STAGE) spatialSort(b, ctx);
-      const n = Math.max(1, Math.ceil(b.vc / VERTS_PER_STAGE));
-      for (let k = 0; k < n; k++) L.jobs.push([b, k, n]);
+      const mb = (FS && FS.far.get(b)) || b, n = Math.max(1, Math.ceil(mb.vc / VERTS_PER_STAGE));
+      if (mb.items.length) for (let k = 0; k < n; k++) L.jobs.push([mb, k, n]);
     }
+    if (FS) for (const j of FS.jobs) L.jobs.push([j]);
     L.next = 0;
     // meshes built directly during layout (shafts, plumes, instanced grass...) go out one per stage too
     if (L.extra) for (let i = L.extra.length - 1; i >= 0; i--) L.jobs.unshift([L.extra[i]]);

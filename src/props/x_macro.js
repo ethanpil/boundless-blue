@@ -687,7 +687,7 @@ function* scan(ctx, C, Y) {
     x0 = Math.min(x0, c.bx0); x1 = Math.max(x1, c.bx1); z0 = Math.min(z0, c.bz0); z1 = Math.max(z1, c.bz1);
   }
   /* (the Node audit's mock chunk has no meshes) */
-  if (ctx.group && ctx.group.traverse) ctx.group.traverse((m) => { if (m.isMesh && m.geometry && m.material && !m.material.transparent && m.material.depthWrite !== false && m.material !== KEEP) meshes.push(m); });
+  if (ctx.group && ctx.group.traverse) ctx.group.traverse((m) => { if (m.isMesh && m.geometry && !m.userData.fineTwin && m.material && !m.material.transparent && m.material.depthWrite !== false && m.material !== KEEP) meshes.push(m); });
   const test = (x, y, z) => {
     for (let k = 0; k < C.length; k++) {
       const c = C[k];
