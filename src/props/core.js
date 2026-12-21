@@ -617,7 +617,7 @@ export function tintItem(it, col, ob, tone) {
   const t = it.tpl, C = t.col, nv = t.vc;
   const cr = it.cr, cg = it.cg, cb = it.cb;
   if (!tone) { for (let k3 = 0, e = nv * 3; k3 < e; k3 += 3) { const o = ob + k3; col[o] = C[k3] * cr; col[o + 1] = C[k3 + 1] * cg; col[o + 2] = C[k3 + 2] * cb; } return; }
-  let h = (Math.imul(Math.floor(it.x * 37), 0x9e3779b1) ^ Math.imul(Math.floor(it.z * 37), 0x85ebca6b) ^ Math.imul(Math.floor(it.y * 53) + nv, 0xc2b2ae35)) >>> 0;
+  let h = (Math.imul(Math.floor(it.x * 37), 0x9e3779b1) ^ Math.imul(Math.floor(it.z * 37), 0x85ebca6b) ^ Math.imul(Math.floor(it.y * 53) + (t.hv || nv), 0xc2b2ae35)) >>> 0;
   const r = () => { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 - 0.5; };
   const v = 1 + 0.32 * r(), kr = cr * v * (1 + 0.16 * r()), kg = cg * v * (1 + 0.16 * r()), kb = cb * v * (1 + 0.16 * r());
   const sat = 0.95 + 0.26 * r(); // mostly a little duller: natural colour is seldom more saturated than authored
