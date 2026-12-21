@@ -22,7 +22,7 @@ const CLEAR = 4.5; // the biome's clearance (the channel floor under the route =
 //   bays     { s, side, wide, len, kind: 'tornado' | 'clean' }   one wall stands back by `wide` m over +-len m
 //   walls    { s, side, len }                                     showpiece walls: the face comes in to 4.5 m
 // The segment a dive starts in has a tornado bay 70 m ahead; every segment has one cleaning bay and at least one
-// tornado; a showpiece wall every 110-170 m at the sharpest bend nearby, on its outside.
+// tornado; a showpiece wall every 110-170 m at the sharpest bend nearby, on its outside (the first 120-140 m after the start).
 export function ctpOf(g) {
   if (!g) return NONE;
   if (g._ctp) return g._ctp;
@@ -46,9 +46,9 @@ export function ctpOf(g) {
     bays.push({ s, side: h(10, k) < 0.5 ? -1 : 1, wide: 6 + 1.5 * h(11, k), len: 20, kind: 'clean' });
     break;
   }
-  // showpiece walls
-  for (let i = 0, s1 = (cam ? g.camStart + 150 : g.start + 60) + 40 * sv(g, 31); s1 < g.end - 40 && i < 8; i++, s1 += 110 + 60 * h(i, 6)) {
-    const [s, b] = sharpest(s1, 20);
+  // showpiece walls (the dive's first one 120-140 m after the start, about 45 s in, where the first cast has been passed)
+  for (let i = 0, s1 = cam ? g.camStart + 130 : g.start + 60 + 40 * sv(g, 31); s1 < g.end - 40 && i < 8; i++, s1 += 110 + 60 * h(i, 6)) {
+    const [s, b] = sharpest(s1, cam && i === 0 ? 10 : 20);
     if (s < g.start + 40 || s > g.end - 40 || !free(s, 45)) continue;
     walls.push({ s, side: Math.abs(b) > 0.1 ? -Math.sign(b) : h(i, 7) < 0.5 ? -1 : 1, len: 18 + 8 * h(i, 8) });
   }
@@ -175,7 +175,10 @@ export const zone = {
   hud: 'reefs',
   // everything big or numerous, close: anthias and fusiliers along the walls, schools of trevally and snapper, reef
   // sharks and turtles; the barracuda tornado, the manta station and the wall's own crowd come with their POIs
-  table: { cover: 4, target: 18, lat: 12, list: [ // (lat 12: beyond that the walls hide them)
+  // (spawnD: new groups appear 60-90 m ahead, faded in, not at the fog edge: the craft drifts fast and the walls hide
+  // the far channel, so the first cast was passed long before the first refills arrived; `ensure` + `ensureLead` keep a
+  // fusilier stream leading the craft from the first second)
+  table: { cover: 4, target: 18, lat: 12, spawnD: [0.5, 0.72], ensure: { N: ['ctpFusilierRun'], S: ['ctpFusilierRun'] }, ensureLead: true, list: [ // (lat 12: beyond that the walls hide them)
     ['ctpAnthias', 9, 10], ['purpleAnthias', 6, 14], ['ctpFusilier', 8, 12], ['ctpFusilierRun', 6, 20], ['chromis', 3, 30], ['bannerfish', 2.5, 50],
     ['butterfly', 2.5, 50], ['moorish', 2, 60], ['emperorAngel', 1.5, 80], ['bluetang', 2.5, 50], ['parrotfish', 2, 60], ['napoleon', 1.2, 140],
     ['sweetlips', 2, 60], ['snapper', 2.5, 50], ['bluefinTrevally', 3, 45], ['giantTrevally', 2.5, 60], ['ctpSilverside', 3.5, 45],

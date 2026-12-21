@@ -42,6 +42,7 @@ class Actor {
     this.agil = 1; this.mp = 0.6; this.acc = 1.2; this.dec = 2;
     this.st = 0; this.t = 0; this.T = 0; this.R = 4; this.dy = 0; this.dirn = 1; this.side = 1; this.k = 0;
     this.tx = 0; this.ty = 0; this.tz = 0; this.v0 = 0; this.bit = false; this.md = 1e9; this.hid = false;
+    this.gj = 0; this.gp = 0; this.bt = 0; // --- gape --- (the whale: jaw, pouch, time since the bite)
     this._f();
   }
   _f() { const ct = Math.cos(this.th); this.fx = ct * Math.sin(this.psi); this.fy = Math.sin(this.th); this.fz = ct * Math.cos(this.psi); }
@@ -648,13 +649,15 @@ class SardineRun {
     const sp = this.dir.species('srBrydes');
     if (!sp || !this._fit(sp, 1, 1, 1)) { A.wNo = 'fit'; return; }
     A.whaleT = 1e9;
-    // from deep under the far side of the ball, nearly straight up through it (so its path keeps clear of the lens)
-    const vx = X - lx, vz = Z - lz, vl = Math.hypot(vx, vz) || 1, ux = vx / vl, uz = vz / vl;
+    // from deep under the ball, a little beyond it and well off to one side, steeply up through it: the lens sees the
+    // lunge side-on (the jaw dropping, the throat pouch swelling: --- gape ---), and the path keeps clear of the lens.
+    // (It came from straight behind the ball, heading for the lens: the open mouth was seen end-on, two dark blobs.)
+    const vx = X - lx, vz = Z - lz, vl = Math.hypot(vx, vz) || 1, ux = vx / vl, uz = vz / vl, sd = this.dir.rng() < 0.5 ? -1 : 1;
     let y0 = Y - 16;
-    const x0 = X + ux * 4.2, z0 = Z + uz * 4.2, fl = sh.floorAt(x0, -z0);
+    const x0 = X + ux * 1.5 - uz * sd * 5.5, z0 = Z + uz * 1.5 + ux * sd * 5.5, fl = sh.floorAt(x0, -z0);
     y0 = Math.max(y0, fl + 4);
     if (Y - y0 < 9) { A.wNo = 'depth ' + (Y - y0).toFixed(1); return; } // (no depth under the ball)
-    const psi = Math.atan2(-ux, -uz), th = Math.atan2(Y - y0, 4.2) - 0.05;
+    const hx = X - x0, hz = Z - z0, psi = Math.atan2(hx, hz), th = Math.atan2(Y - y0, Math.hypot(hx, hz)) - 0.05;
     const w = this._hero('srBrydes', c, x0, y0, -z0, psi, th, 2.4, { interest: 1.5, readLat: 120 });
     if (!w) { A.wNo = 'hero'; return; }
     w.agil = 1.6; w.mp = 1.4; w.acc = 1.8; w.dec = 3; w.side = A.side; w.st = 0;
@@ -688,6 +691,15 @@ class SardineRun {
       if (a.t > 4) { a.st = 2; a.t = 0; a.mp = 0.6; }
     } else a.seek(dt, a.x + A.side * 30, -14, a.z - 25, 2);
     if (a.noseY > -0.3) a.y -= a.noseY + 0.3;
+    // --- gape --- the jaw drops open about 6 m under the ball and shuts a second after the bite; the throat pouch starts
+    // to fill as the mouth opens, swells with the ball and stays full for a few seconds, then slowly empties
+    // (Encounter.GAPE, build.js loftGape)
+    if (a.bit) a.bt += dt;
+    const jT = a.st === 0 && (a.bit ? a.bt < 1.0 : Y - a.noseY < 6.5) ? 1 : 0;
+    a.gj += clamp(jT - a.gj, -0.9 * dt, 2.2 * dt);
+    const pT = a.bit ? (a.bt < 5 ? 1 : 0) : a.gj > 0.35 ? 0.45 : 0;
+    a.gp += clamp(pT - a.gp, -0.11 * dt, (a.bit ? 1.6 : 0.6) * dt);
+    if (a.e.GAPE) { a.e.GAPE[0] = a.gj; a.e.GAPE[1] = a.gp; }
     a.write();
   }
 }

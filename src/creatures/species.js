@@ -2019,7 +2019,7 @@ export const MORPHS = {
 };
 export const PACK_TABLES = {};
 {
-  const kit = { merge, fish, jelly, C, ST, FISH, SHARK, EEL, CETACEAN, RAY, JELLY, WALKER, OTTER, SHOAL, SCHOOL, SOLO, CRUISE, POD, GIANT, HOVER, DRIFT, S: SPECIES };
+  const kit = { merge, fish, jelly, C, ST, FISH, SHARK, EEL, CETACEAN, RAY, JELLY, WALKER, OTTER, SHOAL, SCHOOL, SOLO, CRUISE, POD, GIANT, HOVER, DRIFT, S: SPECIES, FACTS }; // (FACTS: a pack's variant of a catalogue animal may reuse its sourced fact)
   for (const pack of SPECIES_PACKS) {
     const p = pack(kit) || {};
     for (const zk in p.tables || {}) {

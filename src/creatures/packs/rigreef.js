@@ -6,7 +6,7 @@
 // No new body plan file: the cormorant is a fish-plan body (a slim neck, a long slim bill, a stiff flat tail) with
 // its webbed feet as flippers at the hips (motion mode 3: both feet kick together, as cormorants swim).
 export default function pack(kit) {
-  const { merge, fish, C, ST, SHOAL, SCHOOL, SOLO, HOVER, S } = kit;
+  const { merge, fish, C, ST, SHOAL, SCHOOL, SOLO, HOVER, S, FACTS } = kit;
   const species = {
     // California sea lion at the rig: the catalogue's animal in playful groups of two to five
     rigSeaLion: merge(S.seaLion, { interest: 1.0, swarm: 2,
@@ -54,12 +54,16 @@ export default function pack(kit) {
   // halfmoon: a blue-grey chub with a dark upper flank and a crescent tail, in loose groups in the midwater
   species.halfmoon = merge(S.opaleye, { body: { depth: 0.42, nose: 0.5 }, fins: { caudal: { shape: 'emarginate', size: 0.21 } },
     col: C(0x34506c, 0x9cb0c0, 0x1c2a3a, 0x3c5470, 0, 0x101820), pat: [3, 3, 0.12], iris: 0.2, beh: { ...SHOAL, n: [6, 18], zone: 'mid', alt: [1, 6] }, size: [0.25, 0.38] });
+  // blacksmith in the big clouds that hang in the water between platform legs (the catalogue's animal, more of them);
+  // with the travelling jack mackerel the zone's `ensure` pair (zones/rigreef.js): one of the two always leads the craft
+  species.blacksmithCloud = merge(S.blacksmith, { beh: { ...SCHOOL, n: [110, 220], speed: [0.3, 0.6], zone: 'mid', routes: { hold: 2, swirl: 1 } } });
   // the same jack mackerel as a long travelling school (the bait-ball form above mills in place)
   species.jackRun = merge(species.jackMackerel, { beh: { ...SCHOOL, n: [120, 240], speed: [0.7, 1.1], zone: 'mid', dist: [3, 12], routes: { along: 2, cross: 2, hold: 1, swirl: 1 } } });
   const names = {
     rigSeaLion: 'California sea lion', cormorant: 'Cormorant', jackMackerel: 'Jack mackerel', jackRun: 'Jack mackerel', rockCrab: 'Red rock crab',
-    vermilionRockfish: 'Vermilion rockfish', copperRockfish: 'Copper rockfish', bocaccio: 'Bocaccio', halfmoon: 'Halfmoon',
+    vermilionRockfish: 'Vermilion rockfish', copperRockfish: 'Copper rockfish', bocaccio: 'Bocaccio', halfmoon: 'Halfmoon', blacksmithCloud: 'Blacksmith',
   };
+  const facts = FACTS && FACTS.blacksmith ? { blacksmithCloud: FACTS.blacksmith } : {}; // (the catalogue animal's own sourced fact)
   // NOT on screen yet: drafted from memory and search results whose pages could not be opened from the build
   // environment (docs/FACTS_PENDING.md). The species hook ignores `pendingFacts`.
   const JACK = 'Jack mackerel school round platforms and reefs off California and can live for more than 30 years.';
@@ -72,9 +76,9 @@ export default function pack(kit) {
     halfmoon: 'Halfmoons are chubs that eat both seaweed and small animals.',
     rockCrab: 'Red rock crabs crack open snails and barnacles with their black-tipped claws.',
   };
-  const diel = { cormorant: 'sun', rigSeaLion: 'day', jackMackerel: 'day', jackRun: 'day', halfmoon: 'day' };
+  const diel = { cormorant: 'sun', rigSeaLion: 'day', jackMackerel: 'day', jackRun: 'day', halfmoon: 'day', blacksmithCloud: 'day' };
   return {
-    species, names, pendingFacts, diel,
+    species, names, facts, pendingFacts, diel,
     families: { rigreef: ['Rockfish', 'Surfperch', 'Wrasse', 'Damselfish', 'Sculpin', 'Goby', 'Blenny'] },
     turn: [['rigSeaLion', [2.4, 2.2, 1.8, 0.8]], ['cormorant', [2.4, 1.2, 0.6, 0.6]]],
     noGill: ['rigSeaLion', 'cormorant'],

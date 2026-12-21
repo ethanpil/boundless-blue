@@ -44,8 +44,10 @@ export default function pack(kit) {
     // Bryde's whale: a slim rorqual, smoky grey above and pale below, a tall hooked dorsal fin, small flippers
     srBrydes: merge(S.blueWhale, {
       fins: { dorsal: [{ t0: 0.66, t1: 0.71, h: 0.038, shape: 'falcate', sweep: 1.0, thick: 0.1 }], flip: { h: 0.1 } },
-      col: C(0x3a4147, 0x8a9197, 0xd2d5d6, 0x3a4147), pat: [6, 8, 0.6], pat2: [16, 34, 0], cs: [-0.45, 0.14], sheen: 0.2, rough: 0.36,
-      beh: { ...GIANT, speed: [1.4, 2.2], dist: [25, 60] }, size: [11, 13.5], hl: true, scars: 0.6, barnacles: 0,
+      // (accent: the dark baleen of the palate, seen when the mouth opens; gape: the head is built split along the mouth
+      // line, so the lunge can drop the jaw and fill the throat pouch: build.js loftGape, Encounter.GAPE)
+      col: C(0x3a4147, 0x8a9197, 0xd2d5d6, 0x3a4147, 0, 0x26282a), pat: [6, 8, 0.6], pat2: [16, 34, 0], cs: [-0.45, 0.14], sheen: 0.2, rough: 0.36,
+      beh: { ...GIANT, speed: [1.4, 2.2], dist: [25, 60] }, size: [11, 13.5], hl: true, scars: 0.6, barnacles: 0, gape: true,
     }),
     // Cape gannet: white, the head and nape washed buff-yellow, black flight feathers and tail, pale bill, dark feet.
     // Scene-only (never a table row): posed through Encounter.HOLD by scenes/sardinerun.js.

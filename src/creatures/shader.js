@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { applyWater } from '../water.js';
 import { patternTexture } from './patfield.js';
+import { GAPE_J, GAPE_M } from './build.js';
 
 const VERT_HEAD = /* glsl */`
 uniform float uTime;
@@ -508,11 +509,30 @@ vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 5
   float gi = crGi, fs = crFs, pt = aG.x, md = aMot.x;
   if (md > 3.5 && md < 4.5) { if (pt > 5.5 && pt < 6.5) crPos.y *= fs; else crPos.xz *= gi; }
   else if (md < 5.5 || md > 6.5 && md < 8.5) {
-    if (pt < 0.5 || pt > 9.5 || (pt > 3.5 && pt < 4.5)) crPos.xy *= gi;
+    if (pt < 0.5 || pt > 9.5 || (pt > 3.5 && pt < 4.5) || (pt > 7.5 && aG.w > 1.5)) crPos.xy *= gi; // (aG.w > 1.5: inside a gape mouth)
     else if (pt > 0.5 && pt < 1.5) crPos.xy *= vec2(gi, gi * fs);
     else if (pt > 1.5 && pt < 2.5 || pt > 6.5 && pt < 7.5) crPos.xy *= gi * mix(1.0, fs, 0.6);
     else if (pt > 2.5 && pt < 3.5) { crPos.xy *= fs; crPos.z -= (fs - 1.0) * 0.12 * aG.w; } // tail fin: taller and longer
   } else if (md < 6.5) crPos.xz *= pt > 5.5 && pt < 6.5 ? mix(1.0, fs, 0.6) : gi; // octopus: arm span, mantle girth
+}
+if (aAnim.y > 255.5) { // --- gape --- a rorqual's lunge (build.js loftGape; Encounter.GAPE: aAnim.y = amplitude + 16 x (16 + g),
+  // g = jaw x 64 + pouch, 6 bits each). The throat pleats open into a pouch under the head and chest, then the lower
+  // jaw, the mouth's floor and the back of the mouth turn down about the jaw joint (height in aG.w, at tt GAPE_J)
+  float g = floor(aAnim.y * 0.0625) - 16.0, gj = floor(g / 64.0), gp = (g - gj * 64.0) / 63.0;
+  float tt = 0.5 - crPos.z, hp = gp * smoothstep(0.0, 0.12, tt) * (1.0 - smoothstep(0.3, 0.55, tt));
+  if (aG.x < 0.5 && aG.y < ${GAPE_M.toFixed(3)}) { // (the lower body: a bag that fills down and out)
+    float wv = smoothstep(${GAPE_M.toFixed(3)}, -1.0, aG.y);
+    crPos.y -= 0.085 * hp * wv; crPos.x *= 1.0 + 0.4 * hp * smoothstep(${GAPE_M.toFixed(3)}, -0.6, aG.y);
+    objectNormal.y -= 0.6 * hp * wv; // (the bag's flanks face further down)
+  }
+  float F = floor(aG.w) - 2.0;
+  if (aG.w > 1.5 && (aG.x < 0.5 || aG.x > 7.5 && aG.x < 9.5) && F < 1.5) {
+    if (F > 0.5) crPos.y -= 0.07 * hp; // (the floor's centre line sinks into the filling pouch)
+    float th = gj / 63.0 * 1.0, cs = cos(th), sn = sin(th), yh = (fract(aG.w) - 0.5) * crGi, zh = ${(0.5 - GAPE_J).toFixed(3)};
+    vec2 dq = vec2(crPos.y - yh, crPos.z - zh);
+    crPos.y = yh + dq.x * cs - dq.y * sn; crPos.z = zh + dq.y * cs + dq.x * sn;
+    objectNormal.yz = vec2(objectNormal.y * cs - objectNormal.z * sn, objectNormal.z * cs + objectNormal.y * sn);
+  }
 }
 { // shape genes: smooth warps of the rest pose along the body, so fins, eyes and teeth ride with the body. The nose
   // and the tail tip stay where they are (the unit length holds). Plans the warps do not suit get zeros (encounter.js).
@@ -533,7 +553,7 @@ vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 5
 }
 crDeform(crPos, objectNormal);
 objectNormal = normalize(objectNormal);
-vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = crAY(); vSail = aAnim.y > 31.5 ? (floor(aAnim.y * 0.0625) - 1.0) / 14.0 : 0.0; vVar = vec4(aVar.x, crGe.w, crFs, aVar.w); vVar2 = aVar2;
+vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = crAY(); vSail = aAnim.y > 31.5 && aAnim.y < 255.5 ? (floor(aAnim.y * 0.0625) - 1.0) / 14.0 : 0.0; vVar = vec4(aVar.x, crGe.w, crFs, aVar.w); vVar2 = aVar2;
 `;
 
 const FRAG_COLOR = /* glsl */`

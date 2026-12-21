@@ -811,10 +811,14 @@ export class Director {
     const T = TABLES[w.key];
     if (!T || !T.ensure || w.w < 0.6) return false;
     const set = T.ensure[this.hemi(this.region(s))] || [];
-    if (!set.length || sys.enc.some((e) => set.includes(e.sp.key) && !e.done && -(e.anchorZ + e.bounds.z) - c.s > -10)) return false;
+    // (a leading group counts until the craft reaches it, so the next one is already ahead while it passes through)
+    const ah = T.ensureLead ? 3 : -10;
+    if (!set.length || sys.enc.some((e) => set.includes(e.sp.key) && !e.done && -(e.anchorZ + e.bounds.z) - c.s > ah)) return false;
     if (sys.enc.length >= sys.maxEnc) return false;
     const sp = this.species(set[Math.floor(this.rng() * set.length)]);
-    const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 50), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, !this.primedEnsure, false);
+    // (ensureLead: the ensured group leads the craft, ahead and in view, instead of taking a random route; an array
+    // [min, max] sets how far ahead it holds, in metres)
+    const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 50), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, !this.primedEnsure, T.ensureLead || false);
     this.primedEnsure = true;
     if (!plan) return false;
     const e = sys.spawn(sp, plan);
@@ -972,7 +976,11 @@ export class Director {
     // spawn distance: fog edge normally; closer (with a dithered fade-in) when coverage is short; at the start of a
     // lamp-lit deep dive, inside the lamps' reach (nothing else is visible there)
     let deepW = 0; for (const e of ws) if (DEEP_ZONES.has(e.key)) deepW += e.w;
-    const D = prime ? rr(deepW > 0.5 ? [5, 30] : [10, fogD * 0.75]) : near ? rr([fogD * 0.45, fogD * 0.7]) : fogD * rr([0.75, 0.95]);
+    // (a table's `spawnD` brings the normal spawn band in from the fog edge, as fractions of fogD, and the prime band
+    // ends where it starts: in a fast zone with short sight lines the first cast was passed 15 s before the first
+    // refills, spawned 95-120 m ahead, arrived; Coral Triangle Pass was quiet from 30 to 45 s)
+    let f0 = 0, f1 = 0; for (const e of ws) { const sd = TABLES[e.key]?.spawnD; f0 += (sd ? sd[0] : 0.75) * e.w; f1 += (sd ? sd[1] : 0.95) * e.w; }
+    const D = prime ? rr(deepW > 0.5 ? [5, 30] : [10, fogD * Math.min(0.75, f0 + 0.05)]) : near ? rr([fogD * 0.45, fogD * 0.7]) : fogD * rr([f0, f1]);
     let n = Math.round(beh.n[0] + (beh.n[1] - beh.n[0]) * rng());
     // group sizes from singletons / stragglers to occasional huge aggregations
     if (beh.n[1] > 3 && beh.kind !== 'colony') {
@@ -986,7 +994,7 @@ export class Director {
     while (n > 1 && n * tris > triBudget) n = Math.floor(n * 0.7);
     if (n * tris > triBudget && n === 1 && tris > triBudget) return null;
     const side = rng() < 0.5 ? -1 : 1;
-    const plan = { n, formation: pickW(rng, { ellipsoid: 3, ball: 1, ribbon: 1.5, wall: 1, loose: 1.5, column: 0.5 }), mood: pickW(rng, { calm: 2, feeding: 1, alert: 1 }), wseed: (rng() * 4294967296) >>> 0, seed: (rng() * 4294967296) >>> 0, variant: (this.region(c.s + D) ^ hash2i(sp.key.length, 3, 9) * 1e9) >>> 0, fadeIn: near || prime, latMax: lat, s0: c.s + D, l0: 0 };
+    const plan = { n, formation: pickW(rng, { ellipsoid: 3, ball: 1, ribbon: 1.5, wall: 1, loose: 1.5, column: 0.5 }), mood: pickW(rng, { calm: 2, feeding: 1, alert: 1 }), wseed: (rng() * 4294967296) >>> 0, seed: (rng() * 4294967296) >>> 0, variant: (this.region(c.s + D) ^ hash2i(sp.key.length, 3, 9) * 1e9) >>> 0, fadeIn: near || prime || f1 < 0.9, latMax: lat, s0: c.s + D, l0: 0 };
     const speed = beh.speed ? rr(beh.speed) : 0.5;
     const latLim = (x) => Math.max(-lat, Math.min(lat, x));
     // Readable lateral offset: when a group leaves the frame while being passed it should still project
@@ -1037,7 +1045,7 @@ export class Director {
       let l = 0;
       if (route === 'lead') {
         const R = kind === 'bait' ? sz * 2.0 * Math.cbrt(n) * 0.75 : 0;
-        const A = big ? rr([25, 40]) : kind === 'bait' ? R + rr([2.5, 4]) : Math.max(7, Math.min(28, readDist * rr([0.55, 0.8])));
+        const A = big ? rr([25, 40]) : kind === 'bait' ? R + rr([2.5, 4]) : Array.isArray(lead) ? rr(lead) : Math.max(7, Math.min(28, readDist * rr([0.55, 0.8])));
         plan.leadA = A; plan.leadT = kind === 'bait' ? rr([8, 16]) : rr([12, 35]);
         const fromBehind = !prime && (beh.speed?.[1] ?? 0) * 1.5 > c.speed + 1 && rng() < 0.5;
         plan.s0 = fromBehind ? c.s - rr([15, 30]) : c.s + A + (prime ? rr([0, 10]) : rr([5, 15]));

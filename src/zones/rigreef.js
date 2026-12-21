@@ -116,9 +116,10 @@ const setPieces = {
     const r = dir.rng, D = p.data || {};
     let ok = false;
     ok = !!dir.spawnAt('garibaldi', p, { kind: 'hover', homeY: p.y, n: 2 + Math.floor(r() * 3), spread: 2.5, altMul: 0.5, noSeek: true, interest: 0.8 }) || ok;
-    // a cloud of blacksmith (and a few señoritas) milling round the leg
-    const sh = dir.sys.shape, q = { ...p, y: p.y + 1 };
-    ok = !!dir.spawnAt('blacksmith', q, { kind: 'mill', route: 'hold', vs: 0, zone: 'mid', n: 90 + Math.floor(r() * 80), h0: q.y - sh.pathY(q.s), ringMin: dir.extentAt(q, 10) + 1, interest: 0.85 }) || ok;
+    // a cloud of blacksmith (and a few señoritas) milling round the leg itself (ringed round everything within 10 m, the
+    // braces and the next legs, 130 fish made an 18 m ring a fish a metre apart: no cloud in view)
+    const sh = dir.sys.shape, q = { ...p, x: p.x + Math.sign(p.x - sh.pathX(p.s)) * ((D.legR || 1) + 1.2), y: p.y + 1 };
+    ok = !!dir.spawnAt('blacksmith', q, { kind: 'mill', route: 'hold', vs: 0, zone: 'mid', n: 90 + Math.floor(r() * 80), h0: q.y - sh.pathY(q.s), ringMin: (D.legR || 1) + 0.8, interest: 0.85 }) || ok;
     if (r() < 0.6) ok = !!dir.spawnAt('senorita', p, { kind: 'shoal', n: 12 + Math.floor(r() * 14), spread: 4, noSeek: true }) || ok;
     if (D.brace !== undefined) ok = !!dir.spawnAt(r() < 0.5 ? 'vermilionRockfish' : 'kelpRockfish', { ...p, y: D.brace - 1.2 }, { kind: 'hover', homeY: D.brace - 1.2, n: 3 + Math.floor(r() * 5), spread: 2.2, altMul: 0.3, noSeek: true }) || ok;
     return ok;
@@ -139,10 +140,11 @@ const setPieces = {
     return !!dir.spawnAt('cormorant', p, { kind: 'pod', route: 'circle', zone: 'mid', vh: 0, n: 1 + (r() < 0.5 ? 1 : 0) + (r() < 0.2 ? 1 : 0), spacing: 0.6, interest: 1.05,
       orbit: { x: p.x, s: p.s, y: -0.45, r: R, w: (0.65 + r() * 0.2) * (r() < 0.5 ? 1 : -1), a0: r() * TAU, T: 60, rig: 'dive', ph: 0, t: 0, y0: -0.45, yLo: Math.max(D.yLo ?? -18, -22), yHi: -1.2 } });
   },
-  // the silvery school milling in the conductor bay or between the legs
+  // the silvery school milling in the aisle between the legs, a compact column the craft flies into (it parts round the
+  // lens). (Ringed round the whole jacket, ringMin = its extent, it was an 18 m ring of scattered fish.)
   'rig-mill': (dir, p) => {
     const sh = dir.sys.shape;
-    return !!dir.spawnAt('jackMackerel', p, { kind: 'mill', route: 'hold', vs: 0, zone: 'mid', h0: p.y - sh.pathY(p.s), ringMin: dir.extentAt(p, 10) + 1, interest: 0.95 });
+    return !!dir.spawnAt('jackMackerel', p, { kind: 'mill', route: 'hold', vs: 0, zone: 'mid', h0: p.y - sh.pathY(p.s), interest: 0.95 });
   },
   // the shell mound: a giant sea bass hanging over it now and then, sea stars and rock crabs on the shells
   'rig-mound': (dir, p) => {
@@ -168,8 +170,11 @@ export const zone = {
   life: [0.35, 0.45],
   hud: 'caves',
   // schools all round: blacksmith and señoritas around the legs, the silvery jack mackerel milling between them,
-  // garibaldi on the legs, rockfish under the braces, sea lions passing and playing, sheephead and kelp bass
-  table: { cover: 8, target: 18, lat: 24, list: [
+  // garibaldi on the legs, rockfish under the braces, sea lions passing and playing, sheephead and kelp bass.
+  // `ensure` + `ensureLead`: a big school, travelling jack mackerel or a blacksmith cloud, always leads the craft down
+  // the aisle between the legs, 8-13 m ahead so it reads through the green water (before, the big schools were mostly
+  // rings round whole jackets, see the set pieces, and were seldom in view)
+  table: { cover: 8, target: 18, lat: 24, ensure: { N: ['jackRun', 'blacksmithCloud'], S: ['jackRun', 'blacksmithCloud'] }, ensureLead: [8, 13], list: [
     ['blacksmith', 12, 10], ['senorita', 8, 14], ['jackMackerel', 7, 22], ['jackRun', 2.5, 60], ['garibaldi', 8, 14], ['kelpRockfish', 3, 40],
     ['vermilionRockfish', 3.5, 40], ['copperRockfish', 2.5, 50], ['bocaccio', 2.5, 55], ['sheephead', 3, 45], ['kelpBass', 3, 45], ['opaleye', 2.5, 50],
     ['halfmoon', 3, 45], ['rigSeaLion', 6, 24], ['cormorant', 2.5, 60], ['giantSeaBass', 1.2, 160], ['batRay', 1, 140], ['sardine', 1, 120],
