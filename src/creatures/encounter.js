@@ -446,6 +446,8 @@ export class Encounter {
     // --- bluechase --- excitement of billfish and dorado (packs/bluechase.js `sail`): [current x n, target x n]; the shader
     // raises a folding dorsal fin and lights the markings up with it (high bits of aAnim.y, see _writeAll)
     this.SAIL = sp.sail ? new Float32Array(n * 2).fill(sp.sail.cruise ?? 0) : null;
+    // --- gape --- a rorqual's lunge (sp.gape, build.js loftGape): [jaw 0..1, pouch 0..1] of member 0, set by its scene
+    this.GAPE = sp.gape ? new Float32Array(2) : null;
     this.worstPen = 0; this.regCount = -1; this.simSkip = 0; this.simAcc = 0;
     this.event = null; this.threats = null; this.nThreat = 0; this.lookCam = 0;
     if (this.kind === 'school') { this.HB = new Float32Array(64); this.hbI = 0; this.hbT = 0; this.DLY = new Uint8Array(n); }
@@ -3251,6 +3253,12 @@ export class Encounter {
     S[i] += (t - S[i]) * Math.min(1, dt * (t > S[i] ? 3 : 1.2));
     return Math.min(this.AMP[i], 15.9) + 16 * (1 + Math.round(clamp(S[i], 0, 1) * 14));
   }
+  // --- gape --- aAnim.y for a gape-built animal: the amplitude plus 16 x (16 + jaw x 64 + pouch), 6 bits each (the shader
+  // reads >= 256 as a gape; plain amplitude when the mouth is shut and the pouch empty)
+  _gapeK() {
+    const G = this.GAPE, j = Math.round(clamp(G[0], 0, 1) * 63), p = Math.round(clamp(G[1], 0, 1) * 63);
+    return j + p === 0 ? this.AMP[0] : Math.min(this.AMP[0], 15.9) + 16 * (16 + j * 64 + p);
+  }
   _writeAll(dt) {
     if (this.HOLD !== null && this.HOLD[13] > 0) this._holdPose(); // --- whalefall ---
     const { n, P, F, SZ, BANK } = this;
@@ -3329,7 +3337,7 @@ export class Encounter {
         M[o + 12] = px; M[o + 13] = py; M[o + 14] = pz; M[o + 15] = 1;
       }
       const a = i * 4;
-      A[a] = this.PH[i]; A[a + 1] = this.SAIL === null ? this.AMP[i] : this._sailK(i, n, dt); A[a + 2] = this.mot.mode === 6 ? this.BEND[i] : packBend(this.BEND[i], this.BT[i], this.BV[i]); A[a + 3] = this.IFD ? this.fade * this.IFD[i] : this.fade;
+      A[a] = this.PH[i]; A[a + 1] = this.SAIL !== null ? this._sailK(i, n, dt) : this.GAPE !== null && i === 0 ? this._gapeK() : this.AMP[i]; A[a + 2] = this.mot.mode === 6 ? this.BEND[i] : packBend(this.BEND[i], this.BT[i], this.BV[i]); A[a + 3] = this.IFD ? this.fade * this.IFD[i] : this.fade;
       const px = P[i3], py = P[i3 + 1], pz = P[i3 + 2];
       if (px < mnx) mnx = px; if (px > mxx) mxx = px; if (py < mny) mny = py; if (py > mxy) mxy = py; if (pz < mnz) mnz = pz; if (pz > mxz) mxz = pz;
     }

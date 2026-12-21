@@ -190,6 +190,77 @@ export function loft(gb, prof, nL, nA, partFn) {
   }
 }
 
+// --- gape --- A rorqual's lunge (sp.gape, the Sardine Run's Bryde's whale): the head is lofted split along the mouth
+// line (section height GAPE_M on the lower flank) from the snout back to the jaw joint at GAPE_J, so the shader can drop
+// the lower jaw about the joint (shader.js, VERT_MAIN: --- gape ---). Inside, a palate (PART.BEAK, the accent colour:
+// baleen), the floor of the mouth (PART.TOOTH, pale) and the back of the mouth (PART.BEAK) close both halves; closed,
+// they lie flat on each other inside the body. aG.w = 2.5 + F + (the joint's height) on the moving vertices: F 0 the
+// lower jaw and the floor's edges (turn with the jaw), 1 the floor's centre line (turns, and sinks as the pouch fills),
+// 2 the palate (still). Everything else keeps aG.w = 0 (fin vertices <= 1), so nothing else is touched.
+export const GAPE_J = 0.2, GAPE_M = -0.3;
+function loftGape(gb, prof, nL, nA, partFn) {
+  const o = {}, sp = [0, 0, 0], rings = [], low = [], mouth = [];
+  const t1 = prof.tLast, ts = [];
+  for (let i = 0; i <= nL; i++) ts.push(t1 * (0.5 - 0.5 * Math.cos(PI * i / nL)));
+  let iJ = ts.findIndex((t) => t >= GAPE_J); if (iJ < 2) iJ = 2;
+  // mouth columns: the lower-flank angle where the section's height reaches GAPE_M (symmetric, nA even)
+  prof(ts[iJ], o);
+  const al = Math.asin(Math.pow(-GAPE_M, o.nb / 2)), d = Math.max(1, Math.round(al / (2 * PI) * nA));
+  const jL = nA / 2 + d, jR = nA - d;
+  section(o, (jR / nA) * PI * 2, sp);
+  const yh = sp[1], W = (F) => 2.5 + F + yh;
+  for (let i = 0; i <= nL; i++) {
+    const t = ts[i];
+    prof(t, o);
+    const z = 0.5 - t, part = partFn ? partFn(t) : 0, split = i < iJ;
+    if (i === 0 || i === nL || (o.wid < 1e-5 && o.top < 1e-5)) {
+      const id = gb.v(0, o.yc, z, part, 0, 0, 0);
+      rings.push(new Array(nA).fill(id));
+      low.push(split ? new Array(nA).fill(gb.v(0, o.yc, z, part, -1, 0, W(0))) : null);
+      if (i <= iJ) mouth[i] = [[0, o.yc, z], [0, o.yc, z]];
+      continue;
+    }
+    const ring = [], lr = split ? new Array(nA) : null;
+    for (let j = 0; j < nA; j++) {
+      section(o, (j / nA) * PI * 2, sp);
+      const lat = o.wid > 0 ? sp[0] / o.wid : 0;
+      ring.push(gb.v(sp[0], sp[1], z, part, sp[2], lat, 0));
+      if (split && j >= jL && j <= jR) lr[j] = gb.v(sp[0], sp[1], z, part, sp[2], lat, W(0));
+      if (i <= iJ && (j === jR || j === jL)) (mouth[i] || (mouth[i] = [null, null]))[j === jR ? 0 : 1] = [sp[0], sp[1], z];
+    }
+    rings.push(ring); low.push(lr);
+  }
+  for (let i = 0; i < nL; i++) {
+    const A = rings[i], B = rings[i + 1], AL = low[i], BL = low[i + 1];
+    for (let j = 0; j < nA; j++) {
+      const j1 = (j + 1) % nA, lo = AL && j >= jL && j < jR;
+      const a0 = lo ? AL[j] : A[j], a1 = lo ? AL[j1] : A[j1], b0 = lo && BL ? BL[j] : B[j], b1 = lo && BL ? BL[j1] : B[j1];
+      gb.tri(a0, b0, a1);
+      gb.tri(a1, b0, b1);
+    }
+  }
+  // inside the mouth: palate (facing down), floor (facing up, a centre line that sinks with the pouch), back wall
+  const P = [], Fl = [];
+  for (let i = 0; i <= iJ; i++) {
+    const [r, l] = mouth[i], tip = r[0] === 0 && l[0] === 0;
+    const pr = gb.v(r[0], r[1], r[2], PART.BEAK, 0, 1, W(2)), pl = tip ? pr : gb.v(l[0], l[1], l[2], PART.BEAK, 0, -1, W(2));
+    const fr = gb.v(r[0], r[1], r[2], PART.TOOTH, 0, 1, W(0)), fl = tip ? fr : gb.v(l[0], l[1], l[2], PART.TOOTH, 0, -1, W(0));
+    const fc = tip ? fr : gb.v(0, (r[1] + l[1]) * 0.5, r[2], PART.TOOTH, 0, 0, W(1));
+    P.push([pr, pl]); Fl.push([fr, fc, fl]);
+  }
+  for (let i = 0; i < iJ; i++) {
+    const [a, b] = P[i], [c, e] = P[i + 1];
+    gb.tri(a, c, b, 0, -1, 0); gb.tri(b, c, e, 0, -1, 0);
+    for (let k = 0; k < 2; k++) {
+      const u0 = Fl[i][k], u1 = Fl[i][k + 1], v0 = Fl[i + 1][k], v1 = Fl[i + 1][k + 1];
+      gb.tri(u0, v0, u1, 0, 1, 0); gb.tri(u1, v0, v1, 0, 1, 0);
+    }
+  }
+  const [r, l] = mouth[iJ];
+  const br = gb.v(r[0], r[1], r[2], PART.BEAK, 0, 1, W(2)), bl = gb.v(l[0], l[1], l[2], PART.BEAK, 0, -1, W(2)), bc = gb.v(0, r[1], r[2], PART.BEAK, 0, 0, W(1));
+  gb.tri(br, bc, bl, 0, 0, 1);
+}
+
 // Fin plate with a little thickness. o.root(u)->[x,y,z], o.dir(u)->[dx,dy,dz] (unit), o.H(u)->length.
 export function fin(gb, o) {
   const nU = o.nU, nW = o.nW, pn = o.pn, part = o.part ?? PART.MEDIAN, vN = o.vN ?? 0;
@@ -333,7 +404,9 @@ export function buildFish(sp, lod = 0) {
   const prof = bodyProfile(B);
   const parts = B.parts;
   const partFn = parts ? (t) => { for (const [a, b, p] of parts) if (t >= a && t <= b) return p; return 0; } : null;
-  loft(gb, prof, Math.round(det.nL * (B.segL ?? 1)), Math.round(det.nA * (B.segA ?? 1)), partFn);
+  const nA = Math.round(det.nA * (B.segA ?? 1));
+  if (sp.gape && !det.speck) loftGape(gb, prof, Math.round(det.nL * (B.segL ?? 1)), nA + (nA & 1), partFn); // --- gape ---
+  else loft(gb, prof, Math.round(det.nL * (B.segL ?? 1)), nA, partFn);
   const o = {}, sp3 = [0, 0, 0];
   const F = sp.fins || {};
   const shapeOf = (s) => (Array.isArray(s) ? s : FIN_SHAPES[s || 'round']);
