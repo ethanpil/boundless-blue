@@ -69,6 +69,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `far=0` | no distant schools beside the route (`far=torus\|ribbon\|ball` forces a shape) |
 | `sharpen=0` | no sharpening when the picture is rendered below screen resolution |
 | `osort=0\|1\|2` | draw order of solid objects: three.js default / front to back / front to back with the seabed last (default 2) |
+| `fine=0\|1` | finer shapes of rocks, coral heads and rig steel near the route: `0` off, `1` on in every tier (default: high and ultra only) |
 | `zpre=1` | add a depth-only pass for the seabed (off by default: it was slower in tests) |
 
 ## How it works

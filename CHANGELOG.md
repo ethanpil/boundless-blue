@@ -2,6 +2,21 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-21]
+
+### Changed
+- A gentler, more filmed picture: a film tone curve (lifted shadows, longer highlights that thin to warm white instead of clipping to cyan) with softer zone contrast and saturation. Zone pictures were re-rendered.
+- The camera drifts and rolls slightly like a real ROV and rides the swell near the surface; it holds still while you drag to look and almost still during macro shots.
+- Soft out-of-focus backscatter specks drift through the lamp beams, thick in murky water.
+- High and ultra: corallites, sponge pores, rock grain, barnacles and fish scales appear on surfaces within a few metres of the camera (one shared generated texture).
+- High and ultra: rocks, coral heads and rig legs and braces beside the route switch to finer, slightly lumpy shapes when the camera is near, so close passes no longer show straight polygon outlines.
+- Coral Triangle Pass is lively from the start: animals spawn nearer and a fusilier school leads the craft.
+- Rig Reef: blacksmith clouds and jack-mackerel mills hang between the legs, with one school leading the craft down the aisle.
+- Sardine Run: the Bryde's whale opens its jaw and fills its pleated throat as it lunges through the bait ball.
+
+### Notes
+- Low and medium have the same shaders and geometry as before for the close-up detail; the film curve adds a few operations per pixel on every tier. All timings were measured under software rendering, not on a real GPU.
+
 ## [2026-12-20]
 
 ### Added
