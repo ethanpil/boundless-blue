@@ -814,7 +814,8 @@ export class Director {
     if (!set.length || sys.enc.some((e) => set.includes(e.sp.key) && !e.done && -(e.anchorZ + e.bounds.z) - c.s > -10)) return false;
     if (sys.enc.length >= sys.maxEnc) return false;
     const sp = this.species(set[Math.floor(this.rng() * set.length)]);
-    const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 50), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, !this.primedEnsure, false);
+    // (ensureLead: the ensured group leads the craft, ahead and in view, instead of taking a random route)
+    const plan = sp && this.plan(sp, c, true, sys.seq.weights(c.s + 50), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, !this.primedEnsure, !!T.ensureLead);
     this.primedEnsure = true;
     if (!plan) return false;
     const e = sys.spawn(sp, plan);
@@ -972,7 +973,11 @@ export class Director {
     // spawn distance: fog edge normally; closer (with a dithered fade-in) when coverage is short; at the start of a
     // lamp-lit deep dive, inside the lamps' reach (nothing else is visible there)
     let deepW = 0; for (const e of ws) if (DEEP_ZONES.has(e.key)) deepW += e.w;
-    const D = prime ? rr(deepW > 0.5 ? [5, 30] : [10, fogD * 0.75]) : near ? rr([fogD * 0.45, fogD * 0.7]) : fogD * rr([0.75, 0.95]);
+    // (a table's `spawnD` brings the normal spawn band in from the fog edge, as fractions of fogD, and the prime band
+    // ends where it starts: in a fast zone with short sight lines the first cast was passed 15 s before the first
+    // refills, spawned 95-120 m ahead, arrived; Coral Triangle Pass was quiet from 30 to 45 s)
+    let f0 = 0, f1 = 0; for (const e of ws) { const sd = TABLES[e.key]?.spawnD; f0 += (sd ? sd[0] : 0.75) * e.w; f1 += (sd ? sd[1] : 0.95) * e.w; }
+    const D = prime ? rr(deepW > 0.5 ? [5, 30] : [10, fogD * Math.min(0.75, f0 + 0.05)]) : near ? rr([fogD * 0.45, fogD * 0.7]) : fogD * rr([f0, f1]);
     let n = Math.round(beh.n[0] + (beh.n[1] - beh.n[0]) * rng());
     // group sizes from singletons / stragglers to occasional huge aggregations
     if (beh.n[1] > 3 && beh.kind !== 'colony') {
@@ -986,7 +991,7 @@ export class Director {
     while (n > 1 && n * tris > triBudget) n = Math.floor(n * 0.7);
     if (n * tris > triBudget && n === 1 && tris > triBudget) return null;
     const side = rng() < 0.5 ? -1 : 1;
-    const plan = { n, formation: pickW(rng, { ellipsoid: 3, ball: 1, ribbon: 1.5, wall: 1, loose: 1.5, column: 0.5 }), mood: pickW(rng, { calm: 2, feeding: 1, alert: 1 }), wseed: (rng() * 4294967296) >>> 0, seed: (rng() * 4294967296) >>> 0, variant: (this.region(c.s + D) ^ hash2i(sp.key.length, 3, 9) * 1e9) >>> 0, fadeIn: near || prime, latMax: lat, s0: c.s + D, l0: 0 };
+    const plan = { n, formation: pickW(rng, { ellipsoid: 3, ball: 1, ribbon: 1.5, wall: 1, loose: 1.5, column: 0.5 }), mood: pickW(rng, { calm: 2, feeding: 1, alert: 1 }), wseed: (rng() * 4294967296) >>> 0, seed: (rng() * 4294967296) >>> 0, variant: (this.region(c.s + D) ^ hash2i(sp.key.length, 3, 9) * 1e9) >>> 0, fadeIn: near || prime || f1 < 0.9, latMax: lat, s0: c.s + D, l0: 0 };
     const speed = beh.speed ? rr(beh.speed) : 0.5;
     const latLim = (x) => Math.max(-lat, Math.min(lat, x));
     // Readable lateral offset: when a group leaves the frame while being passed it should still project
