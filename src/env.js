@@ -208,14 +208,15 @@ export class MarineSnow {
   // count: particles in the 64 m box around the camera (default: per quality tier, see quality.js)
   constructor(count = currentPreset().snow || 6000) {
     const B = 64;
-    // plus a few motes in an 8 m box around the lens: soft out-of-focus discs that give the water depth
-    const nNear = Math.round(count / 60), total = count + nNear;
+    // plus a few motes in an 8 m box around the lens: soft out-of-focus discs that give the water depth, and lamp
+    // backscatter specks in a 4 m box ahead of it (aNear 2: seen only in the lamp beams)
+    const nNear = Math.round(count / 60), nBs = Math.round(count / 80), total = count + nNear + nBs;
     const pos = new Float32Array(total * 3), rnd = new Float32Array(total * 4), near = new Float32Array(total);
     for (let i = 0; i < total; i++) {
-      const b = i < count ? B : 8;
+      const b = i < count ? B : i < count + nNear ? 8 : 4;
       pos[i * 3] = Math.random() * b; pos[i * 3 + 1] = Math.random() * b; pos[i * 3 + 2] = Math.random() * b;
       for (let k = 0; k < 4; k++) rnd[i * 4 + k] = Math.random();
-      near[i] = i < count ? 0 : 1;
+      near[i] = i < count ? 0 : i < count + nNear ? 1 : 2;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -255,6 +256,34 @@ export class MarineSnow {
           // together (same 11 s beat as the swaying plants), fading out by ~25 m; a heavy swell rocks it further.
           float kSg = (1.0 - smoothstep(6.0, 25.0, uSurfaceY - uCamR.y)) * (0.3 + 0.5 * uSurge);
           vec3 surge = vec3(sin(uTime * 0.55), 0.35 * sin(uTime * 0.55 + 1.4), 0.5 * cos(uTime * 0.55)) * kSg;
+          if (aNear > 1.5) {
+            // Lamp backscatter: specks lit by the lamps within a few metres of the port, out of focus (soft discs),
+            // brightest where the two beams cross. They live in two boxes that follow the lens (sizes divide 1024),
+            // fitted to the view: half in a 2 m box 1.3 m ahead (big near discs), half in a 4 m box 2.8 m ahead
+            // (smaller, brighter ones), so the craft's own travel streams them past. How many show depends on the
+            // water: a few in clear water, a blizzard in murk (uSigma.g). Nothing at all without the lamps.
+            float turb = smoothstep(0.025, 0.075, uSigma.g);
+            if (uLamp < 0.02 || aRand.y > 0.25 + 0.75 * turb) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+            vec3 p = position + surge + vec3(0.11, -0.025, 0.06) * uTime
+              + vec3(sin(uTime * 0.29 + aRand.x * 6.28), sin(uTime * 0.23 + aRand.z * 6.28), cos(uTime * 0.26 + aRand.y * 6.28)) * 0.1;
+            float bh = aRand.w < 0.5 ? 1.0 : 2.0;
+            vec3 bc = uCamR - vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) * (bh > 1.5 ? 2.8 : 1.3);
+            vec3 r = mod(p - bc, 2.0 * bh) - bh;
+            p = r + bc;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            float d = -mv.z;
+            vec3 ar = abs(r);
+            float bs = lampBeams(mv.xyz);
+            float vis = smoothstep(bh * 0.97, bh * 0.75, max(ar.x, max(ar.y, ar.z))) * smoothstep(0.25, 0.6, d) * smoothstep(0.1, 0.6, bs) * min(uLamp, 1.0);
+            float sz = clamp((0.03 + 0.04 * aRand.x) * uPx / max(d, 0.1), 2.0, 48.0);
+            gl_PointSize = sz;
+            gl_Position = vis > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+            // (a near speck's light spreads over its big disc; the farther ones are small, nearer focus and brighter)
+            float br = (0.25 + 0.75 * aRand.z * aRand.z) * bs * (1.0 + 0.5 * turb) / (1.0 + 0.2 * d * d);
+            vCol = vec4(vec3(1.0, 0.95, 0.88) * exp(-2.0 * uSigma * d) * br, vis * clamp(10.0 / sz, 0.2, 1.0) * 0.5);
+            vShape = vec3(1.0, 0.0, -1.0);
+            return;
+          }
           if (aNear > 0.5) {
             // Near motes, 0.4-3 m from the lens, far out of focus: dim soft discs carried by a slow current
             // (one drift for all, so they move together). More of them in turbid water (uDensity).
