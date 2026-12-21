@@ -10,6 +10,7 @@ import { registerNB, finishNB, surfGrid, rayY, basePts } from './nb_common.js';
 import { MAT } from './materials.js';
 import { mulberry32 } from '../noise.js';
 import { crustMaterial } from './nb2_crust.js';
+import { fineSplitAll } from './fine.js';
 
 export const NB2 = { mat: {}, stats: {} };
 export const pick = (rng, a) => a[(rng() * a.length) | 0];
@@ -565,17 +566,19 @@ export function stagedNB2(layout, nBuild = 16, verts = 18000) {
   const cache = new WeakMap();
   const finalize = (ctx, L) => {
     L.jobs = []; L.j = 0;
-    for (const b of L.batches) {
-      if (!b || !b.items.length) continue;
-      const n = Math.max(1, Math.ceil(b.vc / (b.jobVerts || verts)));
-      for (let k = 0; k < n; k++) L.jobs.push([b, k, n]);
-    }
-    // ready-made meshes go out one per stage as well
-    if (L.extra) for (const m of L.extra) if (m) L.jobs.push([m]);
     cache.set(ctx.group, L);
     registerNB(ctx, L.batches, L.labels);
     if (L.pois && ctx.addPOI) for (const p of L.pois) ctx.addPOI(p.type, p.x, p.y, p.s, p.r, p.data);
     for (const b of L.batches) if (b && b.items.length && b.vc > (b.jobVerts || verts)) spatialSort(b, ctx); // after registration
+    const FS = fineSplitAll(ctx, L.batches); // high / ultra: finer twins near the route (fine.js)
+    for (const b of L.batches) {
+      if (!b || !b.items.length) continue;
+      const mb = (FS && FS.far.get(b)) || b, n = Math.max(1, Math.ceil(mb.vc / (b.jobVerts || verts)));
+      if (mb.items.length) for (let k = 0; k < n; k++) L.jobs.push([mb, k, n]);
+    }
+    if (FS) for (const j of FS.jobs) L.jobs.push([j, 0, 1]);
+    // ready-made meshes go out one per stage as well
+    if (L.extra) for (const m of L.extra) if (m) L.jobs.push([m]);
   };
   const buildJobs = (st, last) => {
     const jobs = last ? st.jobs.slice(st.j) : st.jobs.slice(st.j, st.j + 1);

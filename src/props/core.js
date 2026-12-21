@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash3i } from '../noise.js';
+import { fineSplitAll } from './fine.js';
 
 export const TUBE = 3.5;        // hard clearance radius around the camera path
 export const TAU = Math.PI * 2;
@@ -947,12 +948,14 @@ export function staged(layout, nBuild = 96) { // ~3x the stages a reef chunk nee
   const cache = new WeakMap();
   const plan = (ctx, L) => { // slice into merge jobs; queue the registration steps
     L.jobs = [];
+    for (const b of L.batches) if (b && b.items.length && b.vc > VERTS_PER_STAGE) spatialSort(b, ctx);
+    const FS = fineSplitAll(ctx, L.batches); // high / ultra: finer twins of the items beside the route (fine.js)
     for (const b of L.batches) {
       if (!b || !b.items.length) continue;
-      if (b.vc > VERTS_PER_STAGE) spatialSort(b, ctx);
-      const n = Math.max(1, Math.ceil(b.vc / VERTS_PER_STAGE));
-      for (let k = 0; k < n; k++) L.jobs.push([b, k, n]);
+      const mb = (FS && FS.far.get(b)) || b, n = Math.max(1, Math.ceil(mb.vc / VERTS_PER_STAGE));
+      if (mb.items.length) for (let k = 0; k < n; k++) L.jobs.push([mb, k, n]);
     }
+    if (FS) for (const j of FS.jobs) L.jobs.push([j]);
     L.next = 0;
     // meshes built directly during layout (shafts, plumes, instanced grass...) go out one per stage too
     if (L.extra) for (let i = L.extra.length - 1; i >= 0; i--) L.jobs.unshift([L.extra[i]]);

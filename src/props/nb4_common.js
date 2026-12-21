@@ -7,6 +7,7 @@ import { Batch, Inst, CHUNK, ceilSampler, releaseAfterUpload, flexVerts, tintIte
 import { NBDBG, statWrap, basePts, surfGrid, registerNB, finishNB } from './nb_common.js';
 import { hangY, itemSpots } from './nb2_common.js';
 import { mulberry32 } from '../noise.js';
+import { fineSplitAll } from './fine.js';
 
 export const NB4 = { mat: {} };
 export const rr = (rng, a, b) => a + (b - a) * rng();
@@ -230,11 +231,13 @@ function meshOf(grp) {
 }
 function stagedNB4(layout, nBuild, part) {
   const cache = new WeakMap();
-  const plan = (L) => { // jobs: a part of a mesh, a finished mesh, an instanced batch, a ready mesh
-    const jobs = [];
-    for (const b of L.batches) {
-      if (!b || !b.items.length) continue;
-      if (b instanceof IBatch) { jobs.push({ ib: b }); continue; }
+  const plan = (L, ctx) => { // jobs: a part of a mesh, a finished mesh, an instanced batch, a ready mesh
+    const jobs = [], FS = fineSplitAll(ctx, L.batches); // high / ultra: finer twins near the route (fine.js)
+    if (FS) for (const j of FS.jobs) jobs.push({ ib: j });
+    for (const b0 of L.batches) {
+      if (!b0 || !b0.items.length) continue;
+      if (b0 instanceof IBatch) { jobs.push({ ib: b0 }); continue; }
+      const b = (FS && FS.far.get(b0)) || b0;
       const its = b.items;
       for (let i = 0; i < its.length;) {
         let j = i, vc = 0, ic = 0;
@@ -276,8 +279,8 @@ function stagedNB4(layout, nBuild, part) {
     }
     const L = st.L;
     if (!L.jobs) {
-      plan(L);
       registerNB(ctx, L.batches, L.labels);
+      plan(L, ctx);
       if (L.pois && ctx.addPOI) for (const p of L.pois) ctx.addPOI(p.type, p.x, p.y, p.s, p.r, p.data);
       if (!last) return null;
     }
