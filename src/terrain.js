@@ -69,7 +69,7 @@ function floorMaterial() {
     key: 'floor',
     vertexHead: 'attribute vec4 aDetail; varying vec4 vDetail;',
     // values shared between the colour, normal and roughness stages of main()
-    fragmentHead: 'varying vec4 vDetail; float fRockH; float fRock; vec4 fN1; vec4 fN2; vec4 fLF; float fSandH; vec4 fRip; float fFw0; float fCaK = 1.0;\n#define UW_CA_K fCaK\n',
+    fragmentHead: 'varying vec4 vDetail; float fRockH; float fRock; vec4 fN1; vec4 fN2; vec4 fLF; float fSandH; vec4 fRip; float fFw0; float fCaK = 1.0;\n#define UW_CA_K fCaK\n#if WQ >= 2\nvec2 fDtH = vec2(0.0);\n#endif\n',
     patch(sh) {
       sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvDetail = aDetail;');
       sh.fragmentShader = sh.fragmentShader
@@ -189,6 +189,19 @@ function floorMaterial() {
 #endif
               diffuseColor.rgb = mix(diffuseColor.rgb, ec * (0.7 + 0.55 * n3.g), pm * vDetail.z);
             }
+#if WQ >= 2
+            {
+              // close-up grain, chips and pits (detailtex.js layer 1, 1 m tile, one fetch): plain on rock, a faint
+              // grain on sand; within 5-8 m of the lens, eased out by pixel footprint
+              float dk = (1.0 - smoothstep(5.0, 8.0, length(vWPos - cameraPosition))) * (1.0 - smoothstep(0.6, 1.2, fFw / 0.05));
+              if (dk > 0.001) {
+                vec4 dt = dtWorld(vWPos, wNg, dpx, dpy, 1.0, 1.0);
+                fDtH = dt.xy * mix(0.003, 0.016, fRock) * dk;
+                diffuseColor.rgb *= 1.0 + (dt.w - 0.5) * 2.0 * mix(0.12, 0.3, fRock) * dk;
+                fCaK *= 1.0 + (dt.z - 0.5) * 0.5 * dk;
+              }
+            }
+#endif
             fRockH = tri.a + (rockF - 0.5) * 0.3 * (1.0 - smoothstep(0.004, 0.012, fFw));
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -209,6 +222,9 @@ function floorMaterial() {
             // screen-space bump from the micro-relief: sand grain and triplanar rock height (works at any slope)
             float H = fSandH * 0.07 * (1.0 - fRock) + (fRockH * 0.55 * (1.0 - 0.5 * smoothstep(0.015, 0.06, fFw0)) + fSandH * 0.06) * fRock;
             vec2 dH = vec2(dFdx(H), dFdy(H));
+#if WQ >= 2
+            dH += fDtH;
+#endif
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
             vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
             float det = dot(sx, r1);
