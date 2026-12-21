@@ -23,7 +23,8 @@ const LOD = { high: { near: 70, mid: 150 }, low: { near: 45, mid: 100 } };
 const OVERDUE = 2000;
 const WAIT = 'wait'; // yielded by a build that is waiting for a worker
 // Colour grade per zone: [saturation, contrast, white balance vs. the water cast, vibrance,
-// shadow lift r g b (display-linear, added), highlight gain r g b]. Read by the post composite through U.
+// shadow lift r g b (display-linear, added), highlight gain r g b]. Read by the post composite through U, which
+// takes 70% of the contrast, 75% of the saturation and 85% of the vibrance written here (its film curve, 2026-12-21).
 const GRADE = {
   reef:         [1.16, 1.12, 0.22, 0.25, 0, 0.004, 0.008, 1.04, 1.01, 0.97],
   softcoral:    [1.2, 1.1, 0.24, 0.28, 0, 0.004, 0.009, 1.04, 1.0, 0.97],

@@ -310,16 +310,20 @@ export class Post {
           return o / max(1.0 - max(o.r, max(o.g, o.b)), 1e-3);
         }
         float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-        vec3 aces(vec3 x) {
-          const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-        }
-        // Filmic curve on the brightest channel keeps hues and colour purity; a share of the per-channel curve
-        // lets very bright light (sun, lamps, bloom) roll off naturally toward white.
-        vec3 tonemap(vec3 x) {
+        // Film curve (it replaced an ACES fit, 2026-12-21): mid grey lands where it did (0.18 -> 0.27, so the zones
+        // keep the exposure they were tuned at), the toe is lifted a little (slope 0.3 at black against ACES's 0.21:
+        // deep shadows keep some detail instead of crushing, the abyss stays black) and the shoulder is longer, so
+        // caustics, shafts and lamp-lit sand roll into white instead of clipping. Rational fit, asymptote 1.
+        vec3 fcurve(vec3 x) { return x * (x + 0.0169) / (x * (x + 0.2592) + 0.0557); }
+        // On the brightest channel it keeps hues and colour purity; a share of the per-channel curve lets very bright
+        // light (sun, lamps, bloom) roll off toward white.
+        vec3 filmTone(vec3 x) {
           float m = max(x.r, max(x.g, x.b));
-          vec3 hp = x * (aces(vec3(m)).r / max(m, 1e-5));
-          return mix(hp, aces(x), 0.4 + 0.5 * smoothstep(0.25, 2.0, m));
+          vec3 hp = x * (fcurve(vec3(m)).r / max(m, 1e-5));
+          vec3 t = mix(hp, fcurve(x), 0.35 + 0.55 * smoothstep(0.3, 2.5, m));
+          // over the shoulder colour thins toward a faintly warm white, as on film: a bright caustic is light, not cyan
+          float lt = lum(t);
+          return mix(t, vec3(lt) * vec3(1.03, 1.0, 0.95), 0.6 * smoothstep(0.7, 3.5, m));
         }
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -458,20 +462,26 @@ export class Post {
           // a low sun (dawn, dusk) lights from the side through a long, clearer slant: a touch more contrast than at
           // noon (the refracted sun's height runs from 0.96 at noon to 0.66 at the horizon; none at night)
           float lowSun = smoothstep(0.93, 0.7, uSunDir.y) * (1.0 - uNight);
-          float Lc = 0.18 * pow(L / 0.18, uGrade.y * (1.0 + 0.07 * lowSun));
+          // (the zone grades were tuned with a harder curve: the composite takes 70% of their contrast, 75% of their
+          // saturation and 85% of their vibrance, so each zone keeps its character with gentler contrast and colour)
+          float Lc = 0.18 * pow(L / 0.18, (0.3 + 0.7 * uGrade.y) * (1.0 + 0.07 * lowSun));
           col *= Lc / L;
           // night: mesopic vision, dim parts lose colour and shift blue; lamp-lit subjects keep theirs
           col = mix(col, vec3(Lc) * vec3(0.7, 0.92, 1.28), uNight * (1.0 - smoothstep(0.012, 0.16, Lc)) * 0.65);
           // vignette (a soft port vignette, a touch stronger at night). The edges keep half the light: a 30% floor
           // reached at a tenth of the width from the sides closed murky zones into a black tunnel.
           col *= 1.0 - (0.5 + 0.12 * uNight) * smoothstep(0.2, 1.2, r2 * 1.6);
-          col = tonemap(col * 1.05);
-          col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);   // gentle filmic S-curve: shafts and highlights pop
+          col = filmTone(col * 1.05);
           // ---- grade (display-referred) ----
           float Ld = lum(col);
           float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
           float s0 = (mx - mn) / max(mx, 1e-4);
-          col = max(vec3(Ld) + (col - Ld) * (uGrade.x + uGrade.w * (1.0 - s0) * (1.0 - s0)), vec3(0.0));
+          float sk = 0.25 + 0.75 * uGrade.x + 0.85 * uGrade.w * (1.0 - s0) * (1.0 - s0);
+          // the purest colours are held back a little (a camera's gamut, not a screen's): saturation above 0.8 is
+          // compressed, so neon cyan reads as deep water, not as paint
+          float sg = s0 * sk;
+          if (sg > 0.8) sk *= (0.8 + (sg - 0.8) / (1.0 + 2.0 * (sg - 0.8))) / sg;
+          col = max(vec3(Ld) + (col - Ld) * sk, vec3(0.0));
           // split toning: shadows toward the zone's tint, highlights warmed by the sun (golden at dawn and dusk)
           col += uGradeLift * (1.0 - Ld) * (1.0 - Ld);
           vec3 sunT = uSunColor / max(lum(uSunColor), 1e-3);
