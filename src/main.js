@@ -810,6 +810,9 @@ async function boot() {
   }
   updateEnvironment(C);
   await precompile(scene);
+  // the surfaces every zone uses, or whatever has arrived after 3 s: later ones change in view
+  await within(surfaces.promise, 3000);
+  surfaces.flush();
   bootProgress(1, 'diving in');
   const bootMs = performance.now();
   hud = new Hud(app);

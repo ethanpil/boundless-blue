@@ -109,6 +109,8 @@ export class SurfaceLibrary {
     const run = async (list) => { await Promise.all(list.map(one)); };
     return (this.promise = run(names.slice(0, first.length)).then(() => { this.rest = run(names.slice(first.length)); }));
   }
+  /** Move everything downloaded so far to the GPU (boot, before the first frame). */
+  flush() { while (this.ready.length) this.update(); }
   /** Once a frame: move at most one downloaded surface to the GPU. */
   update() {
     const a = this.ready.shift();
