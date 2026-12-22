@@ -28,6 +28,8 @@ import { Conditions, WEATHER_KEYS, TIME_KEYS } from './conditions.js';
 import { CameraDirector, fovFor } from './camera.js';
 import { PRESETS, detectTier, gpuName, AdaptiveResolution } from './quality.js';
 import { Hud } from './hud.js';
+import { zoneList } from './hud/picker.js';
+import { speciesOf } from './creatures/species.js';
 import { WorkerPool } from './worker/pool.js';
 
 const qs = new URLSearchParams(location.search);
@@ -90,8 +92,10 @@ if (SHADOWS) {
 // Every load starts somewhere new: a seed-derived zone and a point far along the endless path
 // (path/terrain noise is a function of distance, so this randomises their shape too).
 const startRng = mulberry32(SEED ^ 0x51ed270b);
-const START_KEY = BIOMES[qs.get('biome')] ? qs.get('biome') : BIOME_KEYS[Math.floor(startRng() * BIOME_KEYS.length)];
-const START_S = Math.floor(startRng() * 1e6);
+// (one draw for both: a link with the seed and the zone, app.shareUrl, then starts at the same place as the dive it copies)
+const start0 = startRng();
+let START_KEY = BIOMES[qs.get('biome')] ? qs.get('biome') : BIOME_KEYS[Math.floor(start0 * BIOME_KEYS.length)];
+const START_S = Math.floor(start0 * 1e6);
 const seq = new BiomeSequence(SEED, START_KEY, START_S);
 const shape = new WorldShape(seq);
 const terrain = new Terrain(world, shape, seq, tier, workers);
@@ -194,6 +198,7 @@ function placeCamera(dt, time, C, lookDt = dt) {
   // sun-shaft pauses (camera 'light-shaft' POIs): by day, sun well up, clear sky
   director.lightOK = C.daylight > 0.85 && C.elevAir > 0.35 && C.shaftMul > 0.9 && C.cloud < 0.45;
   director.zoneZoom = P.zoom || 1;
+  director.cruise = speed * P.cruise;
   const r = director.update(dt, time, s, Oz, Math.max(0.005, U.uSigma.value.y), C.surge, subjectsFn, poisFn);
   camState.s = s; camState.x = r.x; camState.y = r.y; camState.z = r.gz; camState.Oz = Oz;
   camera.getWorldDirection(camState.forward);
@@ -207,6 +212,7 @@ function updateCaption(dt, C) {
   if (!captionEl) return;
   const g = seq.segs[seq.segAt(s + 40)];
   if (g.id !== lastSegId) {
+    savePref('last', g.key); // (the start screen offers to go back there)
     lastSegId = g.id; captionTimer = 0;
     const extra = [C.timeLabel, C.weatherLabel].filter(Boolean).join(' · ');
     captionEl.innerHTML = `${BIOMES[g.key].label}<small>${BIOMES[g.key].subtitle || ''}${extra ? ' · ' + extra : ''}</small>`;
@@ -283,7 +289,7 @@ function updateSightings(dt) {
 }
 
 // ---------- the control API (used by the keyboard handler below and by hud.js) ----------
-let paused = false, statsOn = false, lampMode = 'auto';
+let paused = false, hover = false, hoverK = 1, statsOn = false, lampMode = 'auto';
 // viewer settings kept between visits: tap to identify (on by default: a tap on an animal or a named object shows
 // its name and a tap on open water opens the controls; off: every tap opens the controls) and the sighting alerts.
 // (Its own key: the old 'identify' pref was a separate mode that was off by default.)
@@ -296,13 +302,27 @@ const reloadWith = (params) => {
   location.href = u.toString();
 };
 const _info = {}, _cands = [], _pois = [];
-let watchName = '', watchTimer = 0;
+let watchName = '', watchTimer = 0, followName = '', mode = loadPref('mode', 'watch') === 'explore' ? 'explore' : 'watch';
+// where jumps left from, newest last (app.goBack)
+const trail = [];
+function leave() {
+  hover = false; hoverK = 1;
+  trail.push({ key: seq.segs[seq.segAt(s)].key, label: BIOMES[seq.segs[seq.segAt(s)].key].label, ...seq.save(s) });
+  if (trail.length > 20) trail.shift();
+  try { history.pushState({ dive: trail.length }, ''); } catch (e) { /* (sandboxed frame) the in-app button still works */ }
+}
+// The animal asked for has come into view: follow it.
+function seekTick() {
+  const q = creatures.director.seek;
+  if (!q || q.found || director.follow) return;
+  for (const e of creatures.enc) {
+    if (e.sp.key !== q.key || e.done || e.fade < 0.6 || !e.visible || e.dist > 30) continue;
+    q.found = true; app.follow(e.uid, q.name); return;
+  }
+}
 const app = {
   // zone catalogue for the picker; colour/deep are the zone's water colours as sRGB hex (for swatches)
-  zones: BIOME_KEYS.map((k) => {
-    const b = BIOMES[k], hex = (c) => '#' + new THREE.Color().setRGB(c[0], c[1], c[2]).getHexString();
-    return { key: k, label: b.label, subtitle: b.subtitle, tempC: b.tempC, color: hex(b.up), deep: hex(b.deep) };
-  }),
+  zones: zoneList(),
   weathers: WEATHER_KEYS, times: TIME_KEYS,
   // Instrument depth: the deep zones are rendered ~40-55 m down but depict the deep sea, so the deck's
   // depth gauge adds a nominal offset (blended across zone cross-fades) to read like the real thing.
@@ -328,14 +348,39 @@ const app = {
   nextZone(onProgress) {
     if (jumping) return;
     // land just past the cross-fade (90 m each side of the boundary), so the cover lifts on the new zone
+    leave();
     const g = seq.segs[seq.segAt(s)];
     s = g.end + 100;
     jumping = true;
     return terrain.primeAsync(s, onProgress, paint).then(() => within(precompile(world), 4000)).finally(() => { jumping = false; });
   },
   // Jump to a zone in place (no page reload). Returns a promise; onProgress(0..1) reports the rebuild.
-  // at: the travel distance to start from (default: random)
-  jumpTo(key, onProgress, at) { return jumpInPlace(key, onProgress, at); },
+  // at: the travel distance to start from (default: random). seek: { key, name } of an animal to find there: it is
+  // brought into view and then followed.
+  jumpTo(key, onProgress, at, seek = null) { if (!jumping && BIOMES[key]) leave(); return jumpInPlace(key, onProgress, at, seek); },
+  // Back to where the last jump left from (the same place: the zones ahead of it are kept too). The browser's own Back
+  // button does it as well: every jump adds a history entry (leave), and hud.js answers `popstate`.
+  get backTo() { const b = trail[trail.length - 1]; return b ? b.label : ''; },
+  goBack(onProgress) { const b = trail.pop(); return b ? jumpInPlace(b.key, onProgress, b.s, null, b) : Promise.resolve(); },
+  // The zone after this one (or after the next, if the border is too near to change). Returns { after, metres }.
+  setNextZone(key) { return BIOMES[key] ? seq.setNext(key, s) : null; },
+  // Stay here (the sea goes on, the craft stops)
+  get hovering() { return hover; }, setHover(v) { hover = !!v; },
+  // Follow the animal that pick() returned (its uid), or stop (0). following: its name, or '' (it swam off, or none).
+  follow(uid, name = '') { followName = uid ? name : ''; director.setFollow(uid); if (!uid && creatures) creatures.director.seek = null; if (uid) hover = false; },
+  // the start screen (src/start.js) when the page opens
+  get startOn() { return loadPref('start', 'on') !== 'off'; }, setStart(v) { savePref('start', v ? 'on' : 'off'); },
+  get following() { return director.follow ? followName : ''; },
+  // Watch (the pilot shows you around: nothing on screen) or Explore (names on, the view stays where you turn it).
+  get mode() { return mode; },
+  setMode(m) {
+    mode = m === 'explore' ? 'explore' : 'watch'; savePref('mode', mode);
+    const x = mode === 'explore';
+    app.setLabels(x); app.setLookMode(x ? 'hold' : 'on'); app.setAlerts(x);
+    if (x) app.setIdentify(true);
+  },
+  // the animal the viewer asked for, until it has been found: its name
+  get seeking() { const q = creatures && creatures.director.seek; return q && !q.found ? q.name : ''; },
   get jumping() { return jumping; },
   // ambient sound (see src/audio): starts on the first tap/key press (browsers block autoplay)
   get soundOn() { return soundOn; }, get soundVolume() { return soundVol; },
@@ -503,6 +548,8 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight') app.faster();
   else if (e.key === 'ArrowLeft') app.slower();
   else if (k === 'n') { if (hud) hud.nextZone(); }   // not while loading: boot is priming the start
+  else if (k === 'p') app.setHover(!hover);
+  else if (k === 'b') { if (hud) hud.goBack(); }
   else if (k === 'l') app.setLamp(lampMode === 'auto' ? 'on' : lampMode === 'on' ? 'off' : 'auto');
   else if (k === 'd') {   // no button shows this setting outside More, so say what the key did (not a narrative note: no listeners)
     app.setIdentify(!identifyOn);
@@ -724,7 +771,14 @@ terrain.onBuilt = (group) => { if (ZPRE) zpreAdd(group); precompile(group); };
 
 // ---------- zone jump without reloading ----------
 let jumping = false;
-async function jumpInPlace(key, onProgress, at) {
+// Start the sequence in a zone. A sought polar animal lives in one hemisphere: draw again until the stretch is its own.
+function seatIn(key, at, seek) {
+  const cd = creatures && creatures.director, hemi = seek && (speciesOf(seek.key) || {}).hemi;
+  for (let k = 0; k < 24; k++) { seq.restart(key, at); if (!hemi || !cd || cd.hemi(cd.region(at)) === hemi) break; }
+  if (cd) cd.seek = seek ? { ...seek, zone: key } : null;
+  if (seek && seek.night) conditions.setPhase('night');
+}
+async function jumpInPlace(key, onProgress, at, seek = null, back = null) {
   if (jumping || !BIOMES[key]) return;
   jumping = true;
   try {
@@ -733,7 +787,7 @@ async function jumpInPlace(key, onProgress, at) {
     if (creatures && creatures.reset) creatures.reset();
     if (surprises && surprises.reset) surprises.reset();
     director.reset();
-    seq.restart(key, newS);
+    if (back) { seq.restore(back); if (creatures) creatures.director.seek = null; } else seatIn(key, newS, seek);
     jumpDist += s - newS;            // the deck's trip distance carries on from where the jump left
     s = newS; lastSegId = -1; captionTimer = 0;
     placeCamera(0, simTime, C);
@@ -771,7 +825,7 @@ async function bootSteps(it, a, b) {
   }
   bootProgress(b, null, 150);
 }
-let C = conditions.update(0), hud = null;
+let C = conditions.update(0), hud = null, startSeek = null;
 const timer = new THREE.Timer();
 let time = 0, simTime = 0, lastFrame = 0, causticFrame = 0;
 async function boot() {
@@ -787,10 +841,20 @@ async function boot() {
   await bootStep(0.585, 140, () => registerNewBiomeProps7(terrain, env)); // whalefall
   await bootStep(0.59, 200, () => { registerNewBiomeProps8(terrain, env); registerFarField(terrain, env); }); // zone packs; far field last
   bootProgress(0.59, 'waking the sea life');
+  // The start screen (src/start.js) is up: the dive begins where the viewer says. All that does not depend on the zone
+  // is done by now.
+  if (window.__start) {
+    await bootStep(0.6, 100, () => {});
+    const go = await window.__start.choice;
+    if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); }
+    if (go.mode) mode = go.mode;
+    startSeek = go.seek || null;
+  }
   await bootStep(0.62, 300, () => {
     creatures = new Creatures(world, env);
     surprises = new Surprises(world, env);
     window.__ocean.creatures = creatures; window.__ocean.surprises = surprises;
+    if (startSeek) seatIn(START_KEY, START_S, startSeek);
     ambience = new Ambience(env, app);
     ambience.setVolume(soundVol); ambience.setEnabled(soundOn);
     window.__ocean.ambience = ambience;
@@ -815,6 +879,7 @@ async function boot() {
   surfaces.flush();
   bootProgress(1, 'diving in');
   const bootMs = performance.now();
+  if (window.__start && loadPref('mode', '') !== mode || mode === 'explore') app.setMode(mode);
   hud = new Hud(app);
   const l = document.getElementById('loader');
   if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 2600); }
@@ -865,7 +930,10 @@ function tick(dt, draw) {
   lastV = 0;
   if (!paused) {
     simTime += dt;
-    lastV = speed * P.cruise * (1 + 0.12 * noise1(simTime / 40, 77)) * director.speedMul.x;
+    // Stay here: the craft drifts to a stop and the sea goes on around it (a pause freezes everything)
+    hoverK += ((hover ? 0 : 1) - hoverK) * (1 - Math.exp(-0.7 * dt));
+    if (hover && hoverK < 0.004) hoverK = 0;
+    lastV = hoverK * speed * P.cruise * (1 + 0.12 * noise1(simTime / 40, 77)) * director.speedMul.x;
     s += lastV * dt;
   }
   time = simTime % 4096; // shader time wraps to keep float precision
@@ -886,6 +954,7 @@ function tick(dt, draw) {
   updateCaption(dt, C);
   updateNotes(dt, C, envSpawn);
   updateSightings(dt);
+  if (!jumping) seekTick();
   // name of what the camera is watching (for the control deck), refreshed twice a second
   watchTimer -= dt;
   if (watchTimer <= 0) {

@@ -1,6 +1,6 @@
 // Control-deck markup (built once). Styles live in index.html under "control deck".
 import { icon } from './icons.js';
-import { ZONES } from '../zones/index.js';
+import { pickerHTML, esc } from './picker.js';
 
 // Depth gauge: a log scale so a 10 m reef, a 4000 m plain and the 8000 m hadal trench all read clearly.
 const DMAX = 11000, DK = 5;
@@ -22,7 +22,6 @@ export const WEATHER_INFO = {
   clear: 'Clear', crystal: 'Crystal clear', overcast: 'Overcast', rain: 'Rain', plankton: 'Plankton bloom', surge: 'Surge',
 };
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export { esc };
 
 function depthScale() {
@@ -63,23 +62,6 @@ function speedDial() {
   return `<svg viewBox="0 0 60 33" class="dk-dialf" aria-hidden="true"><path class="dk-darc" d="M4 30A26 26 0 0 1 56 30"/><path class="dk-dred" d="M48.38 11.62A26 26 0 0 1 56 30"/><g class="dk-fticks">${t}</g></svg>`;
 }
 
-// Zone picker groups, in picker order. A zone whose key is not listed (a zone added later) is placed by its
-// water temperature (below 0 °C: polar; up to 6 °C: the deep), else under "More zones" at the end.
-export const ZONE_GROUPS = [
-  { id: 'shallows', label: 'Shallows & shores', keys: ['seagrass', 'mangrove', 'tidepool', 'sandflat', 'otterkelp', 'biobay', 'jellylake'] },
-  { id: 'reefs', label: 'Reefs & forests', keys: ['reef', 'softcoral', 'anemone', 'champagne', 'wall', 'kelp', 'sunkenforest'] },
-  { id: 'open', label: 'Open water', keys: ['pelagic', 'sargassum', 'whaleshark', 'seamount', 'whalefall'] },
-  { id: 'caves', label: 'Caves, wrecks & ruins', keys: ['cave', 'bluehole', 'wreck', 'ruins'] },
-  { id: 'ice', label: 'Polar seas', keys: ['polar', 'iceedge'] },
-  { id: 'deep', label: 'The deep', keys: ['coldcoral', 'vents', 'lostcity', 'abyss', 'deepplain', 'hadal'] },
-  { id: 'more', label: 'More zones', keys: [] },
-];
-for (const z of ZONES) { const g = z.hud && ZONE_GROUPS.find((x) => x.id === z.hud); if (g) g.keys.push(z.key); } // zone packs (src/zones/)
-export function zoneGroup(z) {
-  for (const g of ZONE_GROUPS) if (g.keys.includes(z.key)) return g.id;
-  return z.tempC < 0 ? 'ice' : z.tempC <= 6 ? 'deep' : 'more';
-}
-
 // Instrument-mode buttons. Helm buttons keep their labels at every size; menu and quick-bar labels hide on
 // narrow landscape screens. title: the mouse tooltip (what it does, and its key), so icon-only buttons explain
 // themselves too. Labels are written in sentence case and set in capitals by CSS (the essentials bar shares them).
@@ -98,22 +80,6 @@ const grp = (title) => `<h3 class="dk-grp">${title}</h3>`;
 // labelled readout: the label in plain words, with a tooltip saying what it measures
 const k = (text, title) => `<span class="dk-k" title="${title}">${text}</span>`;
 
-function zonePicker(app) {
-  // Each tile carries a picture of its zone (thumbs/<key>.webp, made by tools/thumbs.cjs). The image is requested
-  // only when the picker first opens (hud.js sets src from data-src); the zone's water gradient shows until it loads
-  // and stays if there is no picture.
-  const tile = (z) => `<button type="button" class="dk-zt" data-zone="${esc(z.key)}" style="--zc:${z.color || '#3aa7c9'};--zd:${z.deep || '#0b3550'}">`
-    + `<img class="dk-zi" alt="" decoding="async" draggable="false" data-src="thumbs/${esc(z.key)}.webp">`
-    + `<b>${esc(z.label)}</b><small>${esc(z.subtitle || '')}</small><span class="dk-zgo">tap again to dive ${icon('next')}</span></button>`;
-  let h = '';
-  for (const g of ZONE_GROUPS) {
-    const zs = app.zones.filter((z) => zoneGroup(z) === g.id);
-    if (!zs.length) continue;
-    h += `<section class="dk-zsec" aria-label="${esc(g.label)}"><h3 class="dk-grp dk-zh">${esc(g.label)}</h3><div class="dk-zgrid">${zs.map(tile).join('')}</div></section>`;
-  }
-  return h;
-}
-
 // The essentials bar: the default deck. One line of status and the everyday actions, all labelled.
 function essHTML() {
   return `
@@ -125,6 +91,7 @@ function essHTML() {
   </div>
   <div class="dk-eacts">
     ${essBtn('data-act="pause" id="dk-epause"', 'pause', 'Pause', 'Space', 'Space')}
+    ${essBtn('data-act="stay" id="dk-estay" aria-pressed="false"', 'anchor', 'Stay here', 'P', 'P')}
     ${essBtn('data-act="next" id="dk-enextz"', 'nextzone', 'Next zone', 'N', 'N')}
     ${essSheet('zones', 'zones', 'Zones')}
     ${essSheet('time', 'clock', 'Time', 'T skips ahead')}
@@ -240,9 +207,11 @@ export function deckHTML(app) {
   ${sheetHead('zones', 'Zones')}
   <div class="dk-sh-b">
     <p class="dk-znow">Now in <b id="dk-znow"></b></p>
-    <button type="button" class="dk-wbtn" data-act="next">${icon('nextzone')}<span>Skip ahead to the next zone <small>same dive · <span id="dk-znext"></span></small></span></button>
-    <p class="dk-note">Or pick a zone, then tap it again to dive there. The dive and its log carry on in a freshly generated stretch of ocean.</p>
-    ${zonePicker(app)}
+    <div class="dk-zacts">
+      <button type="button" class="dk-wbtn" data-act="next">${icon('nextzone')}<span>Skip ahead <small><span id="dk-znext"></span></small></span></button>
+      <button type="button" class="dk-wbtn" data-act="back" id="dk-back" hidden>${icon('back')}<span>Go back <small id="dk-backto"></small></span></button>
+    </div>
+    <div id="dk-picker">${pickerHTML(app.zones, true)}</div>
   </div>
 </div>
 
@@ -275,15 +244,31 @@ export function deckHTML(app) {
 <div class="dk-sheet" id="dk-sh-systems" role="dialog" aria-label="More settings">
   ${sheetHead('more', 'More')}
   <div class="dk-sh-b">
-    ${grp('View')}
+    <div class="dk-seg dk-mode" role="group" aria-label="How to dive">
+      <button type="button" data-dmode="watch" aria-pressed="false"><b>WATCH</b><small>the pilot shows you around</small></button>
+      <button type="button" data-dmode="explore" aria-pressed="false"><b>EXPLORE</b><small>names on, look around freely</small></button></div>
+    <button type="button" class="dk-wbtn" data-sheet="log" aria-controls="dk-sh-log">${icon('log')}<span>Sightings log <small><b id="dk-mlogn">0</b> species seen on this dive</small></span></button>
+    ${grp('Sound')}
     <div class="dk-togs">
-      ${tog('inst', 'gauge', 'Instruments', 'the full cockpit: depth, compass, sonar and more', 'G')}
-      <button type="button" class="dk-wbtn" data-sheet="log" aria-controls="dk-sh-log">${icon('log')}<span>Sightings log <small><b id="dk-mlogn">0</b> species seen on this dive</small></span></button>
+      ${tog('sound', 'sound', 'Sound', 'ambient sea sounds', 'A')}
+      <label class="dk-vol" id="dk-volrow"><span class="dk-k">VOLUME</span><input type="range" id="dk-vol" min="0" max="100" step="1" value="60"><b id="dk-volv">60%</b></label>
     </div>
-    ${grp('Dive')}
     <div class="dk-segrow"><span class="dk-k">${icon('next')}SPEED</span>
       <div class="dk-seg dk-spdseg" role="group" aria-label="Speed"><button type="button" data-act="slower" aria-keyshortcuts="ArrowLeft">${icon('minus')}SLOWER</button><b id="dk-mspd" aria-live="off">—</b><button type="button" data-act="faster" aria-keyshortcuts="ArrowRight">${icon('plus')}FASTER</button></div>
       <small class="dk-help">How fast the camera glides (← and → keys).</small></div>
+    <div class="dk-segrow"><span class="dk-k">${icon('quality')}GRAPHICS QUALITY</span><div class="dk-seg dk-seg5" role="group" aria-label="Graphics quality">${quals}</div>
+      <p class="dk-note" id="dk-qnote"></p></div>
+    ${grp('Share')}
+    <button type="button" class="dk-wbtn" id="dk-share">${icon('link')}<span>Copy a link to this dive <small id="dk-sharest">same seed and starting zone</small></span></button>
+    <input class="dk-url" id="dk-shareurl" type="text" readonly hidden aria-label="Link to this dive">
+    <details class="dk-more dk-adv">
+      <summary>${icon('systems')}<span>Advanced settings</span></summary>
+      <div class="dk-advb">
+    ${grp('Dive')}
+    <div class="dk-togs">
+      ${tog('inst', 'gauge', 'Instruments', 'the full cockpit: depth, compass, sonar and more', 'G')}
+      ${tog('start', 'zones', 'Start screen', 'choose a zone when the page opens')}
+    </div>
     <div class="dk-segrow"><span class="dk-k">${icon('lamp')}LAMPS</span><div class="dk-seg" role="group" aria-label="Lamps">
       <button type="button" data-lamp="auto" aria-pressed="false">AUTO</button><button type="button" data-lamp="on" aria-pressed="false">ON</button><button type="button" data-lamp="off" aria-pressed="false">OFF</button></div>
       <small class="dk-help">Lights beside the camera. Auto turns them on when it gets dark (L).</small></div>
@@ -302,20 +287,10 @@ export function deckHTML(app) {
       ${tog('pin', 'pin', 'Keep controls open', 'do not hide them when idle')}
       ${tog('stats', 'stats', 'Stats overlay', 'frame rate and draw calls', 'S')}
     </div>
-    ${grp('Sound')}
-    <div class="dk-togs">
-      ${tog('sound', 'sound', 'Sound', 'ambient sea sounds', 'A')}
-      <label class="dk-vol" id="dk-volrow"><span class="dk-k">VOLUME</span><input type="range" id="dk-vol" min="0" max="100" step="1" value="60"><b id="dk-volv">60%</b></label>
-    </div>
     ${grp('Device')}
     <div class="dk-togs">
       ${tog('wake', 'awake', 'Keep screen awake', 'checking…')}
     </div>
-    <div class="dk-segrow"><span class="dk-k">${icon('quality')}GRAPHICS QUALITY</span><div class="dk-seg dk-seg5" role="group" aria-label="Graphics quality">${quals}</div>
-      <p class="dk-note" id="dk-qnote"></p></div>
-    ${grp('Share')}
-    <button type="button" class="dk-wbtn" id="dk-share">${icon('link')}<span>Copy a link to this dive <small id="dk-sharest">same seed and starting zone</small></span></button>
-    <input class="dk-url" id="dk-shareurl" type="text" readonly hidden aria-label="Link to this dive">
     <details class="dk-more">
       <summary>${icon('stats')}<span>Performance details</span></summary>
       <div class="dk-diag" aria-label="Diagnostics">
@@ -328,7 +303,9 @@ export function deckHTML(app) {
       </div>
       <button type="button" class="dk-wbtn dk-spt" data-act="speedtest">${icon('gauge')}<span>Run the speed test <small>about a minute · times six zones on this device</small></span></button>
     </details>
-    <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · D tap to identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
+    <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · P stay here · B go back · D tap to identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
+      </div>
+    </details>
   </div>
 </div>`;
 }

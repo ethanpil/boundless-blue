@@ -6,7 +6,7 @@
 //            [, ceil, canopy, floorTint(x, s, nn, T, g), cruise, lampMax, lenAhead], subtitle, tempC, ripple
 //   grade    colour grade (terrain.js GRADE: 10 numbers, see the neighbours there)
 //   life     [amount 0..1, palette 0 tropical .. 0.5 temperate .. 1 bacterial] of encrusting seabed life
-//   hud      zone-picker group id (hud/markup.js ZONE_GROUPS): shallows | reefs | open | caves | ice | deep
+//   hud      zone-picker group id (hud/picker.js ZONE_GROUPS; also list the zone in its MOODS, and run tools/animals.mjs): shallows | reefs | open | caves | ice | deep
 //   depthOffset  metres added to the instrument depth (deep zones are drawn ~40-70 m down)
 //   deep     true for a lamp-lit zone (no coastal fish blended in over it)
 //   table    creature table { cover, target, lat, list: [[speciesKey, weight, cooldown s], ...], night?, dusk? }

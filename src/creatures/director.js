@@ -808,6 +808,7 @@ export class Director {
     if (this.ensureT > 0) return false;
     this.ensureT = 20; // checked a few times per second at most
     const s = c.s + 40, w = sys.seq.weights(s)[0];
+    if (this.seek && w.key === this.seek.zone && w.w > 0.6) return this.seekTick(c);
     const T = TABLES[w.key];
     if (!T || !T.ensure || w.w < 0.6) return false;
     const set = T.ensure[this.hemi(this.region(s))] || [];
@@ -824,6 +825,23 @@ export class Director {
     const e = sys.spawn(sp, plan);
     if (e) { this.seen.set(sp.key, this.clock); this.lastSpawn = this.clock; this.hitchhikers(e); return true; }
     return false;
+  }
+
+  // The animal the viewer asked for (seek = { key, zone }, set by app.jumpTo): while the dive is in its zone, one group
+  // of it is kept within view range ahead, whatever the table's cooldowns say.
+  seekTick(c) {
+    const sys = this.sys, q = this.seek;
+    if (this.clock < (q.next || 0)) return false;
+    if (sys.enc.some((e) => e.sp.key === q.key && !e.done && !e.dying && -(e.anchorZ + e.bounds.z) - c.s > -4)) return false;
+    if (sys.enc.length >= sys.maxEnc && !this.retireOne(c)) return false;
+    const sp = this.species(q.key), ws = sys.seq.weights(c.s + 50);
+    // (the budgets may be full of the zone's own cast: the one animal asked for still gets a small group)
+    const plan = sp && this.plan(sp, c, true, ws, Math.max(8, sys.maxInstances - sys.instances), Math.max(12000, sys.maxTris - sys.trisTotal), !q.met, [7, 12]);
+    const e = plan && sys.spawn(sp, plan);
+    q.next = this.clock + (e ? 12 : 1.5); // (a group that leaves is replaced, but not in the same breath)
+    if (!e) return false;
+    q.met = true; this.seen.set(sp.key, this.clock); this.lastSpawn = this.clock;
+    return true;
   }
 
   coverWant(c) {

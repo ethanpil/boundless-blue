@@ -186,7 +186,7 @@ export class Creatures {
     if (!best) return null;
     const host = best.kind === 'attach' ? best.host : null;
     const name = best._label || (best._label = commonName(best.sp));
-    return { name, fact: FACTS[best.sp.key] || (host ? FACTS[host.sp.key] : '') || '', key: best.sp.key, dist: bd };
+    return { name, uid: best.bg ? 0 : best.uid, fact: FACTS[best.sp.key] || (host ? FACTS[host.sp.key] : '') || '', key: best.sp.key, dist: bd };
   }
 
   spawn(sp, plan) {

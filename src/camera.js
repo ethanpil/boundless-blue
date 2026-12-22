@@ -137,6 +137,7 @@ export class CameraDirector {
     this.tall = tallness(camera.aspect); // 1 = upright phone (setAspect)
     this.rov = { k: 1, t: 0, roll: 0, pitch: 0 }; // ROV drift (update): its clock and weight (eased out while the viewer drags)
     this.zoneZoom = 1; // a zone's own lens: focal-length factor, blended across zone cross-fades (main.js P.zoom)
+    this.follow = 0; this.lost = 0; this.cruise = 3; // the animal the viewer follows (encounter uid; 0: none) and the craft's own pace (m/s, main.js)
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
     this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
     this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -159,7 +160,7 @@ export class CameraDirector {
     this.craft.init = false; // re-seated on the route at the next update
     const L = this.look; L.yaw = L.pitch = L.ty = L.tp = L.vy = L.vp = 0; L.back = 0; L.w = 0; // (and the viewer's look)
     this.focus.x = 12; this.focus.v = 0; this.speedMul.x = 1; this.speedMul.v = 0;
-    this.moment = null; this.lightNext = 0; this.forceLight = false;
+    this.moment = null; this.lightNext = 0; this.forceLight = false; this.setFollow(0);
     this.mac.s.x = 0; this.mac.s.v = 0; this.aperK = 1; // (a macro moment ends with the zone: the lens is back on the route)
     if (this.camera.fov !== this.mac.fov0) { this.camera.fov = this.mac.fov0; this.camera.updateProjectionMatrix(); }
   }
@@ -278,6 +279,22 @@ export class CameraDirector {
     return best < 60 ? best : 30;
   }
 
+  // Follow one animal (or its group): uid is its encounter's. The pilot keeps it in view and matches the craft's pace to
+  // it until it is gone from view range for a few seconds, or until follow(0). The route stays the route: no steering.
+  setFollow(uid) { this.follow = uid || 0; this.lost = 0; this.evalTimer = 0; if (uid) this.watchTime = 0; }
+  _followed(cam, sigmaG, subjectsFn, Oz) {
+    const c = this.cands; c.length = 0;
+    subjectsFn(c);
+    const cur = this.subject, maxD = Math.min(70, 4 / Math.max(0.01, sigmaG));
+    let best = null, bd = 1e9;
+    for (const e of c) {
+      if (Math.floor(e.id / 1000) !== this.follow || typeof e.id !== 'number') continue;
+      const d = Math.hypot(e.x - cam.x, e.y - cam.y, e.z - Oz - cam.z) - (cur && cur.id === e.id ? 4 : 0); // (stays on one of a pod)
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best && bd < maxD ? best : null;
+  }
+
   // Pick the most interesting visible thing ahead. Returns null when nothing beats the wander.
   _choose(cam, sigmaG, subjectsFn, poisFn, s, Oz) {
     const c = this.cands; c.length = 0;
@@ -330,7 +347,7 @@ export class CameraDirector {
    * surge 0..1, subjectsFn(out), poisFn(s0, s1, out). Returns {x, y, gz} global camera position.
    */
   update(dt, time, s, Oz, sigmaG, surge, subjectsFn, poisFn) {
-    const sh = this.shape, cam = this.camera, mo = this.moment && this.moment.w > 0.002 ? this.moment : null;
+    const sh = this.shape, cam = this.camera, mo = this.moment && !this.follow && this.moment.w > 0.002 ? this.moment : null;
     const cr = this.craft, L = this.look;
     // speed along the route (main.js moves s); a jump (zone change) re-seats the craft on the route
     if (!cr.init || Math.abs(s - cr.s) > 60) this._seat(s);
@@ -429,7 +446,9 @@ export class CameraDirector {
       for (const [k, v] of this.fatigue) { if (v < 0.1) this.fatigue.delete(k); else this.fatigue.set(k, v * decay); }
       if (this.subject && this.subject.key) { const k = famKey(this.subject.key); this.fatigue.set(k, (this.fatigue.get(k) || 0) + 0.4); }
       // (a whale fall, once picked, is kept until the camera has passed its head: nothing else takes the view)
-      const pick = this._wfHold(s) ? this.subject : this._choose(cam.position, sigmaG, subjectsFn, poisFn, s, Oz);
+      let pick = this.follow ? this._followed(cam.position, sigmaG, subjectsFn, Oz) : null;
+      if (this.follow) { this.lost = pick ? 0 : this.lost + 0.4; if (this.lost > 5) this.setFollow(0); }
+      else pick = this._wfHold(s) ? this.subject : this._choose(cam.position, sigmaG, subjectsFn, poisFn, s, Oz);
       if (!pick || !this.subject || pick.id !== this.subject.id) this.watchTime = 0;
       this.subject = pick ? Object.assign(this.subject && this.subject.id === pick.id ? this.subject : {}, pick) : null;
     }
@@ -443,7 +462,7 @@ export class CameraDirector {
       }
       // a blue hole is watched until the camera is over its middle (it leaves the POI window there)
       // (a highlight, e.g. a whale or a pod at play, is followed for up to 24 s rather than dropped mid-pass)
-      if (this.watchTime > (this.subject.hole ? 60 : this.subject.wf ? 150 : this.subject.light ? LIGHT_HOLD : this.subject.interest >= 0.9 ? 24 : 14)) { this.cooldown.set(this.subject.id, 35); this.subject = null; this.watchTime = 0; }
+      if (!this.follow && this.watchTime > (this.subject.hole ? 60 : this.subject.wf ? 150 : this.subject.light ? LIGHT_HOLD : this.subject.interest >= 0.9 ? 24 : 14)) { this.cooldown.set(this.subject.id, 35); this.subject = null; this.watchTime = 0; }
     }
 
     // ---- gaze: blend the path heading with the subject direction ----
@@ -489,7 +508,8 @@ export class CameraDirector {
       const d = D.length(); D.divideScalar(d);
       const yawS = Math.atan2(F.z * D.x - F.x * D.z, F.x * D.x + F.z * D.z); // signed angle F->D about +Y
       const pitchS = Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1));
-      const w = smoothstep(0, 1.2, this.watchTime) * (e.hole || e.light ? 1 : e.wf ? wfK : 0.8 + 0.17 * this.tall) * this.curiosity;
+      const w = smoothstep(0, 1.2, this.watchTime) * (this.follow ? 1 : (e.hole || e.light ? 1 : e.wf ? wfK : 0.8 + 0.17 * this.tall) * this.curiosity);
+      if (this.follow) wfYaw = 1.9; // (a followed animal may drop back beside the craft)
       yawT = yawT * (1 - w) + clamp(yawS, -wfYaw, wfYaw) * w;
       pitchT = pitchT * (1 - w) + (e.light ? clamp(pitchS + 0.12, 0, 0.55) : clamp(pitchS, e.hole ? -0.62 : -0.5, 0.45)) * w; // (a sun shaft: up into the light)
       focusT = d;
@@ -497,6 +517,12 @@ export class CameraDirector {
       if (e.wf) { if (dS < 30) speedT = 1 - 0.6 * this.curiosity; }                                  // (whale fall: the crowd is the show)
       else if (e.interest >= 0.7 && dS < 45) speedT = 1 - 0.5 * this.curiosity;                      // linger on highlights
       else if (e.interest >= 0.5 && dS < 30) speedT = 1 - 0.25 * this.curiosity;
+    }
+    if (this.follow && this.subject) {
+      // keep pace: the animal's speed along the route, plus a pull toward holding it about 6 m ahead (big ones farther)
+      const e = this.subject, ah = (e.x - cam.position.x) * F.x + (e.y - cam.position.y) * F.y + (e.z - Oz - cam.position.z) * F.z;
+      const va = e.vx * F.x + e.vy * F.y + e.vz * F.z, want = 4.5 + Math.min(11, e.r * 2.5);
+      speedT = clamp((va + 0.3 * (ah - want)) / Math.max(0.3, this.cruise), ah > want - 2 ? 0.35 : 0, 2.4); // (never quite still while it is ahead: a group that paces the craft would stop with it)
     }
     if (mo) { // a signature moment (creatures/moments.js) takes the gaze and the pace by its weight
       const w = mo.w * this.curiosity;

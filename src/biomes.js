@@ -939,7 +939,9 @@ function ccFloor(g, x, s, ad) {
 const TH = 90; // half-width of the cross-fade between biomes (m)
 
 export class BiomeSequence {
-  constructor(seed, startKey = 'reef', startS = 0) {
+  constructor(seed, startKey = 'reef', startS = 0) { this.begin(seed, startKey, startS); }
+  // (again before anything has read it: the start screen's choice, main.js boot)
+  begin(seed, startKey, startS) {
     this.startS = startS;
     this.rng = mulberry32(seed ^ 0x9e3779b9);
     this.seed = seed;
@@ -961,6 +963,23 @@ export class BiomeSequence {
     this._push(BIOMES[startKey] ? startKey : 'reef');
     this.segs[0].camStart = startS;
     this._ahead();
+  }
+  // The next stop the viewer chose: the first zone border at least `min` metres ahead of s (the chunks and jobs nearer
+  // than that may already be built from the old order) is followed by `key`. Returns that border's distance.
+  setNext(key, s, min = 700) {
+    this._extend(s + min);
+    const i = this.segs.findIndex((g) => g.end >= s + min);
+    this.segs.length = i + 1;
+    this.recent = this.segs.slice(-5).map((g) => g.key);
+    this._push(key);
+    return { after: this.segs[i].key, metres: this.segs[i].end - s };
+  }
+  // The live zones, to come back to exactly this place later (restore: the same ids and seeds, so the same world).
+  save(s) { return { s, segs: this.snapshot() }; }
+  restore(o) {
+    this.segs = o.segs.map((g) => ({ ...g }));
+    this.recent = this.segs.slice(-5).map((g) => g.key);
+    this.rng = mulberry32((this.seed ^ 0x9e3779b9 ^ Math.imul(this.nextId + 1, 0x85ebca6b)) >>> 0);
   }
   _push(key) {
     const start = this.segs.length ? this.segs[this.segs.length - 1].end : this.startS - 200;

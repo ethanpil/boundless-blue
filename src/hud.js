@@ -14,6 +14,7 @@
 // gauges have no CSS transitions (restarting ~10 transitions per refresh cost 1-2 ms on an HD 4600 laptop).
 import { icon } from './hud/icons.js';
 import { deckHTML, depthFrac, DEPTH_ZONES, WEATHER_INFO, esc } from './hud/markup.js';
+import { Picker } from './hud/picker.js';
 import { Sonar } from './hud/sonar.js';
 import { CompassTape } from './hud/compass.js';
 
@@ -30,7 +31,7 @@ const LOOK_HINT = 'ocean.look.hinted';         // the drag-to-look hint is shown
 const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const LAMP_NEXT = { auto: 'on', on: 'off', off: 'auto' };
 // More-sheet switches (data-tog) and the app getter each one shows (inst and pin are the deck's own)
-const TOG_STATE = { labels: 'labelsOn', captions: 'captionsOn', alerts: 'alertsOn', sound: 'soundOn', wake: 'wakeLock', stats: 'statsOn', identify: 'identifyOn' };
+const TOG_STATE = { labels: 'labelsOn', captions: 'captionsOn', alerts: 'alertsOn', sound: 'soundOn', wake: 'wakeLock', stats: 'statsOn', identify: 'identifyOn', start: 'startOn' };
 const MODE_KEY = 'ocean.deck.mode';   // 'instruments' or 'simple' (the default)
 
 const store = {
@@ -62,7 +63,6 @@ export class Hud {
     this.pinned = store.get('ocean.deck.pinned') === '1';
     this.inst = store.get(MODE_KEY) === 'instruments';
     this.sheet = null; this.sheetOpener = null;
-    this.thumbsOn = false;           // zone pictures requested (on the first opening of the zone picker)
     this.lastPoke = 0; this.lastMove = 0; this.nextUI = 0; this.forceFull = true; this.nextSight = 0; this.sizeDirty = true;
     this.cost = 0;
     this.head = null;                // newest entry of app.recent already seen
@@ -122,6 +122,20 @@ export class Hud {
     this.fab.addEventListener('click', (e) => { this._dismissTag(); this.show(e.detail === 0); });
     document.body.appendChild(this.fab);
 
+    // what the pilot is doing for the viewer (following or looking for an animal, staying put), with a way to end it
+    this.pill = document.createElement('div');
+    this.pill.id = 'dk-pill';
+    this.pill.setAttribute('role', 'status');
+    this.pill.innerHTML = '<span></span><button type="button"></button>';
+    [this.pillTxt, this.pillBtn] = this.pill.children;
+    this.pillBtn.addEventListener('click', (e) => {
+      const a = this.app;
+      if (a.following || a.seeking) a.follow(0); else a.setHover(false);
+      if (e.detail) this.pillBtn.blur();
+      this.nextUI = 0; this.forceFull = true; this._pill();
+    });
+    document.body.appendChild(this.pill);
+
     // identify card, placed at the tap point
     this.tag = document.createElement('div');
     this.tag.id = 'dk-pick';
@@ -131,7 +145,10 @@ export class Hud {
     this.tagBox = this.tag.lastChild;
     // a tap on the card dismisses it at once (left alone it fades by itself); the card is not part of the view,
     // so that tap neither names what is behind it nor opens the deck (see inUI in _bind)
-    this.tagBox.addEventListener('click', () => this._dismissTag());
+    this.tagBox.addEventListener('click', (e) => {
+      if (e.target.closest('button')) { this.app.follow(this.tagUid, this.tagName); this._pill(); }
+      this._dismissTag();
+    });
     document.body.appendChild(this.tag);
 
     this.toastEl = document.createElement('div');
@@ -162,7 +179,7 @@ export class Hud {
       'sonar', 'rangev', 'ncont', 'temp', 'vis', 'light', 'lightv', 'lamp', 'lampv', 'lampled', 'cura', 'curv', 'curd',
       'pause', 'needle', 'setm', 'spd', 'kn', 'paused', 'lampq', 'snd', 'full', 'logn', 'loglist', 'qnote', 'sharest', 'shareurl',
       'fps', 'res', 'tier', 'cost', 'gpu', 'seed', 'tg-wake', 'tg-sound', 'vol', 'volv', 'volrow',
-      'ess', 'ezone', 'enext', 'eto', 'eprog', 'epause', 'esnd', 'efull', 'znow', 'znext', 'mlogn', 'mspd'];
+      'ess', 'ezone', 'enext', 'eto', 'eprog', 'epause', 'esnd', 'efull', 'znow', 'znext', 'back', 'backto', 'estay', 'mlogn', 'mspd'];
     this.R = {};
     for (const id of ids) this.R[id.replace('-', '_')] = $(id);
     this.sheets = {};
@@ -176,6 +193,8 @@ export class Hud {
     this.timeBtns = deck.querySelectorAll('[data-time]');
     this.wxBtns = deck.querySelectorAll('[data-weather]');
     this.zoneBtns = deck.querySelectorAll('[data-zone]');
+    this.modeBtns = deck.querySelectorAll('[data-dmode]');
+    this.picker = new Picker($('picker'), this.app.zones, { zone: (k, tile) => this._zone(k, tile), animal: (a) => this._dive(a.zone, a) });
     this.instTop = deck.querySelectorAll('.dk-nav, .dk-compass, .dk-time');
     this.instBar = deck.querySelectorAll('.dk-helm, .dk-quick, .dk-menu');
     this.leftPanels = deck.querySelectorAll('.dk-depth');
@@ -214,7 +233,7 @@ export class Hud {
 
   _bind() {
     const deck = this.deck;
-    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pick .dk-pb'));
+    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pill, #dk-pick .dk-pb'));
     // A tap on the view (not on the deck) names the animal or object under it, or, on open water, toggles the deck.
     // An open sheet is closed first either way. Pointer events cover mouse, touch and pen.
     // Drag to look: a press on the view that travels beyond the tap threshold turns the view instead (one finger or the
@@ -310,6 +329,7 @@ export class Hud {
       if (this.open) { this.poke(); this.nextUI = 0; this.forceFull = true; }
     });
     addEventListener('mousemove', () => { this.lastMove = performance.now(); }, { passive: true }); // (the cursor is back: so is the button)
+    addEventListener('popstate', () => this._popped());
     addEventListener('resize', () => { this.sizeDirty = true; });
     document.addEventListener('fullscreenchange', () => { this.nextUI = 0; this.forceFull = true; });
   }
@@ -390,26 +410,10 @@ export class Hud {
     if (name === 'log') { this.logDirty = true; this._renderLog(); }
     if (name === 'zones') {
       this._arm(null);
-      if (!this.thumbsOn) {   // first opening: fetch the zone pictures (a tile without one keeps its gradient)
-        this.thumbsOn = true;
-        for (const im of el.querySelectorAll('img.dk-zi')) {
-          im.addEventListener('load', () => im.classList.add('ok'), { once: true });
-          im.addEventListener('error', () => im.remove(), { once: true });
-          im.src = im.dataset.src;
-        }
-      }
-      // mark the current zone now and, if it is below the fold (the list is long on a phone), scroll its group
-      // to the top (or the zone itself, under its sticky group heading, if the group is taller than the view)
-      this._refreshSheet(this.app.info());
-      const cur = el.querySelector('.dk-zt.cur'), sb = el.querySelector('.dk-sh-b');
-      if (cur && sb) {
-        sb.scrollTop = 0;
-        const top = sb.getBoundingClientRect().top, c = cur.getBoundingClientRect();
-        if (c.bottom > top + sb.clientHeight) {
-          const sec = cur.closest('.dk-zsec'), st = sec ? sec.getBoundingClientRect().top - top : c.top - top;
-          sb.scrollTop = c.bottom - top - st <= sb.clientHeight ? st : c.top - top - 48;
-        }
-      }
+      this.picker.loadThumbs();   // first opening: fetch the zone pictures (a tile without one keeps its gradient)
+      this.picker.input.value = ''; this.picker.mood = ''; this.picker.filter();
+      this._refreshSheet(this.app.info());               // mark the current zone now
+      el.querySelector('.dk-sh-b').scrollTop = 0;         // (search and moods come first)
     }
     this.nextUI = 0; this.forceFull = true;
     this.poke();
@@ -437,7 +441,9 @@ export class Hud {
     if (!kb) b.blur();               // pointer use: keep Space for pause, not for re-pressing this button
     if (ds.sheet) this.openSheet(ds.sheet, b, kb);
     else if ('close' in ds) this.closeSheet(true);
-    else if (ds.zone) this._zone(ds.zone, b);
+    else if (ds.go) this._dive(ds.go);
+    else if (ds.then) this._then(ds.then);
+    else if (ds.dmode) a.setMode(ds.dmode);
     else if (ds.time) a.setTime(ds.time);
     else if (ds.weather) a.setWeather(ds.weather);
     else if (ds.lamp) a.setLamp(ds.lamp);
@@ -448,6 +454,8 @@ export class Hud {
     else if (ds.act) {
       switch (ds.act) {     // shared by the essentials bar, the cockpit and the sheets
         case 'next': this.nextZone(); this.closeSheet(false); break;
+        case 'back': this.goBack(); break;
+        case 'stay': a.setHover(!a.hovering); this._pill(); break;
         case 'skiptime': a.skipTime(); break;
         case 'nextwx': a.nextWeather(); break;
         case 'pause': a.togglePause(); break;
@@ -479,6 +487,7 @@ export class Hud {
     else if (k === 'stats') a.toggleStats();
     else if (k === 'wake') a.setWakeLock(!a.wakeLock);
     else if (k === 'sound') a.setSound(!a.soundOn);
+    else if (k === 'start') a.setStart(!a.startOn);
     else if (k === 'identify') { a.setIdentify(!a.identifyOn); if (!a.identifyOn) this._dismissTag(); }
     else if (k === 'alerts') {
       a.setAlerts(!a.alertsOn);
@@ -489,14 +498,42 @@ export class Hud {
     this.armed = key;
     for (const z of this.zoneBtns) flag(z, 'armed', z.dataset.zone === key);
   }
-  _zone(key, b) {
-    if (this.armed !== key) { this._arm(key); return; }
+  // The first tap on a zone offers "Dive now" and "Next stop"; a second tap dives.
+  _zone(key) { if (this.armed !== key) this._arm(key); else this._dive(key); }
+  // Dive into a zone, now. seek: an animal to find there ({ key, name, night }, hud/picker.js).
+  _dive(key, seek = null) {
     const z = this.app.zones.find((q) => q.key === key);
     if (!z || this.busy || this.app.jumping) return;     // double tap while a jump runs
-    b.classList.add('go');
     this._progress(0);
-    this._rebuild(z.label, z.subtitle || '', (p) => this.app.jumpTo(key, p))
-      .then(() => { b.classList.remove('go'); this._arm(null); });
+    this._rebuild(z.label, seek ? 'looking for: ' + seek.name : z.subtitle || '', (p) => this.app.jumpTo(key, p, undefined, seek)).then(() => this._arm(null));
+  }
+  // Make a zone the next stop: the dive glides into it when this stretch ends.
+  _then(key) {
+    const z = this.app.zones.find((q) => q.key === key), r = z && this.app.setNextZone(key);
+    this._arm(null);
+    if (!r) return;
+    const here = r.after === this.app.info().zoneKey, d = Math.round(r.metres / 50) * 50;
+    this.closeSheet(false);
+    this.tq.unshift({ kind: 'plan', name: z.label, fact: here ? `in about ${d} m` : `after ${this.app.zones.find((q) => q.key === r.after).label}` });
+    this.toastUntil = 0;
+  }
+  // Back to where the last jump left from. Through the browser's history (each jump added an entry), so its own Back
+  // button and this one stay in step: `popstate` does the work.
+  goBack() { if (!this.busy && !this.app.jumping && this.app.backTo) history.back(); }
+  _popped() {
+    const a = this.app, name = a.backTo;
+    if (!name) return;
+    if (this.busy || a.jumping) { history.pushState({ dive: 1 }, ''); return; }   // (mid-jump: not now; keep the entry)
+    const z = a.zones.find((q) => q.label === name);
+    this._progress(0);
+    this._rebuild(name, z ? z.subtitle || '' : '', (p) => a.goBack(p));
+  }
+  _pill() {
+    const a = this.app, f = a.following, q = a.seeking;
+    const t = f ? 'Following: ' + f : q ? 'Looking for: ' + q : a.hovering ? 'Staying here' : '';
+    if (t) { txt(this.pillTxt, t); txt(this.pillBtn, a.hovering && !f && !q ? 'Move on' : 'Stop'); }
+    flag(this.pill, 'on', !!t && !this.busy);
+    
   }
   // Next zone (button and N key): skips ahead under the same cover as a zone jump, so the half-built
   // zone is never on screen.
@@ -530,8 +567,10 @@ export class Hud {
     let r = null;
     try { r = this.app.pick(x, y, false); } catch (e) { console.error(e); }
     if (!r) return false;
-    const el = this.tag, box = this.tagBox;
-    box.innerHTML = `<b>${esc(r.name)}</b>${r.fact ? `<small>${esc(r.fact)}</small>` : ''}<span class="dk-k">${Math.round(r.dist)} m away</span>`;
+    const el = this.tag, box = this.tagBox, can = r.kind === 'animal' && r.uid;
+    this.tagUid = r.uid; this.tagName = r.name;
+    box.innerHTML = `<b>${esc(r.name)}</b>${r.fact ? `<small>${esc(r.fact)}</small>` : ''}<span class="dk-k">${Math.round(r.dist)} m away</span>`
+      + (can ? `<button type="button" class="dk-fol">${icon('follow')}Follow</button>` : '');
     // above the tap point (below it near the top edge), kept inside the view
     const W = innerWidth, H = innerHeight, m = 10, w = box.offsetWidth, h = box.offsetHeight;
     const bx = Math.max(m, Math.min(x - w / 2, W - m - w));
@@ -542,7 +581,7 @@ export class Hud {
     el.classList.remove('cut');
     el.classList.add('on');
     clearTimeout(this.tagT);
-    this.tagT = setTimeout(() => el.classList.remove('on'), PICK_MS);
+    this.tagT = setTimeout(() => el.classList.remove('on'), PICK_MS + (can ? 2000 : 0));
     return true;
   }
   // the viewer tapped the identify card: hide it now, without the fade
@@ -614,7 +653,7 @@ export class Hud {
     let html;
     if (i < this.tq.length) {
       const q = this.tq.splice(i, 1)[0];
-      html = this._toastHTML(q.kind, q.kind === 'rare' ? 'Rare encounter' : q.kind === 'zone' ? 'Entering' : 'Dive log', q.name, q.fact);
+      html = this._toastHTML(q.kind, q.kind === 'rare' ? 'Rare encounter' : q.kind === 'zone' ? 'Entering' : q.kind === 'plan' ? 'Next stop' : 'Dive log', q.name, q.fact);
     } else if (this.tq.length > 2) {
       let names = '';
       for (let k = 0; k < Math.min(3, this.tq.length); k++) names += (k ? ' · ' : '') + this.tq[k].name;
@@ -631,7 +670,7 @@ export class Hud {
   _toastHTML(kind, title, name, fact, multi = false) {
     const n = this.app.sightings ? this.app.sightings.size : 0;
     const f = fact.length > 120 ? fact.slice(0, 117).replace(/\s+\S*$/, '') + '…' : fact;
-    const ic = { rare: 'star', new: 'fish', note: 'log', zone: 'zones' }[kind] || 'fish';
+    const ic = { rare: 'star', new: 'fish', note: 'log', zone: 'zones', plan: 'nextzone' }[kind] || 'fish';
     const head = kind === 'new' || kind === 'rare' ? `${title} · ${n} seen` : title;
     return `<span class="dk-tic ${kind}">${icon(ic)}</span><span class="dk-tb${multi ? ' multi' : ''}"><span class="dk-k">${esc(head)}</span>`
       + `<b>${esc(name)}</b>${f ? `<small>${esc(f)}</small>` : ''}</span>`;
@@ -660,6 +699,7 @@ export class Hud {
     const now = performance.now();
     if (now >= this.nextSight) { this.nextSight = now + 1000; this._checkSightings(); if (this.sheet === 'log') this._renderLog(); }
     this._toastTick(now);
+    if (now >= (this.nextPill || 0)) { this.nextPill = now + 300; this._pill(); }
     if (!this.open) { flag(this.fab, 'dim', now - Math.max(this.lastPoke, this.lastMove, this.born + 8000) > 12000); return; }
     const idle = this.sheet ? IDLE_SHEET_MS : IDLE_MS;
     if (!this.pinned && now - this.lastPoke > idle && !this.deck.contains(document.activeElement)) { this.hide(); return; }
@@ -808,6 +848,7 @@ export class Hud {
       fu.innerHTML = icon(fs ? 'exitfull' : 'full') + '<span>Fullscreen</span>';
       pressed(fu, fs);
     }
+    if (!inst) pressed(R.estay, a.hovering);
     if (inst) {
       const lm = a.lampMode;
       if (g.lamp !== lm) {
@@ -828,7 +869,8 @@ export class Hud {
           if (c !== (z.getAttribute('aria-current') === 'true')) { if (c) z.setAttribute('aria-current', 'true'); else z.removeAttribute('aria-current'); }
         }
         txt(R.znow, o.zone);
-        txt(R.znext, 'next: ' + o.nextZone);
+        txt(R.znext, 'to ' + o.nextZone);
+        R.back.hidden = !a.backTo; txt(R.backto, a.backTo ? 'to ' + a.backTo : '');
         break;
       case 'time': {
         const cur = o.timeLabel === 'midday' ? 'day' : o.timeLabel;
@@ -854,6 +896,7 @@ export class Hud {
           : !a.wakeLock ? 'off: the screen may dim'
           : a.wakeLockActive ? 'active: the screen stays on' : 'waiting: tap the view to activate');
         flag(R.tg_wake, 'ok', supported && a.wakeLock && a.wakeLockActive);
+        for (const b of this.modeBtns) pressed(b, b.dataset.dmode === a.mode);
         for (const b of this.lampBtns) pressed(b, b.dataset.lamp === a.lampMode);
         for (const b of this.camBtns) pressed(b, (b.dataset.cam === '1') === (a.curiosity >= 0.5));
         for (const b of this.lookBtns) pressed(b, b.dataset.look === a.lookMode);
