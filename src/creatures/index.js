@@ -138,7 +138,7 @@ export class Creatures {
         if (e.inspect >= 0 && e.inspect < e.n) { // the one that comes over to look at the camera is worth a look back
           const i = e.inspect, i3 = i * 3;
           if (h3(P[i3] - cp.x, P[i3 + 1] - cp.y, az + P[i3 + 2] - Oz - cp.z) < Math.max(3.5, e.SZ[i] * 14)) { out.push({ id: e.uid * 1000 + Math.min(i, 998), key: e.sp.key, x: P[i3], y: P[i3 + 1], z: az + P[i3 + 2],
-            vx: V[i3], vy: V[i3 + 1], vz: V[i3 + 2], r: e.SZ[i] * 0.5, interest: 0.8, near: true }); continue; }
+            vx: V[i3], vy: V[i3 + 1], vz: V[i3 + 2], r: e.SZ[i] * 0.5, interest: 0.8, grp: b, grpZ: z }); continue; }
         }
         if (e.n <= 16 || (LOOSE.has(e.kind) && b.r > 3 && e.dist < b.r + 6)) { // a small or scattered group: one of its members (the middle of the group is often empty water)
           let i = e.watchI | 0, i3 = i * 3;
@@ -152,7 +152,7 @@ export class Creatures {
           for (let j = 0; j < e.n; j += st) { const v = q(j); if (v < bq) { bq = v; i = j; } }
           if (bq < 900) {
             e.watchI = i; i3 = i * 3;
-            out.push({ id: e.uid * 1000 + Math.min(i, 998), key: e.sp.key, x: P[i3], y: P[i3 + 1], z: az + P[i3 + 2], vx: V[i3], vy: V[i3 + 1], vz: V[i3 + 2], r: e.SZ[i] * 0.5, interest: Math.max(it, 0.35), near: true });
+            out.push({ id: e.uid * 1000 + Math.min(i, 998), key: e.sp.key, x: P[i3], y: P[i3 + 1], z: az + P[i3 + 2], vx: V[i3], vy: V[i3 + 1], vz: V[i3 + 2], r: e.SZ[i] * 0.5, interest: Math.max(it, 0.35), grp: b, grpZ: z }); // (grp: the whole group's sphere, for taps)
             continue;
           }
         }

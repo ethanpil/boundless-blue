@@ -1977,7 +1977,8 @@ export class Encounter {
     if (bi < 0) return false;
     const s = -(P[bi * 3 + 2] + az), side = P[bi * 3] >= sh.pathX(s) ? 1 : -1;
     this.inspect = bi; this.inspT = 16;
-    this.inspX = side * Math.max(clamp(0.8 + this.SZ[bi] * 3.2, 1.1, 3) + this.rng() * 0.6, this.hardR + 0.15); // (small fish closer) this.inspY = this.rng() * 0.9 - 0.6;
+    this.inspX = side * Math.max(clamp(0.8 + this.SZ[bi] * 3.2, 1.1, 3) + this.rng() * 0.6, this.hardR + 0.15); // (small fish closer)
+    this.inspY = this.rng() * 0.9 - 0.6;
     return true;
   }
 

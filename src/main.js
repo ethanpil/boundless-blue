@@ -717,7 +717,8 @@ function pickAt(cx, cy, loose = true) {
   // a loose group, and all of the view when the camera is inside a school's sphere, opens the controls.)
   let gt = 120, g = null;
   for (const e of _pickSubj) {
-    if (e.id % 1000 !== 999) continue;   // groups only: single animals were ray-tested above
+    if (e.grp) { e.x = e.grp.x; e.y = e.grp.y; e.z = e.grpZ; e.r = Math.min(e.grp.r * 0.6, 12); } // (one member stands for its group)
+    else if (e.id % 1000 !== 999) continue;   // groups only: single animals were ray-tested above
     const px = e.x - o.x, py = e.y - o.y, pz = e.z - Oz - o.z, t = px * d.x + py * d.y + pz * d.z;
     const gr = loose ? e.r : Math.min(e.r * 0.6, t * 0.12);
     if (t > 0 && t < gt && px * px + py * py + pz * pz - t * t < gr * gr) { gt = t; g = e; }
