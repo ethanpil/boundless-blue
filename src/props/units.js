@@ -53,6 +53,9 @@ export function* each(list, f) {
   return out;
 }
 export const ready = (zone) => usesOf(zone).every((n) => { const u = LIST.get(n); return !u || u.done; });
+// The segments whose scenery a chunk may hold: a zone starts to show in the cross-fade before its own segment begins
+// (90 m, TH in biomes.js), and layouts look a little past their chunk.
+export const zonesNear = (seq, s0, s1) => seq.segmentsBetween(s0 - 125, s1 + 125);
 // Finish the units of these zones (segments or keys), yielding the fraction done between steps.
 export function* need(zones) {
   for (const z of zones) {

@@ -9,7 +9,7 @@ import { applyWater, U, waterQuality } from './water.js';
 import { mulberry32 } from './noise.js';
 import { obstacles } from './obstacles.js';
 import { PRESETS } from './quality.js';
-import { need, ahead } from './props/units.js';
+import { need, ahead, zonesNear } from './props/units.js';
 import { CHUNK, DX, NZ, NO_CEIL, rowS, chunkData, skyData } from './worker/terrain_gen.js';
 
 export { CHUNK };
@@ -472,7 +472,7 @@ export class Terrain {
     this.chunks.set(idx, chunk);
     // props
     const ctx = this._ctx(chunk, d.x0, d.x0 + (d.NX - 1) * DX);
-    yield* need(ctx.segments); // the templates of its zones (props/units.js)
+    yield* need(zonesNear(this.seq, chunk.s0, chunk.s0 + CHUNK)); // the templates of its zones (props/units.js)
     if (this.chunks.get(idx) !== chunk) return;
     for (let k = 0; k < this.populators.length; k++) {
       const pop = this.populators[k];

@@ -18,15 +18,19 @@ if (child) {
   for (const k of ['', 2, 3, 4, 5, 6, 7, 8]) (await import(SRC + 'props/newbiomes' + k + '.js'))['registerNewBiomeProps' + k](term, env);
   (await import(SRC + 'props/farfield.js')).registerFarField(term, env);
   units.unitsDone();
+  console.error = (...a) => { out.push('ERROR ' + a.map((x) => x?.stack || x).join(' ').slice(0, 300)); }; // (stages catch their own errors)
   const out = [], hash = (h, a) => { for (let i = 0; i < a.length; i++) h = Math.imul(h ^ (typeof a[i] === 'number' ? Math.round(a[i] * 1e3) : 7), 16777619) >>> 0; return h; };
-  const first = Math.ceil(g.start / 64) + 2;
-  for (let idx = first; idx < first + +n && (idx + 1) * 64 < g.end; idx++) {
+  const first = Math.ceil(g.start / 64) + 2, idxs = [];
+  for (let idx = first; idx < first + +n && (idx + 1) * 64 < g.end; idx++) idxs.push(idx);
+  seq.weights(g.end - 1); // (and the two chunks before and after the border with the next zone, where both show)
+  for (let k = -2; k < 2; k++) { const idx = Math.floor(g.end / 64) + k; if (!idxs.includes(idx)) idxs.push(idx); }
+  for (const idx of idxs) {
     const s0 = idx * 64, xMin = Math.floor((shape.pathX(s0 + 32) - 165) / 1.5) * 1.5, extra = [];
     const ctx = { s0, s1: s0 + 64, xMin, xMax: xMin + 330, rng: mulberry32((idx * 2654435761) ^ seq.seed), group: {}, tier, surfaceY: 0,
       floorAt: (x, s) => shape.floorExact(x, s), floorNormal: (x, s) => shape.floorNormal(x, s), ceilingAt: (x, s) => shape.ceilingExact(x, s),
       pathX: (s) => shape.pathX(s), pathY: (s) => shape.pathY(s), weights: (s) => seq.weights(s), weightOf: (s, k) => seq.weightOf(s, k),
       segments: seq.segmentsBetween(s0, s0 + 64), addObstacle: (...a) => extra.push(...a), addLabel: (...a) => extra.push(a[0].length, ...a.slice(1, 4)), addPOI: (...a) => extra.push(...a.slice(1, 5)) };
-    units.drainUnits(ctx.segments);
+    units.drainUnits(units.zonesNear(seq, s0, s0 + 64));
     term.populators.forEach((p, i) => {
       let r; try { r = p(ctx); } catch (e) { out.push(`${idx}/${i} ERROR ${e.message}`); return; }
       if (!r) return;
