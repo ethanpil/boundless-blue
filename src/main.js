@@ -172,7 +172,7 @@ function rebase(globalZ) {
 // ---------- camera ----------
 // Metres into its zone's start at which a dive opens, where the first set piece lies further off: it is then 25-40 m
 // ahead in the first picture. (The set pieces are placed from camStart, the sequence's own start.)
-const OPEN_AT = { whalefall: 46, wreck: 24, bluehole: 45, coldcoral: 25, brinepool: 20, ctpass: 32, rockyreef: 28, rigreef: 12, galapagos: 8, hadal: 12, lostcity: 44, dolphinbay: 8, parrotreef: 10 };
+const OPEN_AT = { whalefall: 46, wreck: 24, bluehole: 45, coldcoral: 25, brinepool: 20, ctpass: 32, rockyreef: 28, rigreef: 12, galapagos: 8, hadal: 12, lostcity: 44, dolphinbay: 8, parrotreef: 10, butterflylagoon: 10 };
 const openAt = (key) => (BENCH ? 0 : OPEN_AT[key] || 0);
 let s = START_S + (num('start') ?? openAt(START_KEY)), sBegan = s;
 let jumpDist = 0;   // travel offset added by in-place zone jumps (s restarts elsewhere), for the trip distance

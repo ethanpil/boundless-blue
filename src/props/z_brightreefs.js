@@ -2,6 +2,7 @@
 // communities, colours, cover and showpieces. A colony kind's colours can be replaced per community (tints), written as
 // the corals look in air, like every reef palette: reef.js grades them for the water.
 //   parrotreef   candy-coloured branching corals packed on low spurs, anemones along the route
+//   butterflylagoon  staghorn thickets in lilac, blue and gold and tiers of table coral, between lanes of white sand
 //   dolphinbay   islands of small coral heads on white sand (zones/dolphinbay.js bayPatch), sand-flat life between them
 import { Batch, Builder, TAU, presence, budgetK, tierK, floorSampler, staged, poi } from './core.js';
 import { MAT } from './materials.js';
@@ -11,6 +12,7 @@ import { sandSpecs } from './sandflat.js';
 import { mulberry32 } from '../noise.js';
 import { statWrap } from './nb_common.js';
 import { bayPatch } from '../zones/dolphinbay.js';
+import { lagoonGarden } from '../zones/butterflylagoon.js';
 
 // ---------------------------------------------------------------- Dolphin Playground
 const BAY = {
@@ -28,19 +30,19 @@ const BAY = {
   ],
 };
 // what lies on the open sand: shells, sand dollars, stars, cucumbers, sprigs of grass; garden-eel burrows
-function layoutBaySand(ctx) {
-  if (presence(ctx, 'dolphinbay') <= 0) return null;
-  const S = sandSpecs(), rng = mulberry32((ctx.s0 * 2654435761) ^ 0x7d3), fs = floorSampler(ctx), bk = budgetK(ctx, 'dolphinbay'), tk = tierK(ctx);
+const layoutSand = (key) => (ctx) => {
+  if (presence(ctx, key) <= 0) return null;
+  const S = sandSpecs(), rng = mulberry32((ctx.s0 * 2654435761) ^ 0x7d3), fs = floorSampler(ctx), bk = budgetK(ctx, key), tk = tierK(ctx);
   const st = new Batch(MAT.static, 46000 * bk * tk, 'near'), sw = new Batch(MAT.sway, 12000 * bk * tk, 'near');
-  const more = microSteps(ctx, fs, st, rng, 'dolphinbay', S.micro.filter((e) => e.spec !== S.algae), 230, 30, 20), nextP = clusterer(ctx, rng, 0, 26, 1.2);
+  const more = microSteps(ctx, fs, st, rng, key, S.micro.filter((e) => e.spec !== S.algae), 230, 30, 20), nextP = clusterer(ctx, rng, 0, 26, 1.2);
   more.push(...steps(Math.round(70 * tk), 24, () => {
     const p = nextP();
-    if (!p || rng() > ctx.weightOf(p.s, 'dolphinbay') * 0.6) return;
+    if (!p || rng() > ctx.weightOf(p.s, key) * 0.6) return;
     const e = pickW(rng, S.soft);
     putFloor(ctx, fs, sw, e.spec, p.x, p.s, rng, 0.9);
   }));
   return { batches: [st, sw], more };
-}
+};
 
 // the reef's framework (knolls and pavement) takes a zone's own soft tints too, so the ground is not all one brown
 const pastel = (pal) => { const t = tintFrom(pal, 0.08), o = { knollLo: t, pave: t }; for (const f of ['branchy', 'plating', 'massive', 'mixed']) o['knoll_' + f] = t; return o; };
@@ -61,12 +63,12 @@ function cushion(seed) {
 }
 const CUSH = []; // (made one per step, by the first chunk that needs them)
 // pal: colours; per: patches per chunk at full budget; reach: metres to the sides
-const layoutCushions = (key, seed, pal, per, reach, thr = -9) => (ctx) => {
+const layoutCushions = (key, seed, pal, per, reach, thr = -9, cover = null) => (ctx) => {
   if (presence(ctx, key) <= 0) return null;
   const rng = mulberry32((ctx.s0 * 2654435761) ^ seed), fs = floorSampler(ctx), tk = tierK(ctx), C = CUSH, st = new Batch(MAT.static, 90000 * budgetK(ctx, key) * tk, 'mid');
   const more = steps(Math.round(per * tk), 2, () => {
     const s0 = ctx.s0 + rng() * 64, x0 = ctx.pathX(s0) + (rng() < 0.5 ? -1 : 1) * reach * Math.pow(rng(), 1.3), n = 4 + Math.floor(rng() * 7), c = pal[Math.floor(rng() * pal.length)], tpl = C[Math.floor(rng() * C.length)], R = 0.5 + 0.8 * rng(), big = 0.7 + 0.7 * rng();
-    if (rng() > ctx.weightOf(s0, key) || spurs(x0, s0) < thr) return;
+    if (rng() > ctx.weightOf(s0, key) || spurs(x0, s0) < thr || (cover && rng() > cover(x0, s0))) return;
     const spec = { tpl, scale: [0.3, 0.8], follow: 0.75, embed: true, tint: reefTint([c], 0.1) };
     for (let k = 0; k < n; k++) { const a = rng() * TAU, r = R * Math.sqrt(rng()); putFloor(ctx, fs, st, spec, x0 + Math.cos(a) * r, s0 + Math.sin(a) * r, rng, big); }
   });
@@ -112,14 +114,36 @@ const layoutHosts = (key, seed) => (ctx) => {
   return { batches: [sw], more };
 };
 
-const ZS = [BAY, PARROT];
+// ---------------------------------------------------------------- Butterflyfish Lagoon
+const LAGOON = [[0.72, 0.6, 1.1], [0.5, 0.74, 1.12], [1.08, 0.82, 0.4], [1.05, 0.62, 0.72], [0.96, 0.92, 0.7]];
+const lagoon = { stag: reefTint(LAGOON, 0.14), elkhorn: reefTint([[1.08, 0.8, 0.4], [1.02, 0.9, 0.62]], 0.12), finger: reefTint(LAGOON, 0.14), plateC: reefTint([[1.0, 0.78, 0.44], [0.72, 0.68, 1.05], [0.7, 0.95, 0.6]], 0.14),
+  table: reefTint([[1.02, 0.82, 0.5], [0.76, 0.7, 1.08], [0.62, 0.86, 1.0], [0.98, 0.66, 0.7]], 0.12), brain: reefTint([[1.02, 0.86, 0.5], [0.8, 0.95, 0.5]], 0.12),
+  ...pastel([[1.1, 1.02, 0.86], [0.92, 0.92, 1.3], [0.86, 1.1, 1.06], [1.12, 0.86, 1.0]]) };
+const LAG = {
+  key: 'butterflylagoon', thr: -9, arches: false, rows: 1.15, shows: ['tables', 'tables', 'bommie', 'fans'],
+  cover: (x, s) => lagoonGarden(x, s),
+  comms: [
+    { name: 'staghorn lagoon', w: { stag: 7, table: 2, elkhorn: 2 }, rows: 1.15, tint: [1.03, 1.0, 1.0], kn: { branchy: 4, mixed: 1 }, tints: lagoon },
+    { name: 'table terraces', w: { table: 6, stag: 3, plateC: 2 }, rows: 1.1, tint: [1.03, 1.0, 0.98], kn: { plating: 3, branchy: 1 }, tints: lagoon },
+    { name: 'lagoon garden', w: { stag: 3, soft: 3, brain: 2, anem: 2, fan: 1.5 }, rows: 1.05, tint: [1.03, 0.99, 1.0], kn: { mixed: 2, massive: 1 }, tints: lagoon },
+  ],
+  patches: [
+    { name: 'thicket', w: { stag: 6, finger: 1.5 }, kn: { branchy: 4 } },
+    { name: 'tables', w: { table: 5, plateC: 2 }, kn: { plating: 4 } },
+    { name: 'heads', w: { brain: 3, boulder: 2, anem: 2 }, kn: { massive: 4 }, rows: 1.2 },
+  ],
+};
+
+const ZS = [BAY, PARROT, LAG];
 const addStaged = (terrain, name, layout, n) => staged(layout, n).forEach((p, i) => terrain.populators.push(statWrap(name + i, p)));
 export function register(terrain) {
   for (const Z of ZS) {
     addStaged(terrain, Z.key, (ctx) => layoutReefKind(Z, ctx), 96);
     addStaged(terrain, Z.key + 'M', (ctx) => layoutReefMicroKind(Z, ctx), 40);
   }
-  addStaged(terrain, 'dolphinbayS', layoutBaySand, 48);
+  addStaged(terrain, 'dolphinbayS', layoutSand('dolphinbay'), 48);
+  addStaged(terrain, 'butterflylagoonS', layoutSand('butterflylagoon'), 48);
+  addStaged(terrain, 'butterflylagoonC', layoutCushions('butterflylagoon', 0x91d, LAGOON, 60, 10, -9, lagoonGarden), 48);
   addStaged(terrain, 'parrotreefA', layoutHosts('parrotreef', 0x3b1), 12);
   addStaged(terrain, 'parrotreefC', layoutCushions('parrotreef', 0x5e3, CANDY, 78, 9, -0.6), 48);
 }

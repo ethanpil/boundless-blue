@@ -178,3 +178,6 @@ from general knowledge; no page has been opened for any of these, so none is sho
 | `mobulaLeap` | Devil rays leap from the water and land flat with a loud slap; nobody knows for certain why. | none yet |
 | `bumphead` | Male bumphead parrotfish ram each other head-on, and the crack can be heard underwater. | none yet |
 | `ppConvict` | Convict tangs graze in swarms that overwhelm the damselfish guarding their patches of algae. | none yet |
+| `blGolden` | Golden butterflyfish live only in the Red Sea and the Gulf of Aden, often resting under table corals by day. | none yet |
+| `blPyramid` | Pyramid butterflyfish feed on plankton in open water above the reef, in schools of hundreds. | none yet |
+| `blBlacktip` | Blacktip reef sharks live in water so shallow that their dorsal fins break the surface. | none yet |

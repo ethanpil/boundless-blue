@@ -200,7 +200,7 @@ const OPENING = {
   polar: { S: ['leopardSeal', 'weddellSeal'], N: ['beluga', 'narwhal'] }, iceedge: ['beluga', 'harpSeal', 'ringedSeal'],
   abyss: ['siphonophore', 'atolla', 'vampireSquid'], vents: ['siphonophore', 'chimaera'], deepplain: ['dumbo', 'chimaera'], hadal: ['snailfish'],
   brinepool: ['chimaera', 'vampireSquid'], lostcity: ['wreckfish'],
-  dolphinbay: ['spinner'], mobulas: ['mobulaPair'], parrotreef: ['napoleon', 'greenTurtle'],
+  dolphinbay: ['spinner'], mobulas: ['mobulaPair'], parrotreef: ['napoleon', 'greenTurtle'], butterflylagoon: ['greenTurtle', 'eagleRay'],
 };
 // activity by time of day: diurnal fish thin out after dark, nocturnal ones only come out at night
 export const dielW = (k, night) => { const d = DIEL[k] ?? (k.startsWith('proc:') ? 'day' : null); return d === 'day' ? 1 - 0.75 * night : d === 'sun' ? Math.max(0, 1 - 2.5 * night) : d === 'night' ? night : 1; }; // ('sun': gone after dark)

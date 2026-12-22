@@ -208,6 +208,12 @@ export class Stage {
     return e;
   }
 
+  // the fish of group e flee this point during the next update (a predator's snout, flank, tail: call it for each, every tick)
+  threat(e, x, y, z) {
+    if (!e.threatsNext) { e.threatsNext = new Float32Array(24); e.threats = new Float32Array(24); e.nThreatNext = 0; }
+    if (e.nThreatNext < 8) { const k = e.nThreatNext++ * 3; e.threatsNext[k] = x; e.threatsNext[k + 1] = y; e.threatsNext[k + 2] = z - e.anchorZ; }
+  }
+
   // ---- leaping
   // An act's tick: the actors cruise abreast ahead of the lens (lanes a.dx, a.dy, a.ds round A.S); one after the other
   // they turn in, charge at the surface, leave it, and fall back in where the camera is looking. A takes: S, vb, next,
