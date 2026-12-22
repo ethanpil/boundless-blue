@@ -206,6 +206,8 @@ const PL = planned(function* (ctx) {
   return out;
 });
 const plan = (ctx) => PL.get(ctx);
+// is there room for something of radius r between the anemones, rocks and corals? (later layers ask)
+export const anemoneFree = (ctx, x, s, r) => PL.get(ctx).sp.free(x, s, r);
 export function layoutAnP(ctx) { return presence(ctx, KEY) > 0 ? PL.stage(ctx) : null; }
 // a point in patch Pt (irregular outline, denser toward the middle); o.d = relative distance from the centre
 function inPatch(Pt, rng, o) {

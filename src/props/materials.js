@@ -300,7 +300,8 @@ if (pMode > 0.5 && pMode < 1.5) {
   float ik = nrIndex(vWPos.xz);
   vec4 i1 = nrTri(vWPos, pW, 2.0, ik), i2 = nrTri(vWPos, pW, 8.0, ik + 2.0);
   // stress cracks (thin, pale), old clear ice that lets the deep blue through, a frosted rind
-  float icC = smoothstep(0.03, 0.0, abs(i2.b - 0.5)) + 0.7 * smoothstep(0.022, 0.0, abs(i1.g - 0.5)), icO = smoothstep(0.4, 0.62, i2.r);
+  // (each crack layer goes before its lines are thinner than a pixel or two: averaged noise is 0.5, the crack value)
+  float icP = length(fwidth(vWPos)), icC = (1.0 - smoothstep(0.0, 0.03, abs(i2.b - 0.5))) * (1.0 - smoothstep(0.03, 0.1, icP)) + 0.7 * (1.0 - smoothstep(0.0, 0.022, abs(i1.g - 0.5))) * (1.0 - smoothstep(0.008, 0.028, icP)), icO = smoothstep(0.4, 0.62, i2.r);
   diffuseColor.rgb *= (0.8 + 0.4 * i2.g) * mix(vec3(1.0), vec3(0.42, 0.72, 0.9), icO * 0.75);
   diffuseColor.rgb += 0.3 * icC;
   pIce = (1.0 - 0.6 * icO) * (0.6 + 0.8 * i1.b) + 0.9 * icC;

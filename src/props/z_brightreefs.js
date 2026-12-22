@@ -14,6 +14,7 @@ import { statWrap } from './nb_common.js';
 import { bayPatch } from '../zones/dolphinbay.js';
 import { lagoonGarden } from '../zones/butterflylagoon.js';
 import { passCover, passHalf } from '../zones/grouperpass.js';
+import { anemoneFree } from './nb3_anemone.js';
 
 // ---------------------------------------------------------------- Dolphin Playground
 const BAY = {
@@ -48,7 +49,7 @@ const layoutSand = (key) => (ctx) => {
 // the reef's framework (knolls and pavement) takes a zone's own soft tints too, so the ground is not all one brown
 const pastel = (pal) => { const t = tintFrom(pal, 0.08), o = { knollLo: t, pave: t }; for (const f of ['branchy', 'plating', 'massive', 'mixed']) o['knoll_' + f] = t; return o; };
 
-// ---- cushions: palm-sized to bucket-sized branching corals (cauliflower corals, young staghorns), pale at the tips,
+// ---- cushions (free: a test for room among another layer's things): palm-sized to bucket-sized branching corals (cauliflower corals, young staghorns), pale at the tips,
 // growing in patches of one colour all over the reef beside the route
 function cushion(seed) {
   const b = new Builder(), rng = mulberry32(seed * 977 + 5), n = 15 + Math.floor(rng() * 7), W = 0.4 + 0.12 * rng(), H = 0.42 + 0.2 * rng(), fat = 0.8 + 0.5 * rng();
@@ -64,14 +65,14 @@ function cushion(seed) {
 }
 const CUSH = []; // (made one per step, by the first chunk that needs them)
 // pal: colours; per: patches per chunk at full budget; reach: metres to the sides
-const layoutCushions = (key, seed, pal, per, reach, thr = -9, cover = null) => (ctx) => {
+const layoutCushions = (key, seed, pal, per, reach, thr = -9, cover = null, free = null) => (ctx) => {
   if (presence(ctx, key) <= 0) return null;
   const rng = mulberry32((ctx.s0 * 2654435761) ^ seed), fs = floorSampler(ctx), tk = tierK(ctx), C = CUSH, st = new Batch(MAT.static, 90000 * budgetK(ctx, key) * tk, 'mid');
   const more = steps(Math.round(per * tk), 2, () => {
     const s0 = ctx.s0 + rng() * 64, x0 = ctx.pathX(s0) + (rng() < 0.5 ? -1 : 1) * reach * Math.pow(rng(), 1.3), n = 4 + Math.floor(rng() * 7), c = pal[Math.floor(rng() * pal.length)], tpl = C[Math.floor(rng() * C.length)], R = 0.5 + 0.8 * rng(), big = 0.7 + 0.7 * rng();
     if (rng() > ctx.weightOf(s0, key) || spurs(x0, s0) < thr || (cover && rng() > cover(x0, s0))) return;
     const spec = { tpl, scale: [0.3, 0.8], follow: 0.75, embed: true, tint: reefTint([c], 0.1) };
-    for (let k = 0; k < n; k++) { const a = rng() * TAU, r = R * Math.sqrt(rng()); putFloor(ctx, fs, st, spec, x0 + Math.cos(a) * r, s0 + Math.sin(a) * r, rng, big); }
+    for (let k = 0; k < n; k++) { const a = rng() * TAU, r = R * Math.sqrt(rng()), x = x0 + Math.cos(a) * r, s = s0 + Math.sin(a) * r; if (!free || free(ctx, x, s, 0.3 * big)) putFloor(ctx, fs, st, spec, x, s, rng, big); }
   });
   for (let k = C.length + 1; k <= 8; k++) more.unshift(() => { if (C.length < 8) C.push(cushion(C.length + 1)); });
   return { batches: [st], more };
@@ -195,7 +196,7 @@ export function register(terrain) {
   addStaged(terrain, 'butterflylagoonC', layoutCushions('butterflylagoon', 0x91d, LAGOON, 60, 10, -9, lagoonGarden), 48);
   addStaged(terrain, 'grouperpassW', layoutSlope, 64);
   addStaged(terrain, 'grouperpassC', layoutCushions('grouperpass', 0xa47, PASSC, 60, 13, -9, passCover), 48);
-  addStaged(terrain, 'anemoneC', layoutCushions('anemone', 0x2c7, ANEMC, 95, 13), 48);
+  addStaged(terrain, 'anemoneC', layoutCushions('anemone', 0x2c7, ANEMC, 95, 13, -9, null, anemoneFree), 48);
   addStaged(terrain, 'reefC', layoutCushions('reef', 0x7b1, REEFC, 34, 11), 32);
   addStaged(terrain, 'parrotreefA', layoutHosts('parrotreef', 0x3b1), 12);
   addStaged(terrain, 'parrotreefC', layoutCushions('parrotreef', 0x5e3, CANDY, 78, 9, -0.6), 48);
