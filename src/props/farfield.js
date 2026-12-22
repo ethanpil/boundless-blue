@@ -96,6 +96,22 @@ function blades(sd, { n = 5, h = 0.8, w = 0.06, seg = 2, r = 0.25, pal, style = 
   }
   return b;
 }
+// A giant kelp for the far field: one thin stipe and a spiral of pointed blades hanging off it. (It was three crossed
+// ribbons 0.7 m wide, which stood beside the route like planks.) About 45 triangles.
+function kelpFar(sd, h = 10) {
+  const b = new Builder(), rng = mulberry32(sd * 2203 + 9), c = pickC(rng, vivid([[0.8, 0.6, 0.16], [0.68, 0.5, 0.14], [0.58, 0.42, 0.12]], 1.15));
+  const lx = (rng() - 0.5) * 0.9, lz = (rng() - 0.5) * 0.9, ax = (t) => lx * t * t, amp = 0.9, a0 = rng() * TAU, v0 = b.vc, n = 19;
+  for (let j = 0; j <= 3; j++) for (const g of [-1, 1]) { const t = j / 3; b.v(lx * t * t + 0.025 * g, h * t - (j ? 0 : 0.05), lz * t * t, 0, 0.5, 0.86, c[0] * 0.6, c[1] * 0.5, c[2] * 0.5, amp * t * t, 1); }
+  for (let j = 0; j < 3; j++) { const p = v0 + j * 2; b.t(p, p + 2, p + 1); b.t(p + 1, p + 2, p + 3); }
+  for (let k = 0; k < n; k++) {
+    const t = 0.1 + 0.9 * (k + 0.6 * rng()) / n, a = a0 + k * 2.4 + rng() * 0.7, L = (0.75 + 0.5 * rng()) * (0.75 + 0.5 * t), w = 0.1 + 0.07 * rng(), dy = 0.2 - 0.75 * rng(), kc = lerp(0.7, 1.35, t) * (0.85 + 0.3 * rng());
+    const x = ax(t), y = h * t, z = lz * t * t, ca = Math.cos(a), sa = Math.sin(a), m = b.vc, sw = amp * t * t;
+    const p = (u, s, lift) => b.v(x + ca * L * u - sa * w * s, y + (dy * u + lift) * L, z + sa * L * u + ca * w * s, -sa * 0.4, 0.8, ca * 0.4, c[0] * kc, c[1] * kc, c[2] * kc, sw + 0.1 * u, 1);
+    p(0, 0, 0); p(0.42, 1, 0.1); p(0.42, -1, 0.06); p(1, 0, -0.12);
+    b.t(m, m + 1, m + 2); b.t(m + 1, m + 3, m + 2);
+  }
+  return b;
+}
 // A sea fan for the far field: a short stalk and one fan-shaped sheet with an irregular rim, which the sway material
 // cuts into a net (style 4, as shapes.js seaFan). The old far fan was one rectangular quad strip in style 0 (no net):
 // within 12 m of the route it stood there as a slab of flat colour, like a sheet of card.
@@ -232,8 +248,8 @@ const rockT = () => fam('rock', () => ({
   burrow: many(3, (s) => fin(dome(s, { rx: 0.6, h: 0.3, det: 0, pal: [[0.8, 0.74, 0.62], [0.72, 0.66, 0.55]], cells: 2, mode: 0, lump: 0.2, base: 0.85 })), 370),
 }));
 const kelpT = () => fam('kelp', () => ({
-  // a kelp plant 10 m tall before its depth fit: crossed golden-brown ribbons of fronds round the stipes
-  plant: many(5, (s) => fin(blades(s, { n: 3, h: 10, w: 0.7, twist: 3.2, wob: 0.45, seg: 6, r: 0.35, pal: vivid([[0.8, 0.6, 0.16], [0.68, 0.5, 0.14], [0.58, 0.42, 0.12]], 1.15), style: 1, amp: 0.9, lean: 0.06, tipK: 1.25, taper: 0.15 }), false), 400),
+  // a kelp plant 10 m tall before its depth fit: a stipe with its blades
+  plant: many(5, (s) => fin(kelpFar(s), false), 400),
   under: many(3, (s) => fin(blades(s, { n: 7, h: 0.55, w: 0.09, seg: 2, r: 0.35, pal: [[0.35, 0.26, 0.07], [0.45, 0.36, 0.1], [0.5, 0.09, 0.1]], style: 2, amp: 0.2, lean: 0.35 }), false), 430),
   // a rock under red and olive understory turf (static: cheap, and it stands still at range)
   turfRock: many(4, (s) => tw((det) => fin(mound(s, { rx: 1.6, rz: 1.2, h: 0.7, det, pal: vivid([[0.42, 0.3, 0.12], [0.55, 0.14, 0.12], [0.32, 0.36, 0.14], [0.6, 0.4, 0.2]], 1.2), cells: 6, mode: 2, kids: 1 + det, lump: 0.3 }))), 440),

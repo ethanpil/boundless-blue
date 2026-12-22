@@ -390,7 +390,12 @@ function ceilingMaterial() {
             vec4 n = nrTexK(uNoiseTex, vWPos.xz * 0.0625, fCeilK + 2.0);
 #endif
             float thin = smoothstep(-9.0, -0.8, vWPos.y);
-            totalEmissiveRadiance += vIce * vec3(0.3, 0.62, 0.78) * (0.55 + 0.8 * n.r + 1.2 * thin * thin) * uSunColor * uSunScatter;
+            // floes frozen together: pale refrozen seams between them, darker old ice under snow, ice algae in olive-gold
+            // stains on the underside
+            vec4 nf = texture2D(uNoiseTex, vWPos.xz * 0.015625 + 0.07 * (n.rg - 0.5));
+            float seam = smoothstep(0.035, 0.0, abs(nf.g - 0.5)) + 0.6 * smoothstep(0.03, 0.0, abs(n.b - 0.5)), old = smoothstep(0.42, 0.66, nf.r);
+            vec3 iceC = mix(vec3(0.3, 0.62, 0.78), vec3(0.42, 0.44, 0.2), 0.5 * smoothstep(0.57, 0.74, nf.b) * (0.5 + n.a));
+            totalEmissiveRadiance += vIce * iceC * (0.35 + 0.8 * n.r + 1.1 * thin * thin) * (1.0 - 0.5 * old) * (1.0 + 0.8 * seam) * uSunColor * uSunScatter;
           }`);
     },
   });

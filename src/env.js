@@ -90,6 +90,9 @@ export class Surface {
           vec2 vd = normalize(V.xz + vec2(1e-4));
           float streak = clamp(dot(1.4 * g2 + 0.5 * g3 * distFade, vd) * 2.5, -0.5, 0.5);
           vec3 fl = uFloorCol * (1.0 + 0.9 * streak);
+          // (mostly the water's own colour at the seabed's brightness: the plain sand and rock colours read as a dirty
+          // brown film on the ceiling)
+          fl = mix(fl, uWaterUp * dot(fl, vec3(0.25, 0.6, 0.15)) / max(dot(uWaterUp, vec3(0.25, 0.6, 0.15)), 1e-3), 0.75);
 #if WQ > 0
           // medium and up: the seabed's own light and dark patches where the reflected ray lands (16 m: divides 1024)
           fl *= 0.7 + 0.6 * texture2D(uNoiseTex, (vWPos.xz + R.xz * Lp) * 0.0625).r;
@@ -103,7 +106,13 @@ export class Surface {
           // medium and up: the crests of the coarse caustic network sharpen it into bright filaments
           sheen *= 0.6 + 1.2 * texture2D(uCaustics, q * 0.125 + g * 0.05).g;
 #endif
-          refl += (uWaterUp * 0.7 + uSunColor * 0.25) * uSunScatter * sheen * 0.35;
+          refl += (uWaterUp * 0.85 + uSunColor * uWaterUp * 0.5) * uSunScatter * sheen * 0.5;
+          // Daylight leaking in round the window: the steep faces of small waves let sky light through well outside its
+          // rim, so the ceiling brightens toward it in a net of ripples and is never a flat dark lid.
+          float net = clamp(0.5 + 1.5 * (g2.x - g2.y) + 1.2 * (g3.x + g3.y) * distFade + 0.6 * (g1.x + g1.y), 0.0, 1.6);
+          float leak = smoothstep(-0.02, 0.72, V.y) * net * net;
+          vec3 day = uWaterUp * mix(vec3(1.0), uSunColor, 0.4) * uSunScatter;
+          refl = mix(refl, max(refl, day * 0.42), 0.35 + 0.65 * smoothstep(0.0, 0.5, V.y)) + day * leak * 0.7;
           // glitter: small ripple facets tipped toward the sun flash, mostly looking toward it; none under cloud
           vec2 sd = normalize(uSunDir.xz + vec2(1e-4));
           float glint = pow(clamp(dot(g3 + 0.3 * g2, sd) * 2.6, 0.0, 1.0), 10.0)

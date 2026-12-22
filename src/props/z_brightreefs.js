@@ -79,6 +79,8 @@ const layoutCushions = (key, seed, pal, per, reach, thr = -9, cover = null) => (
 
 // ---------------------------------------------------------------- Parrotfish Parade
 // bright pinks, lilacs, limes and blues: Pocillopora, Acropora tips and fire corals of a sunlit reef top
+const ANEMC = [[1.1, 0.4, 0.66], [0.72, 0.42, 1.1], [0.55, 1.0, 0.36], [1.12, 0.62, 0.24], [0.36, 0.86, 0.86], [1.1, 0.9, 0.36], [1.02, 0.3, 0.3]];
+const REEFC = [[0.98, 0.5, 0.6], [0.7, 0.52, 0.95], [0.72, 0.86, 0.42], [1.02, 0.74, 0.36], [0.5, 0.66, 0.98], [1.0, 0.6, 0.42]];
 const CANDY = [[1.05, 0.42, 0.62], [0.78, 0.5, 1.05], [0.62, 0.95, 0.42], [1.1, 0.8, 0.3], [0.5, 0.72, 1.1], [1.08, 0.56, 0.36], [1.0, 0.66, 0.86]];
 const candy = { stag: reefTint(CANDY, 0.16), finger: reefTint(CANDY, 0.16), lettuce: reefTint([[1.02, 0.5, 0.5], [0.72, 0.95, 0.36], [0.9, 0.6, 1.0]], 0.15), plateC: reefTint([[0.98, 0.52, 0.56], [0.66, 0.8, 1.0], [1.0, 0.8, 0.36]], 0.15),
   ...pastel([[1.12, 0.8, 1.12], [0.9, 0.88, 1.4], [0.84, 1.16, 0.92], [1.14, 1.06, 0.82], [0.74, 1.02, 1.36]]),
@@ -193,6 +195,8 @@ export function register(terrain) {
   addStaged(terrain, 'butterflylagoonC', layoutCushions('butterflylagoon', 0x91d, LAGOON, 60, 10, -9, lagoonGarden), 48);
   addStaged(terrain, 'grouperpassW', layoutSlope, 64);
   addStaged(terrain, 'grouperpassC', layoutCushions('grouperpass', 0xa47, PASSC, 60, 13, -9, passCover), 48);
+  addStaged(terrain, 'anemoneC', layoutCushions('anemone', 0x2c7, ANEMC, 95, 13), 48);
+  addStaged(terrain, 'reefC', layoutCushions('reef', 0x7b1, REEFC, 34, 11), 32);
   addStaged(terrain, 'parrotreefA', layoutHosts('parrotreef', 0x3b1), 12);
   addStaged(terrain, 'parrotreefC', layoutCushions('parrotreef', 0x5e3, CANDY, 78, 9, -0.6), 48);
 }

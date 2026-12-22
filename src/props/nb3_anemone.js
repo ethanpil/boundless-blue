@@ -51,7 +51,7 @@ export const recipeOf = (g) => recipe(g, 'nb3an', (g) => {
     leathM: subset(g, 380, MORPH.leathery.length, 1 + (u(4) < 0.5 ? 1 : 0)),
     tubeM: subset(g, 390, MORPH.tube.length, 2),
     mushM: subset(g, 400, MORPH.mushroom.length, 2 + (u(5) < 0.5 ? 1 : 0)),
-    magR: 0.34 + 0.16 * u(6),                         // typical magnificent disc radius (they reach a metre across)
+    magR: 0.5 + 0.2 * u(6),                         // typical magnificent disc radius (they reach a metre across)
     hard: [[1.0, 0.55, 0.2], [0.75, 0.3, 0.85], [0.55, 0.8, 0.25], [1.05, 0.82, 0.25], [1.0, 0.4, 0.55], [0.3, 0.75, 0.7], [0.9, 0.9, 0.82]].filter((_, i) => u(10 + i) > 0.35),
     fanPal: [[0.72, 0.1, 0.9], [1.0, 0.1, 0.18], [1.1, 0.48, 0.08], [1.05, 0.85, 0.15], [0.95, 0.2, 0.6]].filter((_, i) => u(20 + i) > 0.4),
     spongePal: [[0.72, 0.15, 0.95], [1.1, 0.42, 0.06], [1.1, 0.86, 0.1], [0.85, 0.3, 0.22], [0.3, 0.55, 0.95]].filter((_, i) => u(30 + i) > 0.4),
@@ -105,13 +105,13 @@ export function anemoneProviders(provide) {
   }, 2);
   P('mag', 5, (rc, k, q) => ({ R: rc.magR * (0.7 + 0.6 * q(1)) }));
   P('magL', 5, (rc, k, q) => ({ R: rc.magR * (0.7 + 0.6 * q(1)) }));
-  P('bub', 6, (rc, k, q) => ({ R: 0.065 + 0.07 * q(1), bulb: 0.35 + 0.75 * q(2) }));
-  P('bubL', 6, (rc, k, q) => ({ R: 0.065 + 0.07 * q(1), bulb: 0.35 + 0.75 * q(2) }));
-  P('bubM', 6, (rc, k, q) => ({ R: 0.065 + 0.07 * q(1), bulb: 0.35 + 0.75 * q(2) }));
-  P('bubB', 6, (rc, k, q) => ({ R: 0.065 + 0.07 * q(1) }));
+  P('bub', 6, (rc, k, q) => ({ R: 0.1 + 0.09 * q(1), bulb: 0.35 + 0.75 * q(2) }));
+  P('bubL', 6, (rc, k, q) => ({ R: 0.1 + 0.09 * q(1), bulb: 0.35 + 0.75 * q(2) }));
+  P('bubM', 6, (rc, k, q) => ({ R: 0.1 + 0.09 * q(1), bulb: 0.35 + 0.75 * q(2) }));
+  P('bubB', 6, (rc, k, q) => ({ R: 0.1 + 0.09 * q(1) }));
   P('magB', 4, (rc, k, q) => ({ R: rc.magR * (0.7 + 0.6 * q(1)) }));
   P('magC', 4, (rc, k, q) => ({ R: rc.magR * (0.8 + 0.5 * q(1)) }));
-  P('carp', 5, (rc, k, q) => ({ R: 0.28 + 0.3 * q(1) }));
+  P('carp', 5, (rc, k, q) => ({ R: 0.4 + 0.35 * q(1) }));
   P('leath', 3, (rc, k, q) => ({ R: 0.13 + 0.1 * q(1) }));
   P('tube', 4, () => ({}));
   P('mush', 4, (rc, k, q) => ({ Rp: 0.16 + 0.16 * q(1), n: 10 + Math.round(14 * q(2)) }));
@@ -159,7 +159,7 @@ const PL = planned(function* (ctx) {
   // there is always a patch in view rather than clumps with bare stretches between
   // (a near-continuous field: patches overlap their neighbours' fringes and reach 14 m out, so the
   // sand between them is a strip of rubble, not an empty plain)
-  const pSp = new Space(), nP = Math.max(1, Math.round((12 + rng() * 4) * rc0.patchK * bk));
+  const pSp = new Space(), nP = Math.max(1, Math.round((17 + rng() * 5) * rc0.patchK * bk));
   let side = rng() < 0.5 ? -1 : 1;
   for (let k = 0; k < nP; k++) {
     side = rng() < 0.7 ? -side : side;
@@ -180,7 +180,7 @@ const PL = planned(function* (ctx) {
   for (const Pt of out.patches) {
     if (Pt.kind !== 'mag' || rng() > 0.75) continue;
     if (Y.over()) { yield; Y.reset(); }
-    const tpl = pick(rng, pool(Pt.g, 'Rock') || A.rock), sc = 0.85 + rng() * 0.6, sy = sc * (0.8 + rng() * 0.4), r = tpl.r * sc * 0.85;
+    const tpl = pick(rng, pool(Pt.g, 'Rock') || A.rock), sc = 1.1 + rng() * 0.9, sy = sc * (0.8 + rng() * 0.4), r = tpl.r * sc * 0.85;
     const x = Pt.x + (rng() - 0.5) * Pt.r * 0.5, s = Pt.s + (rng() - 0.5) * Pt.r * 0.5;
     if (!out.sp.free(x, s, r, 0.3)) continue;
     const y = fs.at(x, s), R = upTo(mix3([0, 1, 0], [fs.nx, fs.ny, fs.nz], 0.5), rng() * TAU), P = [x, y, s];
@@ -314,7 +314,7 @@ export function* layoutAnA(ctx) {
   yield;
   // anemones scattered over the sand and rubble between the patches: magnificent groups, carpets, leathery anemones
   const KINDS = [['mag', rc0.mag * 0.9], ['carp', rc0.carp], ['leath', rc0.leath]];
-  const nA = Math.round(20 * bk * lk);
+  const nA = Math.round(34 * bk * lk);
   for (let k = 0; k < nA * 3 && k < 300; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);

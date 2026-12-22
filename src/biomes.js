@@ -131,7 +131,7 @@ export const BIOMES = {
     // shallow, sunlit, tannin-green murk: the in-scatter colours carry most of the frame in water this turbid,
     // so they are bright (0x2b4a35 / 0xa8c38e left a 2 m daylight scene at a mean luminance of ~40)
     sigma: [0.15, 0.075, 0.12], lightSigma: [0.06, 0.03, 0.05],
-    deep: C(0x527a52), up: C(0xbcd8a0), sun: 1.1, caustic: 1.2, shafts: 0.9, ambient: 1.0, glow: 0, snow: 1.2,
+    deep: C(0x5d9468), up: C(0xcdeeb0), sun: 1.1, caustic: 1.2, shafts: 0.9, ambient: 1.0, glow: 0, snow: 1.2,
     sand: [0.6, 0.52, 0.39], rock: [0.32, 0.27, 0.22],
     floor(x, s, ad, g) {
       return fbm2(x / 12, s / 12, 3, 131) * 0.5 + smoothstep(9, 26, ad) * (1.6 + 1.2 * sv(g, 1));
@@ -229,7 +229,7 @@ export const BIOMES = {
   vents: {
     label: 'Hydrothermal Vents', camY: -42, clearance: 6, len: [550, 850], weight: 0.8,
     sigma: [0.1, 0.045, 0.035], lightSigma: [0.05, 0.02, 0.015],
-    deep: C(0x01080e), up: C(0x041d2a), sun: 0.06, caustic: 0, shafts: 0.05, ambient: 0.3, glow: 0.75, snow: 1.6,
+    deep: C(0x03202e), up: C(0x0b3f55), sun: 0.06, caustic: 0, shafts: 0.05, ambient: 0.5, glow: 0.75, snow: 1.6,
     sand: [0.36, 0.33, 0.31], rock: [0.25, 0.23, 0.23],
     floor(x, s, ad, g) {
       return ridge2(x / 22, s / 22, 4, 81) * 9 * (0.6 + 0.8 * sv(g, 1)) * smoothstep(5, 20, ad)
@@ -250,8 +250,8 @@ export const BIOMES = {
   tidepool: {
     label: 'Tide Pools', camY: -1.7, clearance: 1.4, len: [450, 700], weight: 0.8,
     sigma: [0.13, 0.042, 0.048], lightSigma: [0.06, 0.022, 0.026],
-    deep: C(0x2c8079), up: C(0xb0ebe0), sun: 1.35, caustic: 1.6, shafts: 0.6, ambient: 1.1, glow: 0, snow: 0.7,
-    sand: [0.62, 0.57, 0.47], rock: [0.42, 0.33, 0.34],
+    deep: C(0x2c8079), up: C(0xb0ebe0), sun: 1.25, caustic: 1.05, shafts: 0.8, ambient: 1.0, glow: 0, snow: 0.7,
+    sand: [0.56, 0.5, 0.4], rock: [0.36, 0.26, 0.28],
     floor(x, s, ad, g) {
       return fbm2(x / 6, s / 6, 4, 91) * 1.0 + Math.max(0, noise2(x / 4, s / 4, 92)) * 1.2 * smoothstep(2.5, 5, ad)
         + smoothstep(4.5, 13, ad) * (4.8 + 2.2 * fbm2(x / 9, s / 9, 3, 93)) * (0.8 + 0.4 * sv(g, 1));
@@ -267,7 +267,7 @@ export const BIOMES = {
   polar: {
     label: 'Polar Ice', camY: -9, clearance: 45, len: [600, 950], weight: 0.85,
     sigma: [0.13, 0.05, 0.045], lightSigma: [0.06, 0.022, 0.02],
-    deep: C(0x0a3442), up: C(0x3a8794), sun: 0.75, caustic: 0.35, shafts: 1.0, ambient: 0.85, glow: 0, snow: 1.0,
+    deep: C(0x135a70), up: C(0x6cc2cf), sun: 0.95, caustic: 0.35, shafts: 1.3, ambient: 1.0, glow: 0, snow: 1.0,
     sand: [0.42, 0.42, 0.42], rock: [0.3, 0.3, 0.31],
     floor(x, s, ad, g) {
       let h = fbm2(x / 30, s / 30, 4, 111) * 8;
@@ -374,7 +374,7 @@ Object.assign(BIOMES, {
   seamount: {
     label: 'Seamount', camY: -18, clearance: 6, len: [600, 950], weight: 0.85,
     sigma: [0.085, 0.026, 0.018], lightSigma: [0.04, 0.014, 0.011],
-    deep: C(0x033566), up: C(0x2f8fd8), sun: 1.05, caustic: 0.6, shafts: 1.3, ambient: 1.0, glow: 0, snow: 0.6,
+    deep: C(0x06467e), up: C(0x3f9fe4), sun: 1.15, caustic: 0.6, shafts: 1.3, ambient: 1.0, glow: 0, snow: 0.6,
     sand: [0.42, 0.4, 0.38], rock: [0.44, 0.41, 0.39],
     floor(x, s, ad, g) {
       const base = -40 + fbm2(x / 40, s / 40, 3, 171) * 6;
@@ -405,7 +405,7 @@ Object.assign(BIOMES, {
   jellylake: {
     label: 'Jellyfish Lake', camY: -4, clearance: 4, len: [450, 700], weight: 0.7,
     sigma: [0.16, 0.07, 0.09], lightSigma: [0.06, 0.03, 0.04],
-    deep: C(0x2f6a4f), up: C(0x9ccf86), sun: 1.15, caustic: 1.1, shafts: 1.2, ambient: 1.05, glow: 0, snow: 1.2,
+    deep: C(0x34806a), up: C(0xa6e0a2), sun: 1.15, caustic: 1.1, shafts: 1.2, ambient: 1.05, glow: 0, snow: 1.2,
     sand: [0.52, 0.5, 0.4], rock: [0.62, 0.6, 0.52],
     floor(x, s, ad, g) {
       return fbm2(x / 18, s / 18, 3, 201) * 1.0 + smoothstep(12, 32, ad) * (9 + 4 * fbm2(x / 15, s / 15, 3, 202)) * (0.8 + 0.4 * sv(g, 1));
@@ -419,7 +419,7 @@ Object.assign(BIOMES, {
     floor(x, s, ad) { return fbm2(x / 20, s / 20, 3, 211) * 1.2 + smoothstep(35, 90, ad) * 6; },
   },
   anemone: {
-    label: 'Anemone Fields', camY: -6.5, clearance: 3, len: [500, 800], weight: 0.85,
+    label: 'Anemone Fields', camY: -6.5, clearance: 2.3, len: [500, 800], weight: 0.85,
     sigma: [0.1, 0.03, 0.026], lightSigma: [0.045, 0.016, 0.013],
     deep: C(0x0b5f8c), up: C(0x5ccbe9), sun: 1.15, caustic: 1.2, shafts: 1.0, ambient: 1.05, glow: 0, snow: 0.6,
     sand: [0.82, 0.77, 0.62], rock: [0.5, 0.44, 0.4],
@@ -511,7 +511,7 @@ Object.assign(BIOMES, {
     // (the route runs ~4 m under the floes, close enough to see the algae, icicles and platelets hanging there)
     label: 'Ice Edge', camY: -5, clearance: 30, len: [550, 850], weight: 0.75,
     sigma: [0.13, 0.05, 0.045], lightSigma: [0.06, 0.022, 0.02],
-    deep: C(0x0a3846), up: C(0x4f9fb0), sun: 0.85, caustic: 0.4, shafts: 1.2, ambient: 0.9, glow: 0, snow: 1.2,
+    deep: C(0x155f76), up: C(0x74c8d6), sun: 1.0, caustic: 0.4, shafts: 1.4, ambient: 1.0, glow: 0, snow: 1.2,
     sand: [0.42, 0.42, 0.42], rock: [0.3, 0.3, 0.31],
     iceCeiling: true, iceLight: 0.38,
     floor(x, s) { return fbm2(x / 30, s / 30, 4, 271) * 8; },
@@ -533,7 +533,7 @@ Object.assign(BIOMES, {
   hadal: {
     label: 'Hadal Trench', camY: -70, clearance: 5, len: [500, 800], weight: 0.6,
     sigma: [0.055, 0.03, 0.026], lightSigma: [0.05, 0.02, 0.015], // (clear: at 0.09 red and 0.04 green the lamps showed no more than the floor below)
-    deep: C(0x00060b), up: C(0x02111b), sun: 0.0, caustic: 0, shafts: 0, ambient: 0.2, glow: 0.8, snow: 2.0,
+    deep: C(0x010c14), up: C(0x03202e), sun: 0.0, caustic: 0, shafts: 0, ambient: 0.2, glow: 0.8, snow: 2.0,
     // (a paler ooze blew out to white in the lamp pool, and the pale snailfish and amphipods vanished against it)
     sand: [0.46, 0.435, 0.4], rock: [0.38, 0.36, 0.35],
     // a V-shaped trench: sediment floor, steep walls rising on both sides

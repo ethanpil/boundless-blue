@@ -162,6 +162,7 @@ pB = mix(vec4(0.5), pB, 1.0 - smoothstep(0.01, 0.035, pFw));
 pA = mix(vec4(0.5), pA, 1.0 - smoothstep(0.04, 0.14, pFw));
 // relief: lumps of 12-50 cm (stretched, so the light visibly breaks up on them) and 3-12 cm grain on top
 float pH = clamp((pA.r - 0.5) * 2.5 + 0.5, 0.0, 1.0) * 1.4 + pB.g * 0.32;
+float pIce = 1.0;     // how much light the ice lets through here (mode 5)
 float pBumpK = 0.1;   // relief strength (m per unit of pH): strong enough that the light breaks up on it
 float pHs = 0.0;          // the smooth part of the relief: the only height bumped by screen derivatives (they are taken
                           // per 2 x 2 pixel block, so anything near pixel size shades in squares)
@@ -298,7 +299,11 @@ if (pMode > 0.5 && pMode < 1.5) {
   // ice: tiling-broken noise at two scales (no repeating 'cottage cheese' pattern), melt scallops in the bump
   float ik = nrIndex(vWPos.xz);
   vec4 i1 = nrTri(vWPos, pW, 2.0, ik), i2 = nrTri(vWPos, pW, 8.0, ik + 2.0);
-  diffuseColor.rgb *= 0.86 + 0.28 * i2.g;
+  // stress cracks (thin, pale), old clear ice that lets the deep blue through, a frosted rind
+  float icC = smoothstep(0.03, 0.0, abs(i2.b - 0.5)) + 0.7 * smoothstep(0.022, 0.0, abs(i1.g - 0.5)), icO = smoothstep(0.4, 0.62, i2.r);
+  diffuseColor.rgb *= (0.8 + 0.4 * i2.g) * mix(vec3(1.0), vec3(0.42, 0.72, 0.9), icO * 0.75);
+  diffuseColor.rgb += 0.3 * icC;
+  pIce = (1.0 - 0.6 * icO) * (0.6 + 0.8 * i1.b) + 0.9 * icC;
   pH = (1.0 - abs(2.0 * i1.r - 1.0)) * 0.55 + i2.b * 0.45;
   pHs = pH;
   pBumpK = 0.055;
@@ -454,7 +459,7 @@ if (pMode > 6.97 && pMode < 7.5) {
   totalEmissiveRadiance += vec3(1.0, 0.22, 0.03) * vFx.x * fl * (0.35 + 1.2 * pB.r * pB.r) * 1.6;
 } else if (pMode > 4.5 && pMode < 5.5) {
   float dB = max(0.0, uSurfaceY - vWPos.y);
-  totalEmissiveRadiance += vec3(0.22, 0.52, 0.66) * uSunColor * uSunScatter * exp(-uLightSigma * dB * 0.5) * (0.9 + 1.8 * pB.r + 1.2 * smoothstep(-4.0, -0.8, vWPos.y)) * vFx.x;
+  totalEmissiveRadiance += vec3(0.22, 0.52, 0.66) * uSunColor * uSunScatter * exp(-uLightSigma * dB * 0.5) * (0.75 + 1.4 * pB.r + 1.2 * smoothstep(-4.0, -0.8, vWPos.y)) * pIce * vFx.x;
 }
 `;
 
