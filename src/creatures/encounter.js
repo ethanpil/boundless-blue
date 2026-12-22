@@ -421,7 +421,7 @@ export class Encounter {
     this.mCeil = beh.skim ? 0.05 : 0.3 + this.baseSize * 0.3;
     // camera bubble (centre distance): no part of the body comes within ~1.5 m of the lens (jellies: tentacles too)
     // (bells without a fringe of long tentacles, like the lake's golden jellies, may drift much closer)
-    this.hardR = sp.plan === 'jelly' ? (sp.jelly.nT ? 1.8 + this.baseSize * (0.6 + 0.5 * (sp.jelly.tl ?? 0)) : 1.0 + this.baseSize * (0.6 + 0.5 * (sp.jelly.ol ?? 0))) : 1.5 + this.baseSize * 0.55;
+    this.hardR = sp.plan === 'jelly' ? (sp.jelly.nT ? 1.8 + this.baseSize * (0.6 + 0.5 * (sp.jelly.tl ?? 0)) : 1.0 + this.baseSize * (0.6 + 0.5 * (sp.jelly.ol ?? 0))) : Math.min(1.5, 1 + this.baseSize) + this.baseSize * 0.55; // (small fish let the lens come to 1.1 m)
     this.rr = 0;
     this.bounds = { x: 0, y: 0, z: 0, r: 1 };
     this.obs = []; this.obsFrame = Math.floor(rng() * 3); // staggered refresh across groups
@@ -1977,7 +1977,7 @@ export class Encounter {
     if (bi < 0) return false;
     const s = -(P[bi * 3 + 2] + az), side = P[bi * 3] >= sh.pathX(s) ? 1 : -1;
     this.inspect = bi; this.inspT = 16;
-    this.inspX = side * Math.max(2.5 + this.rng() * 1.3, this.hardR + 0.5); this.inspY = this.rng() * 0.9 - 0.6;
+    this.inspX = side * Math.max(clamp(0.8 + this.SZ[bi] * 3.2, 1.1, 3) + this.rng() * 0.6, this.hardR + 0.15); // (small fish closer) this.inspY = this.rng() * 0.9 - 0.6;
     return true;
   }
 

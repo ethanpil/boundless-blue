@@ -151,7 +151,7 @@ export const zone = {
       }
       T[7] += 0.85 * pv;
     },
-    subtitle: 'a lake on the seabed, with a shore of mussels', tempC: 6, ripple: 0.15,
+    subtitle: 'a lake on the seabed, with a shore of mussels', tempC: 6, ripple: 0.15, zoom: 1.2, cruise: 0.85,
   },
   // (lamp-lit: strong white balance against the water cast and some subject colour restoration, so the tan
   // mussels, white mats and red plumes keep their colours instead of going teal)

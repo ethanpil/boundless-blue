@@ -75,6 +75,9 @@ class Follow {
 // and holds its subject nearer the middle (CameraDirector.tall, 0..1).
 export const FOV_WIDE = 62;
 const FOV_TALL = 84;
+// What tires the pilot's eye: the species, and the kind of set piece (a zone's row of bubbling vents held the view for
+// half of a pass). Not the few that are meant to be watched from end to end.
+const watchKey = (e) => e.key || (e.poi && !e.hole && !e.wf && !e.light ? String(e.id).split(':', 2).join(':') : null);
 export const tallness = (aspect) => clamp((1.2 - aspect) / 0.7, 0, 1);
 export const fovFor = (aspect) => FOV_WIDE + (FOV_TALL - FOV_WIDE) * tallness(aspect);
 const wrapA = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
@@ -137,6 +140,7 @@ export class CameraDirector {
     this.tall = tallness(camera.aspect); // 1 = upright phone (setAspect)
     this.rov = { k: 1, t: 0, roll: 0, pitch: 0 }; // ROV drift (update): its clock and weight (eased out while the viewer drags)
     this.momZoom = 1;  // a scene's own lens factor (cam.zoom in creatures/scenes), eased in and out with its gaze
+    this.subZoom = 1;  // the pilot's lens on the animal being watched (_pullIn)
     this.zoneZoom = 1; // a zone's own lens: focal-length factor, blended across zone cross-fades (main.js P.zoom)
     this.follow = 0; this.lost = 0; this.cruise = 3; // the animal the viewer follows (encounter uid; 0: none) and the craft's own pace (m/s, main.js)
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
@@ -319,7 +323,8 @@ export class CameraDirector {
       const dx = e.x - cam.x, dy = e.y - cam.y, dz = (e.z - Oz) - cam.z;
       const d = Math.hypot(dx, dy, dz);
       const dv = e.hole ? Math.max(3.6, d - e.r) : d;              // a blue hole is as near as its rim
-      if (d < 3.5 || dv > maxD) continue;
+      // (animals may come close: down to about three of their half lengths)
+      if (d < (e.poi || (e.id % 1000) === 999 ? 3.5 : clamp(e.r * 3 + 0.5, 1, 3.5)) || dv > maxD) continue;
       const cosA = (dx * F.x + dy * F.y + dz * F.z) / d;
       if (cosA < (e.poi ? 0.08 : 0.25)) continue;                // too far off the path heading (POIs may be wider)
       if (this.cooldown.has(e.id)) continue;
@@ -330,7 +335,7 @@ export class CameraDirector {
       // so the camera turns to whatever else is around, or simply glides on (sea otters, sweepers, chimaeras or
       // golden jellies had 45-85% of the watch time)
       // (animals in the middle of a highlight, interest >= 0.9, tire it half as fast: a lunge or a hunt is the show)
-      const fat = e.key ? (this.fatigue.get(famKey(e.key)) || 0) / (e.interest >= 0.9 ? 60 : 30) : 0;
+      const wk = watchKey(e), fat = wk ? (this.fatigue.get(famKey(wk)) || 0) / (e.interest >= 0.9 ? 60 : 30) : 0;
       const sc = e.interest * ang * vis * size / (1 + fat * fat);
       if (this.subject && e.id === this.subject.id) curScore = sc;
       if (sc > bestScore) { bestScore = sc; best = e; }
@@ -341,6 +346,23 @@ export class CameraDirector {
       for (const e of c) if (e.id === this.subject.id) return e;
     }
     return bestScore > 0.12 ? best : null;
+  }
+
+  // The pilot pulls the lens in on what is being watched, until an animal takes about a sixth of the picture's width (a
+  // group two fifths), at most to 1.7 times the focal length: seen from a few metres off through the wide lens most
+  // animals were a few hundredths of the picture wide. Slow both ways, only once the gaze has settled on it, and gone
+  // while the viewer looks around, at set pieces, and while a moment has the camera.
+  _pullIn(dt, mo) {
+    const e = this.subject, cp = this.camera.position;
+    let z = 1;
+    if (e && !e.poi && this.watchTime > 1 && e.sx !== undefined) {
+      const group = e.id % 1000 === 999, w = 2 * e.r / (e.sx * 2 * Math.tan(this.mac.fov0 * Math.PI / 360) * this.camera.aspect * this.zoneZoom);
+      // (well inside the frame: pulled in on an animal near its edge, the lens would lose it)
+      z = clamp((group ? 0.42 : 0.17) / Math.max(w, 1e-3), 1, Math.max(1.15, Math.min(1.7, 2 / this.zoneZoom)));
+      z = 1 + (z - 1) * smoothstep(0.5, 0.2, e.sa) * this.curiosity * (1 - this.look.w) * (mo ? 1 - mo.w : 1);
+    }
+    this.subZoom += (z - this.subZoom) * Math.min(1, dt * (z > this.subZoom ? 0.55 : 0.9));
+    return this.subZoom;
   }
 
   /**
@@ -432,7 +454,7 @@ export class CameraDirector {
     this.aperK = 1 - 0.72 * mk;
     // (a zone's own lens: its small drifters are filmed with a longer one, so they fill more of the frame)
     this.momZoom += ((mo && mo.zoom ? 1 + (mo.zoom - 1) * mo.w * this.curiosity * (1 - this.look.w) : 1) - this.momZoom) * Math.min(1, dt * 0.9);
-    const zz = this.zoneZoom * this.momZoom;
+    const zz = this.zoneZoom * this.momZoom * this._pullIn(dt, mo);
     const f0 = Math.abs(zz - 1) < 1e-3 ? M.fov0 : Math.atan(Math.tan(M.fov0 * Math.PI / 360) / zz) * 360 / Math.PI;
     const fov = f0 + (M.fov - f0) * mk;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -447,7 +469,8 @@ export class CameraDirector {
       this.evalTimer = 0.4;
       const decay = Math.exp(-0.4 / 150); // (fatigue fades with a ~2.5 min time constant)
       for (const [k, v] of this.fatigue) { if (v < 0.1) this.fatigue.delete(k); else this.fatigue.set(k, v * decay); }
-      if (this.subject && this.subject.key) { const k = famKey(this.subject.key); this.fatigue.set(k, (this.fatigue.get(k) || 0) + 0.4); }
+      const wk = this.subject && watchKey(this.subject);
+      if (wk) { const k = famKey(wk); this.fatigue.set(k, (this.fatigue.get(k) || 0) + 0.4); }
       // (a whale fall, once picked, is kept until the camera has passed its head: nothing else takes the view)
       let pick = this.follow ? this._followed(cam.position, sigmaG, subjectsFn, Oz) : null;
       if (this.follow) { this.lost = pick ? 0 : this.lost + 0.4; if (this.lost > 5) this.setFollow(0); }
@@ -516,6 +539,7 @@ export class CameraDirector {
       yawT = yawT * (1 - w) + clamp(yawS, -wfYaw, wfYaw) * w;
       pitchT = pitchT * (1 - w) + (e.light ? clamp(pitchS + 0.12, 0, 0.55) : clamp(pitchS, e.hole ? -0.62 : -0.5, 0.45)) * w; // (a sun shaft: up into the light)
       focusT = d;
+      e.sx = d; e.sa = Math.hypot(yawS - this.yaw.x, pitchS - this.pitch.x); // (distance, and angle off the view axis: _pullIn)
       this.focusPos.set(e.x, e.y, e.z);
       if (e.wf) { if (dS < 30) speedT = 1 - 0.6 * this.curiosity; }                                  // (whale fall: the crowd is the show)
       else if (e.interest >= 0.7 && dS < 45) speedT = 1 - 0.5 * this.curiosity;                      // linger on highlights

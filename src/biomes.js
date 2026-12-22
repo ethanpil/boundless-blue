@@ -453,7 +453,7 @@ Object.assign(BIOMES, {
 // and an optional floorTint(x, s, nn, T) that edits [sandR, sandG, sandB, rockR, rockG, rockB] (linear).
 const META = {
   reef: { subtitle: 'shallow tropical reef', tempC: 27 },
-  softcoral: { subtitle: 'a garden of soft corals', tempC: 26 },
+  softcoral: { subtitle: 'a garden of soft corals', tempC: 26, zoom: 1.2, cruise: 0.85 },
   wall: { subtitle: 'along the edge of the abyss', tempC: 26, ripple: 0.6 },
   kelp: { subtitle: 'temperate forest of giant kelp', tempC: 14 },
   seagrass: { subtitle: 'sunlit meadow', tempC: 25 },
@@ -463,17 +463,17 @@ const META = {
   cave: { subtitle: 'flooded limestone passages', tempC: 24 },
   wreck: { subtitle: 'graveyard of ships', tempC: 22 },
   ruins: { subtitle: 'a drowned civilisation', tempC: 23 },
-  vents: { subtitle: 'black smokers of the deep', tempC: 4, ripple: 0.2 },
-  deepplain: { subtitle: 'the abyssal plain, lit only by our lamps', tempC: 3, ripple: 0.15 },
-  tidepool: { subtitle: 'where the sea meets the shore', tempC: 18, ripple: 0.2 },
-  abyss: { subtitle: 'the midnight zone', tempC: 4, ripple: 0.2 },
+  vents: { subtitle: 'black smokers of the deep', tempC: 4, ripple: 0.2, zoom: 1.25, cruise: 0.75 },
+  deepplain: { subtitle: 'the abyssal plain, lit only by our lamps', tempC: 3, ripple: 0.15, zoom: 1.3, cruise: 0.7 },
+  tidepool: { subtitle: 'where the sea meets the shore', tempC: 18, ripple: 0.2, zoom: 1.45, cruise: 0.7 },
+  abyss: { subtitle: 'the midnight zone', tempC: 4, ripple: 0.2, zoom: 1.1, cruise: 0.85 },
   polar: { subtitle: 'beneath the sea ice', tempC: -1.6 },
   seamount: { subtitle: 'a mountain rising from the blue', tempC: 21, ripple: 0.3 },
   sargassum: { subtitle: 'golden rafts adrift on the open sea', tempC: 25, ripple: 0.2 },
-  champagne: { subtitle: 'volcanic bubbles stream from the sand', tempC: 27, ripple: 0.7 },
-  jellylake: { subtitle: 'a lake of a million jellyfish', tempC: 29, ripple: 0.3 },
+  champagne: { subtitle: 'volcanic bubbles stream from the sand', tempC: 27, ripple: 0.7, zoom: 1.35, cruise: 0.75 },
+  jellylake: { subtitle: 'a lake of a million jellyfish', tempC: 29, ripple: 0.3, zoom: 1.2, cruise: 0.75 },
   sunkenforest: { subtitle: 'a forest the sea reclaimed', tempC: 12, ripple: 0.4 },
-  anemone: { subtitle: 'carpets of anemones and their clownfish', tempC: 27 },
+  anemone: { subtitle: 'carpets of anemones and their clownfish', tempC: 27, zoom: 1.4, cruise: 0.7 },
   bluehole: { subtitle: 'a sinkhole falling into deep blue', tempC: 26 },
 };
 for (const [k, v] of Object.entries(META)) Object.assign(BIOMES[k], v);
@@ -547,7 +547,7 @@ Object.assign(META, {
   whaleshark: { subtitle: 'gentle giants feeding on plankton', tempC: 27, ripple: 0.4 },
   biobay: { subtitle: 'every movement glows', tempC: 28, ripple: 0.25 },
   iceedge: { subtitle: 'where the pack ice meets the open sea', tempC: -1.5, ripple: 0.3 },
-  hadal: { subtitle: 'the deepest sea, eight thousand metres down', tempC: 1.5, ripple: 0.15 },
+  hadal: { subtitle: 'the deepest sea, eight thousand metres down', tempC: 1.5, ripple: 0.15, zoom: 1.5, cruise: 0.6 },
 });
 for (const k of ['otterkelp', 'whaleshark', 'biobay', 'iceedge', 'hadal']) Object.assign(BIOMES[k], META[k]);
 BIOMES.polar.iceCeiling = true; BIOMES.polar.iceLight = 0.38;
@@ -697,7 +697,7 @@ Object.assign(BIOMES, {
     floor(x, s, ad, g) { return ccFloor(g, x, s, ad); },
   },
 });
-Object.assign(META, { coldcoral: { subtitle: 'living coral mounds in cold, dark water', tempC: 6, ripple: 0.08 } });
+Object.assign(META, { coldcoral: { subtitle: 'living coral mounds in cold, dark water', tempC: 6, ripple: 0.08, zoom: 1.3, cruise: 0.7 } });
 Object.assign(BIOMES.coldcoral, META.coldcoral);
 // The mounds are rubble and dead framework all over (not silt), a pale scatter of old coral fragments on it and
 // more where gear crushed the reef; darker silt drifts between the mounds. (g: the segment, from terrain_gen.)

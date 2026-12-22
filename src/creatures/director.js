@@ -11,6 +11,8 @@ import { WhaleCrowd } from './wf_crowd.js'; // --- whalefall ---
 import { ZONES } from '../zones/index.js';
 import { SCENES } from './scenes/index.js';
 
+const LULL = 6; // seconds without anything of size in view before the director brings an animal over (lullTick)
+const LULL_SKIP = new Set(['colony', 'peek', 'octo', 'rest', 'walk', 'bed', 'otter', 'bait', 'attach']); // (they keep to their place)
 const LATE = { late: true }; // thrown by spawnAt while a species is still to be built (poiTick)
 
 // [species key | 'proc:<kind>', weight, cooldown (s)]
@@ -280,7 +282,7 @@ export class Director {
     this.sys = sys;
     this.rng = mulberry32((sys.seed ^ 0x5eed1234) >>> 0);
     this.clock = 0; this.timer = 0; this.hlTimer = 45 + this.rng() * 40;
-    this.cool = new Map(); this.seen = new Map(); this.spCache = new Map();
+    this.cool = new Map(); this.lullSeen = new Map(); this.seen = new Map(); this.spCache = new Map();
     this.emptyTime = 0; this.primed = false; this.lastSpawn = -1;
     this.forced = sys.forceSpecies || null;
     this.pace = new Pacing(this);
@@ -293,7 +295,7 @@ export class Director {
   // cooldowns) and prime a new cast at the next update. The blue-whale and highlight schedules keep running.
   reset() {
     this.primed = false; this.primedEnsure = false; this.timer = 0; this.lastSpawn = -1; this.leadFail = undefined; this.wantLead = false;
-    this.cool.clear(); this.emptyTime = 0;
+    this.cool.clear(); this.emptyTime = 0; this.lullT = undefined; this.lullNext = 0;
     if (this.poiDone) this.poiDone.clear();
     this.holeDone = undefined; this.poiT = 0; this.holeT = 0; this.dlT = 0; this.ensureT = 0;
     if (this.closeSeen) this.closeNext = this.clock + 6 + this.rng() * 6;
@@ -345,6 +347,7 @@ export class Director {
     if (this.whaleTick(c) || this.holeTick(c) || eventsTick(this, c)) return;
     this.closeTick(c);
     if (this.poiTick(c)) return;
+    if (this.lullTick(c)) return;
     // Coverage control: keep enough groups that are (or will soon be) readable inside the forward view.
     if (this.ensureTick(c)) return;
     const cov = this.coverage(c), want = this.coverWant(c);
@@ -753,14 +756,70 @@ export class Director {
       const score = nov * (0.4 + r()) * (isp ? 1 : 1.4);
       if (score > bs) { bs = score; best = e; insp = isp; }
     }
-    this.closeNext = this.clock + (best ? 9 + r() * 10 : 2.5);
+    this.closeNext = this.clock + (best ? 6 + r() * 7 : 2);
     if (!best) return;
     this.closeSeen.set(best.sp.key, this.clock);
     this.closeCount = (this.closeCount || 0) + 1;
     if (insp) { best.startInspect(c); return; }
     const side = best.ll !== 0 ? Math.sign(best.ll) : r() < 0.5 ? -1 : 1;
     best.route = 'curious'; best.zone = 'mid';
-    best.event = { type: 'curious', t: 0, ph: 0, side, lat: 2.5 + r() * 1.3 };
+    best.event = { type: 'curious', t: 0, ph: 0, side, lat: clamp(0.9 + best.baseSize * 1.5, 1.3, 3) + r() * 0.7 };
+  }
+
+  // Long empty stretches: when nothing in view has been wider than about a twelfth of the picture for LULL seconds, one
+  // of the zone's larger animals is brought to the craft, a few body lengths ahead (from behind when it swims fast
+  // enough). It works on the zone's own table, so the cast stays what it is; night and season rules hold.
+  // (a group: one of its members really is that wide, ahead of the lens. Its bounds may surround the camera.)
+  _reads(e, c, kw) {
+    const f = this.sys.env.camera.matrixWorld.elements, st = Math.max(1, e.n >> 5);
+    for (let i = 0; i < e.n; i += st) {
+      const x = e.P[i * 3] - c.x, y = e.P[i * 3 + 1] - c.y, z = e.anchorZ + e.P[i * 3 + 2] + c.s, d = Math.hypot(x, y, z);
+      if (e.SZ[i] / Math.max(d, 0.4) / kw > 0.08 && -(x * f[8] + y * f[9] + z * f[10]) > d * 0.72) return true;
+    }
+    return false;
+  }
+  lullTick(c) {
+    const sys = this.sys, r = this.rng;
+    if (this.clock < (this.lullNext || 0)) return false;
+    this.lullNext = this.clock + 0.5;
+    const cam = sys.env.camera, kw = 2 * Math.tan(cam.fov * Math.PI / 360) * Math.min(1.8, cam.aspect);
+    for (const e of sys.enc) {
+      if (e.done || e.dying) continue;
+      if ((e.visible && e.fade > 0.4 && e.baseSize / Math.max(e.dist, 0.5) / kw > 0.08 && (e.n < 2 || this._reads(e, c, kw))) || (e.lull && this.clock - e.lull < 8)) { this.lullT = this.clock; return false; }
+    }
+    if (this.clock - (this.lullT ?? this.clock) < LULL) { this.lullT ??= this.clock; return false; }
+    const w = sys.seq.weights(c.s + 14)[0], T = TABLES[w.key];
+    if (!T || w.w < 0.6 || this.seek || this.forced) return false;
+    this.lullNext = this.clock + 4;
+    const night = sys.U ? sys.U.uNight.value : 0, hemi = this.hemi(this.region(c.s)), cs = [];
+    let tot = 0;
+    for (const [k, wt] of night > 0.5 && T.night ? T.list.concat(T.night) : T.list) {
+      if (k.startsWith('proc:') || wt * dielW(k, night) < 0.05 || eventSkip(k, night)) continue;
+      const sp = this.species(k);
+      if (!sp || (sp.hemi && w.key === 'polar' && sp.hemi !== hemi) || LULL_SKIP.has(sp.beh.kind) || (sp.hl && this.hlTimer > 0)) continue;
+      const L = (sp.size[0] + sp.size[1]) / 2;
+      if (L > 9 || sys.enc.some((e) => !e.done && e.sp.key === sp.key && e.dist < Math.min(30, 5 + L * 14))) continue;
+      // big ones first, what was seen lately last; geometry that is ready first (nothing is built on the spot)
+      const x = Math.min(2.5, 0.25 + L) * Math.sqrt(wt) * (0.15 + Math.min(1, (this.clock - (this.lullSeen.get(k) ?? -1e4)) / 180));
+      if (!sys.cache.has(sp, 0)) { if (x > 0.5) sys.wantLod(sp, 0); continue; }
+      cs.push([sp, x, k]); tot += x;
+    }
+    let q = r() * tot, pick = null;
+    for (const x of cs) { q -= x[1]; if (q <= 0) { pick = x; break; } }
+    if (!pick || (sys.enc.length >= sys.maxEnc && !this.retireOne(c))) return false;
+    const sp = pick[0], L = (sp.size[0] + sp.size[1]) / 2, a = 1.4 + L * 4.5;
+    const plan = this.plan(sp, c, true, sys.seq.weights(c.s + 14), Math.max(4, Math.min(sp.beh.n[1] >= 20 ? 40 : 5, sys.maxInstances - sys.instances)), Math.max(9000, sys.maxTris - sys.trisTotal), false, [a, a * 1.35]);
+    if (!plan) return false;
+    const hov = ['hover', 'shoal'].includes(plan.kind || sp.beh.kind) && sp.plan === 'fish';
+    if (hov && plan.n <= 5) { // (fish that hang in one place are passed in three seconds: here they swim along for a while)
+      Object.assign(plan, { kind: plan.n > 1 ? 'pod' : 'solo', route: 'lead', zone: 'mid', leadA: a, leadT: 10 + r() * 8, spacing: 0.8, s0: c.s + a + c.speed * 1.5, vs: c.speed * 0.8,
+        l0: (r() - 0.5) * a * 0.5, h0: -0.2 - r() * 0.5 });
+    } else if (plan.route !== 'lead') { plan.s0 = c.s + c.speed * 3 + a; plan.l0 = (r() < 0.5 ? -1 : 1) * (0.9 + L * 1.2); plan.h0 = -0.3 - r() * 0.7; } // (jellies, hovering fish: on the way, beside the line)
+    plan.fadeIn = true; plan.interest = Math.max(plan.interest || 0, 0.8); // (the craft slows for it)
+    const e = sys.spawn(sp, plan);
+    if (!e) return false;
+    e.lull = this.clock; this.lullSeen.set(pick[2], this.clock); this.seen.set(sp.key, this.clock); this.lullCount = (this.lullCount || 0) + 1;
+    return true;
   }
 
   // Next species likely to be spawned soon whose geometry is not cached yet (or null).
@@ -1108,7 +1167,8 @@ export class Director {
       let l = 0;
       if (route === 'lead') {
         const R = kind === 'bait' ? sz * 2.0 * Math.cbrt(n) * 0.75 : 0;
-        const A = big ? rr([25, 40]) : kind === 'bait' ? R + rr([2.5, 4]) : Array.isArray(lead) ? rr(lead) : Math.max(7, Math.min(28, readDist * rr([0.55, 0.8])));
+        const A = big ? rr([25, 40]) : kind === 'bait' ? R + rr([2.5, 4]) : Array.isArray(lead) ? rr(lead) : n >= 20 ? Math.max(6, Math.min(24, readDist * rr([0.4, 0.65])))
+          : Math.max(3.2, Math.min(20, 1.5 + sz * rr([5, 9]))); // (5-9 body lengths ahead: an animal fills a tenth of the picture and more)
         plan.leadA = A; plan.leadT = kind === 'bait' ? rr([8, 16]) : rr([12, 35]);
         const fromBehind = !prime && (beh.speed?.[1] ?? 0) * 1.5 > c.speed + 1 && rng() < 0.5;
         plan.s0 = fromBehind ? c.s - rr([15, 30]) : c.s + A + (prime ? rr([0, 10]) : rr([5, 15]));
@@ -1122,7 +1182,7 @@ export class Director {
         const vl = Math.max(0.5, speed * 0.95);
         const L = Math.min(lat, big ? 40 : Math.max(4, Math.min(vl * 7, 18)));
         const T = L / vl;
-        const dC = big ? rr([25, 40]) : readDist < 10 ? rr([5, 12]) : rr([8, 30]);
+        const dC = big ? rr([20, 34]) : n >= 20 ? (readDist < 10 ? rr([4, 9]) : rr([7, 20])) : rr([3, 6]) + sz * rr([2, 4]);
         plan.s0 = c.s + c.speed * T + dC;
         l = -side * L; plan.vl = side * vl; plan.vs = speed * (rng() - 0.5) * 0.3;
         plan.h0 = big ? (beh.over ? rr(beh.over) : rr([-6, 0])) : eye();

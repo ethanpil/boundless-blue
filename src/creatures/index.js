@@ -14,7 +14,8 @@ import { Background } from './background.js'; // --- farlife ---
 import { FarSchools } from './farschool.js';
 import { LOAD } from '../load.js';
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), h3 = Math.hypot;
+const LOOSE = new Set(['shoal', 'hover', 'drift', 'colony', 'bed']);
 const TAU = Math.PI * 2;
 const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 // coastal waters where plankton light up at night / where shrimp eyes shine in the lamp
@@ -134,6 +135,27 @@ export class Creatures {
         const b = e.bounds, z = az + b.z, dx = b.x - cp.x, dy = b.y - cp.y, dz = z - Oz - cp.z;
         if (dx * dx + dy * dy + dz * dz > 4900) continue;
         const interest = e.n >= 40 ? Math.max(0.6, it) : Math.max(it, e.n >= 15 ? 0.3 : 0.2);
+        if (e.inspect >= 0 && e.inspect < e.n) { // the one that comes over to look at the camera is worth a look back
+          const i = e.inspect, i3 = i * 3;
+          if (h3(P[i3] - cp.x, P[i3 + 1] - cp.y, az + P[i3 + 2] - Oz - cp.z) < Math.max(3.5, e.SZ[i] * 14)) { out.push({ id: e.uid * 1000 + Math.min(i, 998), key: e.sp.key, x: P[i3], y: P[i3 + 1], z: az + P[i3 + 2],
+            vx: V[i3], vy: V[i3 + 1], vz: V[i3 + 2], r: e.SZ[i] * 0.5, interest: 0.8, near: true }); continue; }
+        }
+        if (e.n <= 16 || (LOOSE.has(e.kind) && b.r > 3 && e.dist < b.r + 6)) { // a small or scattered group: one of its members (the middle of the group is often empty water)
+          let i = e.watchI | 0, i3 = i * 3;
+          const f = this.env.camDirector ? this.env.camDirector.heading : null;
+          const q = (j) => { // distance, more for what lies off the craft's heading; animals already passed are out
+            const x = P[j * 3] - cp.x, y = P[j * 3 + 1] - cp.y, zz = az + P[j * 3 + 2] - Oz - cp.z, d = h3(x, y, zz), a = f ? (x * f.x + y * f.y + zz * f.z) / Math.max(d, 0.1) : 1;
+            return a < 0.35 ? 1e3 : Math.abs(d - 2.5) + (1 - a) * 12;
+          };
+          let bq = i < e.n ? q(i) * 0.6 - 1 : 1e3; // (it stays with one)
+          const st = Math.max(1, e.n >> 5);
+          for (let j = 0; j < e.n; j += st) { const v = q(j); if (v < bq) { bq = v; i = j; } }
+          if (bq < 900) {
+            e.watchI = i; i3 = i * 3;
+            out.push({ id: e.uid * 1000 + Math.min(i, 998), key: e.sp.key, x: P[i3], y: P[i3 + 1], z: az + P[i3 + 2], vx: V[i3], vy: V[i3 + 1], vz: V[i3 + 2], r: e.SZ[i] * 0.5, interest: Math.max(it, 0.35), near: true });
+            continue;
+          }
+        }
         out.push({ id: e.uid * 1000 + 999, key: e.sp.key, x: b.x, y: b.y, z, vx: e.Cvx || 0, vy: e.Cvy || 0, vz: e.Cvz || 0, r: Math.min(b.r * 0.6, 12), interest });
       }
     }
