@@ -29,7 +29,7 @@ export default function pack(kit) {
     }),
     // Galápagos sea lion: built like the California sea lion, a little smaller
     // (in twos to fours, passing close: across the bow, head-on, and coming up alongside from behind)
-    galSeaLion: merge(S.seaLion, { col: C(0x664832, 0x8a6c4c, 0, 0x473220), size: [1.4, 2.0], hemi: null, interest: 0.9, swarm: 2, // (two pods at once)
+    galSeaLion: merge(S.seaLion, { col: C(0x564638, 0x7c6850, 0, 0x33281e), size: [1.4, 2.0], hemi: null, interest: 0.9, swarm: 2, // (two pods at once)
       beh: { n: [2, 4], speed: [1.3, 2.4], dist: [3, 12], routes: { cross: 3, oncoming: 3, escort: 1, overtake: 2 } } }),
     // black-striped salema: a slender silvery grunt with dark stripes along the back and flanks, in dense schools
     galSalema: merge(S.sardine, {

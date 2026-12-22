@@ -7,10 +7,10 @@ export default function pack(kit) {
     // weaned pups: about a metre long, big-headed and plump, chocolate brown
     puPup: merge(S.seaLion, { ...LION, interest: 1.0, body: { bumps: [['a', 0.08, 0.05, 0.26], ['a', 0.45, 0.2, -0.1]] }, eye: { t: 0.06, v: 0.3, r: 0.019 },
       fins: { flip: { t: 0.24, span: 0.075, a: -0.5, h: 0.27, dip: 0.55, sweep: 0.9, shape: 'flipper', thick: 0.1, part: 7 }, caudal: { shape: 'seal', size: 0.15 } },
-      col: C(0x5e4029, 0x8a674a, 0, 0x3c2818), size: [0.9, 1.2],
+      col: C(0x483829, 0x6e5844, 0, 0x2a2018), size: [0.9, 1.2],
       beh: { n: [3, 6], speed: [1.0, 2.0], dist: [3, 10], routes: { cross: 3, oncoming: 3, escort: 2, along: 1 } } }),
     // mothers: slender, tan when dry, golden brown in the water
-    puMother: merge(S.seaLion, { ...LION, interest: 0.95, body: { bumps: [['a', 0.14, 0.05, -0.08], ['a', 0.45, 0.2, -0.12]] }, fins: { flip: { t: 0.24, span: 0.065, a: -0.5, h: 0.23, dip: 0.55, sweep: 0.9, shape: 'flipper', thick: 0.1, part: 7 } }, col: C(0x8a6642, 0xb8956c, 0, 0x5e422a), size: [1.6, 1.9],
+    puMother: merge(S.seaLion, { ...LION, interest: 0.95, body: { bumps: [['a', 0.14, 0.05, -0.08], ['a', 0.45, 0.2, -0.12]] }, fins: { flip: { t: 0.24, span: 0.065, a: -0.5, h: 0.23, dip: 0.55, sweep: 0.9, shape: 'flipper', thick: 0.1, part: 7 } }, col: C(0x7a6550, 0xa08c70, 0, 0x4a3a2a), size: [1.6, 1.9],
       beh: { n: [1, 3], speed: [1.0, 2.0], dist: [3, 12], routes: { cross: 2, oncoming: 2, escort: 1, along: 1 } } }),
     // yellow grunts with fine lines, in packed schools that hang by the rocks
     puGrunt: merge(S.grunt, { col: C(0xf0c22c, 0xfaf0c0, 0x7a90b0, 0xf4ca2a), pat: [2, 8, 0.22], interest: 0.7,

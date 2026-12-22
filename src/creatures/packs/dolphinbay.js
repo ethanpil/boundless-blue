@@ -11,6 +11,7 @@ export default function pack(kit) {
       [-0.014, -0.013, -0.012, -0.009, -0.002, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     fins: { dorsal: [{ t0: 0.42, t1: 0.545, h: 0.105, shape: 'shark', sweep: 0.72, thick: 0.07 }], flip: { t: 0.215, h: 0.125 }, caudal: { size: 0.12 } },
     eye: { t: 0.128, r: 0.0062 },
+    face: { mouth: [0.002, 0.108, 0.05, -0.3, 0.2] },
     // dark cape, pearl-grey flank stripe, white belly
     col: C(0x39424d, 0xf4f5f3, 0x98a5b1, 0x323a44, 0x39424d), pat: [12, -0.1, 0.24], pat2: [0, 1, 0], cs: [-0.36, 0.12], scars: 0.2, rough: 0.46, sheen: 0.26,
     beh: { ...POD, n: [4, 7], speed: [2.2, 3.4], zone: 'mid', dist: [5, 16], routes: { cross: 2, oncoming: 2, escort: 2, overtake: 2 } },

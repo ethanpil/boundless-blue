@@ -53,7 +53,8 @@ const SHARK = fish({
     pelv: { t: 0.53, span: 0.05, a: -1.2, h: 0.05, dip: 0.8, sweep: 1.2, shape: 'tri' },
     caudal: { shape: 'hetero', size: 0.27, tilt: 0.12 },
   },
-  eye: { t: 0.085, v: 0.25, r: 0.0085 },
+  eye: { t: 0.085, v: 0.25, r: 0.0095 },
+  face: { under: { t: 0.062, back: 0.042, a: 1.05 }, nostrils: [0.035, -0.45, 0.0035], w: 0.0014 },
   col: { d: 0x6a7480, b: 0xeef0f0, p: 0x222222, f: 0x6a7480, a: 0x101010 },
   pat: [24, 0.18, 0], cs: [-0.05, 0.25], sheen: 0.13, rough: 0.8, iris: 0.2, scars: 0.9, // denticle skin: matte
   mot: { mode: 0, amp: 0.065, waves: 0.8, c0: 0.1, beat: 0.8, idle: 0.35 },
@@ -75,6 +76,7 @@ const CETACEAN = fish({
   body: { n: 2.1, st: null },
   fins: { anal: null, pelv: null, pect: null, dorsal: null, caudal: { shape: 'fluke', size: 0.13 } },
   eye: { t: 0.105, v: 0.0, r: 0.006, axis: [1, 0, 0.3] },
+  face: { mouth: [0.004, 0.09, -0.1, -0.15, 0.2], w: 0.0012 },
   sheen: 0.17, rough: 0.5, iris: 0.15, cs: [-0.15, 0.2], // wet and smooth, but no lacquer
   mot: { mode: 1, amp: 0.05, waves: 0.6, c0: 0.08, beat: 0.9, idle: 0.25 },
   beh: POD,
@@ -157,7 +159,7 @@ export const SPECIES = {
   parrotfish: fish({
     body: { depth: 0.34, width: 0.5, tm: 0.3, nose: 0.45, tail: 1.3, ped: 0.14, snout: 0.15, bumps: [['t', 0.06, 0.05, 0.12]] },
     fins: { dorsal: [{ t0: 0.25, t1: 0.75, h: 0.05, shape: 'long' }], anal: [{ t0: 0.55, t1: 0.75, h: 0.05, shape: 'long' }], caudal: { shape: 'lyre', size: 0.2 }, pect: { h: 0.12 } },
-    col: C(0x17b39a, 0x56d6bb, 0x0b6f6a, 0x2a9ad0, 0xff8ac8, 0xff70b0), pat: [4, 28, 0.22], pat2: [22, 0.1, 0.5], finEdge: 0.8, sheen: 0.25,
+    col: C(0x17b39a, 0x56d6bb, 0x0b6f6a, 0x2a9ad0, 0xff8ac8, 0xff70b0), pat: [4, 28, 0.22], pat2: [22, 0.1, 0.5], finEdge: 0.8, sheen: 0.25, eye: { r: 0.022 }, face: { mouth: [0.004, 0.05, -0.12, -0.2, 0.02], beak: { t: 0.006, v: -0.12, w: 0.024, h: 0.022, d: 0.014 }, w: 0.0014 },
     beh: { ...SHOAL, n: [3, 8], alt: [0.3, 1.5] }, size: [0.35, 0.6],
   }),
   lionfish: fish({
@@ -236,7 +238,7 @@ export const SPECIES = {
     det: 2,
     body: { depth: 0.36, width: 0.48, tm: 0.33, nose: 0.55, tail: 1.3, ped: 0.15, bumps: [['t', 0.09, 0.05, 0.35]] },
     fins: { dorsal: [{ t0: 0.28, t1: 0.75, h: 0.06, shape: 'long' }], caudal: { shape: 'rounded', size: 0.17 }, pect: { h: 0.14 } },
-    col: C(0x2a7a72, 0x4a9a8a, 0x174a50, 0x3a8a80, 0, 0xf0d040), pat: [31, 26, 0.48], pat2: [7, 12, 0.3], sheen: 0.15,
+    col: C(0x3c8f8a, 0x78bfa8, 0x1f5f66, 0x4a9c90, 0, 0xc8a040), pat: [31, 34, 0.42], pat2: [0, 1, 0], sheen: 0.15, eye: { r: 0.017 }, // fine scrawls on blue-green, small eyes
     mot: { amp: 0.045, beat: 0.8 }, beh: { ...SOLO, speed: [0.4, 0.7], alt: [1.5, 4] }, size: [1.2, 1.8],
   }),
   barracuda: fish({
@@ -324,14 +326,15 @@ export const SPECIES = {
     body: { ...ST([0, 0.03, 0.08, 0.13, 0.17, 0.22, 0.3, 0.42, 0.55, 0.68, 0.78, 0.86, 0.92],
       [0, 0.028, 0.04, 0.035, 0.032, 0.09, 0.135, 0.15, 0.14, 0.11, 0.06, 0.02, 0],
       [0, 0.025, 0.033, 0.03, 0.03, 0.05, 0.06, 0.065, 0.065, 0.055, 0.035, 0.015, 0],
-      [0, 0.035, 0.05, 0.045, 0.045, 0.22, 0.34, 0.38, 0.37, 0.3, 0.19, 0.06, 0]), n: 2.3, nb: 3.5, parts: [[0.185, 0.84, 10]] },
+      [0, 0.035, 0.05, 0.045, 0.045, 0.22, 0.34, 0.38, 0.37, 0.3, 0.19, 0.06, 0]), n: 2.3, nb: 3.5, parts: [[0.174, 0.84, 10]] },
     fins: {
       dorsal: null, anal: null, caudal: null, pect: null,
       flip: { t: 0.25, span: 0.07, a: -0.15, h: 0.44, dip: 0.25, sweep: 1.0, shape: 'flipper', thick: 0.1, inset: 0.85, part: 7 },
       pelv: { t: 0.74, span: 0.05, a: -0.3, h: 0.14, dip: 0.2, sweep: 1.7, shape: 'paddle', thick: 0.08, inset: 0.85 },
     },
-    eye: { t: 0.05, v: 0.3, r: 0.01 },
-    col: C(0x50492e, 0xe0d4a8, 0x88784a, 0x5a4a30, 0x2a2416, 0x3a2a10), pat: [20, 5.5, 0], pat2: [4, 45, 0.25], cs: [-0.2, 0.3], sheen: 0.08, rough: 0.66, // scaly skin; the shell (part 10) is rougher still
+    eye: { t: 0.05, v: 0.3, r: 0.0125, axis: [1, 0.15, 0.4] },
+    face: { mouth: [0.003, 0.055, -0.1, -0.35, 0.05], nostrils: [0.008, 0.6, 0.0022], w: 0.0014 },
+    col: C(0x50492e, 0xe0d4a8, 0x88784a, 0x5a4a30, 0x2a2416, 0x3a2a10), pat: [20, 7, 0], pat2: [4, 45, 0.25], cs: [-0.2, 0.3], sheen: 0.08, rough: 0.66, // scaly skin; the shell (part 10) is rougher still
     mot: { mode: 3, amp: 0.7, beat: 0.5, idle: 0.22 },
     beh: { ...SOLO, speed: [0.4, 0.8], dist: [6, 25], zone: 'floor', alt: [1, 4] }, size: [0.9, 1.2], barnacles: 0.08, scars: 0.3,
   }),
@@ -364,6 +367,7 @@ export const SPECIES = {
     beh: { kind: 'school', n: [4, 12], speed: [0.15, 0.5], zone: 'mid', routes: { hold: 3, lead: 1 } }, size: [0.28, 0.42],
   }),
   whaleShark: merge(SHARK, {
+    face: { under: { t: 0.012, back: 0.03, a: 1.35 }, nostrils: null },
     body: { depth: 0.18, width: 1.05, tm: 0.3, nose: 0.4, noseB: 0.5, tail: 1.2, ped: 0.15, tEnd: 0.73, n: 2.0, nb: 2.8, snout: -0.1, bumps: [['w', 0.03, 0.05, 0.45], ['t', 0.04, 0.05, -0.25]] },
     fins: { dorsal: [{ t0: 0.42, t1: 0.54, h: 0.09, shape: 'shark', sweep: 0.8 }, { t0: 0.68, t1: 0.71, h: 0.03 }], caudal: { shape: 'hetero', size: 0.26, tilt: 0.25 }, pect: { h: 0.15 } },
     eye: { t: 0.06, v: 0.0, r: 0.006, axis: [1, 0, 0.2] },
@@ -434,9 +438,10 @@ export const SPECIES = {
     beh: { ...GIANT, speed: [1, 1.6], dist: [15, 45] }, size: [4, 5.5], hl: true,
   }),
   hammerhead: merge(SHARK, {
+    face: { under: { t: 0.075, back: 0.03, a: 0.9 }, nostrils: null },
     body: { depth: 0.15, nose: 0.6, bumps: [['w', 0.035, 0.03, 3.4], ['t', 0.035, 0.03, -0.45], ['b', 0.035, 0.03, -0.45]] },
     fins: { dorsal: [{ t0: 0.3, t1: 0.42, h: 0.2, shape: 'falcate', sweep: 0.55, thick: 0.06 }, { t0: 0.64, t1: 0.68, h: 0.04 }] },
-    eye: { t: 0.035, v: 0, r: 0.009, x: 0.118, axis: [1, 0, 0.1] },
+    eye: { t: 0.035, v: 0, r: 0.007, x: 0.118, axis: [1, 0, 0.1] },
     col: { d: 0x6e7a7c, b: 0xf0f0ec }, beh: { ...POD, n: [4, 14], speed: [0.8, 1.3], dist: [15, 45] }, size: [2.5, 3.5], hl: true,
   }),
   sandTiger: merge(SHARK, {
@@ -462,6 +467,7 @@ export const SPECIES = {
     beh: { ...GIANT, speed: [0.3, 0.6], dist: [12, 35] }, size: [1.6, 2.4], hl: true,
   }),
   humpback: merge(CETACEAN, {
+    face: { mouth: [0.004, 0.19, 0.05, -0.12, -0.12], blow: [0.15, 0.006] },
     body: ST([0, 0.02, 0.06, 0.12, 0.2, 0.3, 0.42, 0.55, 0.66, 0.76, 0.84, 0.9, 0.92],
       [0, 0.02, 0.04, 0.06, 0.08, 0.095, 0.1, 0.095, 0.075, 0.05, 0.028, 0.015, 0],
       [0, 0.03, 0.06, 0.085, 0.1, 0.105, 0.1, 0.085, 0.06, 0.035, 0.018, 0.01, 0],
@@ -478,6 +484,7 @@ export const SPECIES = {
     beh: { ...GIANT, n: [1, 2], speed: [1.2, 2], dist: [30, 80] }, size: [12, 15], hl: true, flukeId: 0.95, barnacles: 0.35, scars: 0.6,
   }),
   blueWhale: merge(CETACEAN, {
+    face: { mouth: [0.004, 0.19, 0, -0.2, -0.12], blow: [0.17, 0.005] },
     // broad, flat U-shaped head over a deep pleated throat, splashguard ridge, slender body peaking at the
     // flippers, a tiny dorsal fin far back and a laterally keeled tail stock to wide flukes
     body: { ...ST([0, 0.02, 0.05, 0.1, 0.16, 0.22, 0.3, 0.4, 0.5, 0.6, 0.7, 0.78, 0.85, 0.9, 0.93],
@@ -492,6 +499,7 @@ export const SPECIES = {
     beh: { ...GIANT, speed: [1.5, 2.4], dist: [40, 90] }, size: [20, 26], hl: true, scars: 0.5, barnacles: 0.1,
   }),
   spermWhale: merge(CETACEAN, {
+    face: null,
     body: { ...ST([0, 0.01, 0.05, 0.15, 0.28, 0.35, 0.42, 0.55, 0.66, 0.76, 0.84, 0.9, 0.92],
       [0, 0.07, 0.085, 0.09, 0.09, 0.088, 0.09, 0.085, 0.068, 0.045, 0.026, 0.014, 0],
       [0, 0.03, 0.05, 0.06, 0.08, 0.09, 0.09, 0.08, 0.06, 0.035, 0.018, 0.01, 0],
@@ -514,11 +522,14 @@ export const SPECIES = {
     beh: { ...POD, n: [3, 7], speed: [1.8, 3], dist: [20, 55] }, size: [6, 8], hl: true,
   }),
   bottlenose: merge(CETACEAN, {
-    body: ST([0, 0.02, 0.05, 0.08, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.78, 0.86, 0.9],
-      [0, 0.012, 0.022, 0.045, 0.068, 0.088, 0.098, 0.095, 0.078, 0.05, 0.03, 0.018, 0],
-      [0, 0.012, 0.02, 0.035, 0.055, 0.075, 0.088, 0.085, 0.065, 0.035, 0.018, 0.012, 0],
-      [0, 0.014, 0.022, 0.04, 0.058, 0.075, 0.085, 0.08, 0.062, 0.035, 0.016, 0.008, 0],
-      [-0.012, -0.01, -0.008, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    // a beak set off from the round melon by a crease
+    body: ST([0, 0.008, 0.03, 0.05, 0.064, 0.085, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.78, 0.86, 0.9],
+      [0, 0.009, 0.013, 0.016, 0.034, 0.052, 0.067, 0.088, 0.098, 0.095, 0.078, 0.05, 0.03, 0.018, 0],
+      [0, 0.01, 0.0145, 0.018, 0.026, 0.036, 0.05, 0.073, 0.086, 0.085, 0.065, 0.035, 0.018, 0.012, 0],
+      [0, 0.0115, 0.0165, 0.021, 0.034, 0.047, 0.06, 0.075, 0.085, 0.08, 0.062, 0.035, 0.016, 0.008, 0],
+      [-0.012, -0.012, -0.011, -0.01, -0.006, -0.002, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    eye: { t: 0.115, v: -0.08, r: 0.0065 },
+    face: { mouth: [0.002, 0.1, 0.05, -0.32, 0.22], blow: [0.115, 0.007], w: 0.0012 },
     fins: { dorsal: [{ t0: 0.4, t1: 0.54, h: 0.1, shape: 'falcate', sweep: 1.0, thick: 0.08 }], flip: { t: 0.2, span: 0.05, a: -0.6, h: 0.12, dip: 0.55, sweep: 1.0, shape: 'flipper', thick: 0.1, part: 7 } },
     col: C(0x5a6470, 0xe0e4e8, 0, 0x5a6470), cs: [-0.15, 0.25],
     beh: { ...POD, n: [4, 10], speed: [2, 3.5], zone: 'surface', routes: { cross: 1, oncoming: 1, escort: 2 } }, size: [2.4, 3.2], hl: true, scars: 0.5,
@@ -587,12 +598,14 @@ export const SPECIES = {
   }),
   harbourSeal: fish({
     det: 2,
-    body: { ...ST([0, 0.02, 0.05, 0.1, 0.14, 0.18, 0.28, 0.4, 0.55, 0.7, 0.8, 0.86, 0.88],
-      [0, 0.03, 0.05, 0.065, 0.062, 0.065, 0.1, 0.115, 0.105, 0.07, 0.035, 0.02, 0],
-      [0, 0.025, 0.04, 0.055, 0.055, 0.065, 0.1, 0.115, 0.1, 0.065, 0.03, 0.018, 0],
-      [0, 0.03, 0.05, 0.065, 0.06, 0.065, 0.1, 0.12, 0.11, 0.075, 0.04, 0.025, 0]), n: 2.0 },
+    // a short, broad muzzle under a round forehead, almost no neck
+    body: { ...ST([0, 0.01, 0.026, 0.042, 0.06, 0.09, 0.13, 0.18, 0.28, 0.4, 0.55, 0.7, 0.8, 0.86, 0.88],
+      [0, 0.017, 0.024, 0.033, 0.05, 0.062, 0.062, 0.068, 0.1, 0.115, 0.105, 0.07, 0.035, 0.02, 0],
+      [0, 0.02, 0.031, 0.036, 0.042, 0.05, 0.056, 0.068, 0.1, 0.115, 0.1, 0.065, 0.03, 0.018, 0],
+      [0, 0.022, 0.035, 0.041, 0.05, 0.062, 0.062, 0.068, 0.1, 0.12, 0.11, 0.075, 0.04, 0.025, 0]), n: 2.0 },
     fins: { dorsal: null, anal: null, pelv: null, pect: { t: 0.24, span: 0.04, a: -0.6, aSpan: 0, h: 0.09, dip: 0.8, sweep: 1.2, shape: 'paddle', thick: 0.12 }, caudal: { shape: 'seal', size: 0.15, inset: 0.02 } },
-    eye: { t: 0.055, v: 0.35, r: 0.012 },
+    eye: { t: 0.06, v: 0.3, r: 0.0125, axis: [1, 0.25, 0.55] },
+    face: { mouth: [0.006, 0.05, -0.25, -0.5, 0.12], nose: { t: 0.007, v: 0.45, r: 0.0085 }, whisk: { n: 7, t: 0.022, v: -0.05, len: 0.06 } },
     col: C(0x6a6c6c, 0xb8b6ae, 0x2a2c2e, 0x5a5c5c), pat: [32, 26, 0.5], cs: [-0.3, 0.15], sheen: 0.2, rough: 0.46, iris: 0.1, // wet fur
     mot: { mode: 0, amp: 0.06, waves: 0.6, c0: 0.12, beat: 0.9, idle: 0.3 },
     beh: { ...POD, n: [1, 3], speed: [1, 2.2], zone: 'mid', dist: [6, 25], routes: { cross: 1, oncoming: 1, escort: 1 } }, size: [1.4, 1.8],
@@ -605,7 +618,7 @@ export const SPECIES = {
     col: C(0xd89a4a, 0xd89a4a, 0x8a3a1a, 0xe0b080, 0, 0xffb060), pat: [17, 16, 0.35], sheen: 0.3, glow: 0.3, size: [0.3, 0.5],
   }),
   moonJelly: jelly({
-    jelly: { h: 0.2, th: 1.3, nT: 32, tl: 0.12, tw: 0.003, nO: 4, ol: 0.22, ow: 0.035, scallop: 0.06, lappets: 8 },
+    jelly: { h: 0.2, th: 1.3, nT: 32, tl: 0.12, tw: 0.003, nO: 4, ol: 0.22, ow: 0.035, scallop: 0.02, lappets: 8 },
     col: C(0xdde8ff, 0xdde8ff, 0xc890e0, 0xe8eeff, 0, 0x8ab0ff), pat: [19, 1, 0], sheen: 0.16, size: [0.25, 0.4],
     beh: { ...DRIFT, n: [10, 30] },
   }),
@@ -618,6 +631,7 @@ export const SPECIES = {
     beh: { kind: 'hover', n: [1, 4], speed: [0.0, 0.05], zone: 'floor', alt: [0.15, 0.6], spread: 2, upright: true }, size: [0.12, 0.2],
   },
   manatee: merge(CETACEAN, {
+    face: { mouth: null, nostrils: [0.012, 0.35, 0.006], whisk: { n: 5, t: 0.02, v: -0.3, len: 0.018 } },
     body: { ...ST([0, 0.03, 0.07, 0.12, 0.18, 0.28, 0.4, 0.52, 0.64, 0.74, 0.8, 0.84],
       [0, 0.04, 0.06, 0.07, 0.085, 0.11, 0.125, 0.12, 0.1, 0.07, 0.045, 0],
       [0, 0.05, 0.065, 0.075, 0.09, 0.115, 0.13, 0.125, 0.1, 0.065, 0.04, 0],
@@ -794,7 +808,7 @@ export const SPECIES = {
       [0, 0.008, 0.018, 0.035, 0.05, 0.055, 0.075, 0.095, 0.095, 0.08, 0.05, 0.022, 0]), parts: [[0, 0.075, 9]], n: 2.0 },
     fins: { dorsal: null, anal: null, pect: null, pelv: null, flip: { t: 0.28, span: 0.08, a: -0.1, h: 0.24, dip: 0.55, sweep: 0.9, shape: 'flipper', thick: 0.08, part: 7 }, caudal: { shape: 'pointed', size: 0.05 } },
     eye: { t: 0.1, v: 0.45, r: 0.009 },
-    col: C(0x101318, 0xf2f2ee, 0xf5c23a, 0x101318, 0, 0xe08a3a), pat: [8, 0.13, 0.025], cs: [0.05, 0.9], sheen: 0.25, rough: 0.35,
+    col: C(0x101318, 0xf2f2ee, 0xf5c23a, 0x101318, 0, 0x5a3424), pat: [40, 0.135, 0.9], cs: [0.05, 0.9], sheen: 0.25, rough: 0.35,
     mot: { mode: 3, amp: 0.85, beat: 1.4, idle: 1.2 },
     beh: { kind: 'pod', n: [3, 10], speed: [2, 3.5], zone: 'ceiling', alt: [1, 5], dist: [5, 25], dart: 1, routes: { cross: 1, oncoming: 1, escort: 1 } }, size: [1.0, 1.2],
   }),
@@ -934,9 +948,15 @@ S.narwhal = merge(S.beluga, {
   col: C(0x5a6068, 0xd8dcdc, 0x2a2e34, 0x5a6068), pat: [3, 20, 0.3], cs: [-0.1, 0.2], size: [4, 5],
 });
 S.seaLion = merge(S.harbourSeal, {
-  body: { bumps: [['a', 0.14, 0.05, -0.08]] },
+  // a dog-like muzzle, small ear flaps, a long neck into a deep chest, slim hips
+  body: ST([0, 0.01, 0.028, 0.048, 0.068, 0.095, 0.13, 0.18, 0.25, 0.34, 0.48, 0.63, 0.76, 0.86, 0.88],
+    [0, 0.014, 0.02, 0.026, 0.042, 0.049, 0.047, 0.052, 0.076, 0.09, 0.08, 0.058, 0.036, 0.022, 0],
+    [0, 0.017, 0.026, 0.03, 0.034, 0.04, 0.046, 0.06, 0.096, 0.108, 0.086, 0.056, 0.031, 0.02, 0],
+    [0, 0.018, 0.027, 0.032, 0.042, 0.049, 0.045, 0.053, 0.086, 0.1, 0.083, 0.058, 0.036, 0.024, 0]),
+  eye: { t: 0.066, v: 0.32, r: 0.0115 },
+  face: { mouth: [0.006, 0.055, -0.2, -0.45, 0.15], nose: { t: 0.007, v: 0.5, r: 0.0085 }, whisk: { n: 7, t: 0.024, v: -0.05, len: 0.075 }, ear: { t: 0.103, v: 0.25, len: 0.02 } },
   fins: { pect: null, flip: { t: 0.24, span: 0.06, a: -0.6, h: 0.2, dip: 0.55, sweep: 0.9, shape: 'flipper', thick: 0.1, part: 7 }, caudal: { shape: 'seal', size: 0.12 } },
-  col: C(0x6a4a30, 0x8a6a4a, 0, 0x4a3420), pat: [0, 1, 0], cs: [-0.3, 0.2],
+  col: C(0x4c3b2d, 0x6c5844, 0, 0x2c221a), pat: [0, 1, 0], cs: [-0.3, 0.2], // wet fur: dark brown
   mot: { mode: 3, amp: 0.65, beat: 0.9, idle: 0.3 }, size: [1.6, 2.2],
 });
 S.leopardSeal = merge(S.harbourSeal, {
@@ -944,7 +964,7 @@ S.leopardSeal = merge(S.harbourSeal, {
   col: C(0x4e5458, 0xc8cccc, 0x1a1c1e, 0x4e5458), pat: [3, 18, 0.25], cs: [-0.15, 0.6], size: [2.6, 3.2], hemi: 'S',
 });
 S.weddellSeal = merge(S.harbourSeal, { col: C(0x3a3e44, 0x6a7078, 0xa8b0b8, 0x3a3e44), pat: [3, 14, 0.3], size: [2.4, 3], hemi: 'S' });
-S.adeliePenguin = merge(S.emperorPenguin, { col: C(0x0e1014, 0xf4f4f2, 0, 0x0e1014, 0, 0x1a1a1a), pat: [0, 1, 0], size: [0.6, 0.7], beh: { ...S.emperorPenguin.beh, n: [5, 14], speed: [2.2, 3.8] }, hemi: 'S' });
+S.adeliePenguin = merge(S.emperorPenguin, { col: C(0x0e1014, 0xf4f4f2, 0, 0x0e1014, 0, 0x2a1c18), pat: [40, 0.14, 0], size: [0.6, 0.7], beh: { ...S.emperorPenguin.beh, n: [5, 14], speed: [2.2, 3.8] }, hemi: 'S' });
 S.emperorPenguin.hemi = 'S';
 S.krill.hemi = 'S';
 S.icefish.hemi = 'S';
@@ -1308,8 +1328,9 @@ const OTTER = fish({
     flip2: { t: 0.63, span: 0.045, a: -0.45, h: 0.15, dip: 0.45, sweep: 1.8, shape: 'flipper', thick: 0.1, part: 7 },
   },
   eye: { t: 0.055, v: 0.42, r: 0.0085, axis: [1, 0.3, 0.6] },
+  face: { mouth: [0.01, 0.045, -0.3, -0.45, 0.1], nose: { t: 0.004, v: 0.35, r: 0.0105 }, whisk: { n: 7, t: 0.018, v: 0, len: 0.05 }, ear: { t: 0.088, v: 0.5, len: 0.02 }, w: 0.0016 },
   // dark brown fur, the head and face grizzled pale (older animals almost white)
-  col: C(0x4e3726, 0x5e4432, 0xd2c2a8, 0x33251a, 0x664c3a, 0x120c08), pat: [22, 0.155, 1.0], pat2: [6, 14, 0.55], cs: [0.1, 0.08],
+  col: C(0x46362a, 0x584636, 0xbcae98, 0x2e231b, 0x5c4a3a, 0x120c08), pat: [22, 0.155, 1.0], pat2: [6, 14, 0.55], cs: [0.1, 0.08],
   sheen: 0.08, rough: 0.8, iris: 0.15,
   mot: { mode: 1, amp: 0.05, waves: 0.6, c0: 0.12, beat: 1.1, idle: 0.3 },
   beh: { kind: 'otter', n: [1, 4], speed: [0.6, 1.0], zone: 'surface', spread: 7, dist: [6, 30] }, size: [1.15, 1.4], interest: 0.95,
@@ -1364,6 +1385,7 @@ Object.assign(SPECIES, {
   // ---- ice edge ----
   narwhalF: merge(S.narwhal, { extra: { bill: null }, size: [3.6, 4.2] }), // most females carry no tusk
   bowhead: merge(CETACEAN, {
+    face: null,
     // a huge bowed head about a third of the body, the arched mouthline, no dorsal fin, a white chin
     body: { ...ST([0, 0.02, 0.06, 0.12, 0.2, 0.28, 0.36, 0.46, 0.58, 0.7, 0.8, 0.88, 0.93],
       [0.02, 0.06, 0.09, 0.105, 0.11, 0.105, 0.11, 0.115, 0.105, 0.08, 0.05, 0.025, 0],
@@ -2015,7 +2037,7 @@ export const MORPHS = {
   manta: [{ p: 0.06, col: { d: 0x0e1012, b: 0x303236, p: 0x0a0a0a, f: 0x0e1012, p2: 0x1a1c1e } }], // the rare black form
   humpback: [{ p: 0.35, col: { b: 0x464c52, p: 0x8a9096, f: 0x9aa0a4 } }],               // dark bellies, greyer flippers
   harbourSeal: [{ p: 0.35, col: { d: 0x3a3634, b: 0x6a645e, p: 0x9a948a, f: 0x3a3634 } }], // the dark form: pale rings on near-black
-  seaLion: [{ p: 0.4, col: { d: 0x8e6c4a, b: 0xb29270, f: 0x6a4e34 } }, { p: 0.25, col: { d: 0x3a2818, b: 0x4c3626, f: 0x2a1c12 } }], // tan females, dark males
+  seaLion: [{ p: 0.4, col: { d: 0x786450, b: 0x98836a, f: 0x4c3c2c } }, { p: 0.25, col: { d: 0x3a2e25, b: 0x4e3f31, f: 0x261e17 } }], // tan females, dark males
 };
 export const PACK_TABLES = {};
 {

@@ -4,6 +4,7 @@ export default function pack(kit) {
   const { merge, fish, C, S, SHOAL, SCHOOL } = kit;
   // a deep, heavy body, a blunt upright forehead with a great bump, a wide tail; slate-green with a rosy face
   const bumphead = fish({
+    face: { mouth: [0.004, 0.035, -0.62, -0.66, 0.02], beak: { t: 0.012, v: -0.62, w: 0.032, h: 0.03, d: 0.016 }, w: 0.0014 },
     det: 2,
     body: { depth: 0.4, width: 0.5, tm: 0.34, nose: 0.34, tail: 1.25, ped: 0.15, tEnd: 0.84, bumps: [['t', 0.045, 0.05, 0.62], ['t', 0.1, 0.05, 0.3]] },
     fins: { dorsal: [{ t0: 0.28, t1: 0.78, h: 0.055, shape: 'long' }], anal: [{ t0: 0.56, t1: 0.78, h: 0.055, shape: 'long' }], caudal: { shape: 'rounded', size: 0.2 }, pect: { h: 0.15 } },

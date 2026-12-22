@@ -8,7 +8,7 @@ export const PART = { BODY: 0, MEDIAN: 1, PAIRED: 2, CAUDAL: 3, EYE: 4, GLOW: 5,
 const PI = Math.PI;
 
 export class GB {
-  constructor() { this.P = []; this.G = []; this.I = []; }
+  constructor() { this.P = []; this.G = []; this.I = []; this.D = null; } // (D: vertex pairs at one place that share a normal)
   get count() { return this.P.length / 3; }
   v(x, y, z, a, b, c, d) { this.P.push(x, y, z); this.G.push(a, b, c, d); return this.P.length / 3 - 1; }
   // Triangle; if an outward hint is given the winding is flipped to face it.
@@ -33,6 +33,7 @@ export class GB {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       for (const o of [a, b, c]) { nor[o] += nx; nor[o + 1] += ny; nor[o + 2] += nz; }
     }
+    if (this.D) for (const [i, j] of this.D) for (let k = 0; k < 3; k++) nor[i * 3 + k] = nor[j * 3 + k] = nor[i * 3 + k] + nor[j * 3 + k];
     for (let i = 0; i < n * 3; i += 3) {
       const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]);
       if (l > 1e-12) { nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; } else nor[i + 1] = 1;
@@ -180,8 +181,15 @@ export function loft(gb, prof, nL, nA, partFn) {
     }
     rings.push(ring);
   }
+  const G = gb.G, P = gb.P;
   for (let i = 0; i < nL; i++) {
-    const A = rings[i], B = rings[i + 1];
+    const A = rings[i]; let B = rings[i + 1];
+    // Where one part ends and the next begins (neck and shell, beak and head) the ring is doubled: a shared vertex would
+    // blend the part number, and the pixels between "skin" and "shell" ran through every material in between.
+    if (G[A[0] * 4] !== G[B[0] * 4] && i > 0 && i < nL - 1) {
+      const pt = G[A[0] * 4];
+      B = B.map((b) => { const d = gb.v(P[b * 3], P[b * 3 + 1], P[b * 3 + 2], pt, G[b * 4 + 1], G[b * 4 + 2], G[b * 4 + 3]); (gb.D || (gb.D = [])).push([d, b]); return d; });
+    }
     for (let j = 0; j < nA; j++) {
       const j1 = (j + 1) % nA;
       gb.tri(A[j], B[j], A[j1]);
@@ -489,7 +497,7 @@ export function buildFish(sp, lod = 0) {
     const y = o.yc + E.v * hy;
     let x = o.wid * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(E.v), n)), 1 / n);
     if (E.x !== undefined) x = E.x;
-    x = Math.max(0.0005, x - E.r * (E.inset ?? 0.45));
+    x = Math.max(0.0005, x - E.r * (E.inset ?? ((sp.det ?? 1) > 1 ? 0.58 : 0.45))); // (big animals: set into the head)
     const ax = E.axis || [1, 0.12, 0.25];
     for (const side of [1, -1]) {
       sphere(gb, side * x, y, 0.5 - E.t, E.r, det.eLat, det.eLon, PART.EYE, [side * ax[0], ax[1], ax[2]]);
@@ -499,7 +507,64 @@ export function buildFish(sp, lod = 0) {
   return gb.finish();
 }
 
+// A face for the animals seen close (sp.face; the finest mesh only): mouth line, nose pad, nostrils, blowhole, whiskers and
+// ear flaps, laid on the skin as thin tubes and pads. Black parts are PART.EYE with aG.y = 1 (the pupil's black) and aG.z > 0 (no gloss).
+//   mouth: [t0, t1, v0, v1, curl]  one line each side from station t0 back to t1, at section height v0 -> v1 (curl: its end
+//          turns up), or under: { t, back, a } a crescent under the snout (sharks); w: line half-width (body lengths)
+//   nose: { t, v, r }  black pad on the tip; nostrils: [t, v, r]; blow: [t, r]; ear: { t, v, len }
+//   whisk: { n, t, v, len }  each side; beak: { t, v, w, h, d }  a parrotfish's tooth plates
+function face(gb, sp, prof, det, X) {
+  const o = {}, s3 = [0, 0, 0], blk = () => [PART.EYE, 1, 1, 0]; // (aG.z = 1: matt)
+  const at = (t, v, side) => { // the point of the skin at station t and section height v
+    prof(t, o); const n = v >= 0 ? o.n : o.nb;
+    section(o, Math.asin(Math.sign(v) * Math.pow(Math.min(1, Math.abs(v)), n / 2)), s3);
+    return [side * s3[0], s3[1], 0.5 - t];
+  };
+  const dab = (x, y, z, r, a, b, ax, sc) => { const n0 = gb.count, G = gb.G; sphere(gb, x, y, z, r, a, b, PART.EYE, ax, sc, 0.6); for (let i = n0; i < gb.count; i++) G[i * 4 + 1] = 1; };
+  const w = X.w ?? 0.0014, fine = Math.max(6, Math.round(det.nL / 4));
+  for (const side of [1, -1]) {
+    if (X.mouth) {
+      const [t0, t1, v0, v1, curl = 0] = X.mouth, pts = [], rad = [];
+      for (let i = 0; i <= fine; i++) { const f = i / fine; pts.push(at(t0 + (t1 - t0) * f, v0 + (v1 - v0) * f + curl * f * f * f, side)); rad.push(i === fine ? 0 : w * (1 - 0.35 * f)); }
+      tube(gb, pts, rad, 3, blk);
+    }
+    if (X.nostrils) { const [t, v, r] = X.nostrils, p = at(t, v, side); dab(p[0], p[1], p[2], r, 3, 5, [side, 0.4, 0.4], [1, 0.7, 1.3]); }
+    if (X.ear) {
+      const p = at(X.ear.t, X.ear.v, side), L = X.ear.len;
+      tube(gb, [[p[0] * 0.92, p[1], p[2]], [p[0] + side * L * 0.32, p[1] - L * 0.12, p[2] - L * 0.5], [p[0] + side * L * 0.3, p[1] - L * 0.4, p[2] - L]], [L * 0.2, L * 0.17, 0], 4, () => [PART.BODY, 0.6, 0, 0], 0.6);
+    }
+    if (X.whisk) {
+      const K = X.whisk;
+      for (let i = 0; i < K.n; i++) {
+        const f = K.n > 1 ? i / (K.n - 1) : 0.5, p = at(K.t * (0.75 + 0.5 * ((i * 0.618) % 1)), K.v - 0.3 * f, side), L = K.len * (0.65 + 0.35 * Math.sin((0.25 + f * 0.6) * PI)), dn = 0.1 + 0.5 * f;
+        tube(gb, [p, [p[0] + side * L * 0.55, p[1] - L * dn * 0.4, p[2] - L * 0.12], [p[0] + side * L * 0.85, p[1] - L * dn, p[2] - L * 0.45]], [L * 0.012, L * 0.008, 0], 3, () => [PART.TOOTH, 0, 0, 0]);
+      }
+    }
+  }
+  if (X.under) { // a shark's mouth: a wide crescent on the flat underside of the snout, corners back
+    const U = X.under, pts = [], rad = [], n = fine + 4;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n * 2 - 1, t = U.t + U.back * f * f; prof(t, o); section(o, -PI / 2 + f * U.a, s3);
+      pts.push([s3[0], s3[1], 0.5 - t]); rad.push(i === 0 || i === n ? 0 : w * 1.5 * (1 - 0.4 * f * f));
+    }
+    tube(gb, pts, rad, 3, blk);
+  }
+  const pad = (t, v, r, sc, ax) => { const p = at(t, v, 1); dab(0, p[1], p[2], r, 4, 7, ax, sc); };
+  if (X.nose) pad(X.nose.t, X.nose.v ?? 0.3, X.nose.r, [1.15, 0.8, 0.8], [0, 0.3, 1]);
+  if (X.beak) { // a parrotfish's fused teeth: a pale plate above and one below the mouth line, on the front of the face
+    const K = X.beak, p = at(K.t, K.v, 1);
+    for (const q of [0.42, -0.42]) sphere(gb, 0, p[1] + q * K.h, p[2] - 0.004, 1, 4, 10, PART.TOOTH, [0, 0, 1], [K.w, K.h * 0.5, K.d], 0);
+  }
+  if (X.blow) pad(X.blow[0], 1, X.blow[1], [1.3, 0.3, 0.8], [0, 1, 0]);
+}
+
 function extras(gb, sp, prof, det) {
+  // (bony fish without a face of their own get a plain mouth line, once they are close enough for the fine mesh)
+  if (det.nL > 30) {
+    const F = sp.face, bony = F === undefined && sp.eye && sp.mot && sp.mot.mode === 0 && sp.gill !== false && !sp.translucent && !(sp.extra && (sp.extra.bill || sp.extra.gape || sp.extra.teeth));
+    if (F && !sp.gape && !(sp.extra && sp.extra.gape)) face(gb, sp, prof, det, F);
+    else if (bony) face(gb, sp, prof, det, { mouth: [0.003, Math.min(0.075, sp.eye.t * 0.85), -0.05, -0.42, 0.04], w: 0.0016 });
+  }
   const X = sp.extra || {}, o = {};
   const sides = Math.max(4, det.eLon - 2);
   if (X.bill) { // sailfish / marlin / narwhal tusk (single, forward)
@@ -700,7 +765,8 @@ export function buildJelly(sp, lod = 0) {
   const gb = new GB(), J = sp.jelly, lv = levelOf(sp, lod), det = lv <= 1 ? 0 : 1;
   const rng = mulberry32(J.seed ?? 5);
   // swarm jellies (hundreds at once) use a much lighter bell
-  const nR = J.cheap ? (lv <= 1 ? 5 : 8) : lv <= 1 ? 7 : lv >= 3 ? 13 : 10, nA = J.cheap ? (lv <= 1 ? 10 : 18) : lv <= 1 ? 16 : lv >= 3 ? 32 : 24;
+  const nR = J.cheap ? (lv <= 1 ? 5 : 11) : lv <= 1 ? 7 : lv >= 3 ? 13 : 10, nA = J.cheap ? (lv < 1 ? 10 : lv === 1 ? 14 : 32) : lv <= 1 ? 20 : lv >= 3 ? 40 : 32;
+  const scal = nA >= (J.lappets ?? 8) * 3 ? J.scallop ?? 0.04 : 0; // (fewer points than that per lappet drew a star-shaped rim)
   const H = J.h, thMax = J.th ?? 1.7;
   const rings = [];
   const rN = thMax > PI / 2 ? 1 : Math.sin(thMax), rimR = 0.5 * Math.sin(thMax) / rN + (J.flare ?? 0) * 0.5;
@@ -714,7 +780,7 @@ export function buildJelly(sp, lod = 0) {
     const ring = [];
     for (let j = 0; j < nA; j++) {
       const ph = (j / nA) * PI * 2;
-      const rr = r * (1 + (J.scallop ?? 0.04) * Math.cos(ph * (J.lappets ?? 8)) * Math.max(0, u - 0.8) * 5);
+      const rr = r * (1 + scal * Math.cos(ph * (J.lappets ?? 8)) * Math.max(0, u - 0.8) * 5);
       ring.push(gb.v(Math.cos(ph) * rr, y, Math.sin(ph) * rr, PART.BODY, H > 0 ? y / H : 0, j / nA, 0));
     }
     rings.push(ring);
@@ -740,14 +806,16 @@ export function buildJelly(sp, lod = 0) {
   // oral arms (frilly, from the centre); club-ended tubes for Mastigias-like swarm jellies
   const nO = J.nO ?? 0;
   if (J.club) {
-    sphere(gb, 0, -0.05, 0, 1, 3, lv <= 1 ? 6 : 8, PART.ARM, [0, 1, 0], [0.16, 0.09, 0.16], 0); // dense oral mass under the bell
-    const ns = lv <= 1 ? 3 : 4, sides = lv <= 1 ? 3 : 4;
+    sphere(gb, 0, -0.05, 0, 1, lv <= 1 ? 3 : 6, lv <= 1 ? 6 : 14, PART.ARM, [0, 1, 0], [0.16, 0.09, 0.16], 0); // dense oral mass under the bell
+    const ns = lv <= 1 ? 3 : 8, sides = lv <= 1 ? 3 : 7;
     for (let k = 0; k < nO; k++) {
       const ph = (k / nO) * PI * 2 + 0.3, L = J.ol * (0.75 + 0.35 * rng()), pts = [], rad = [];
       for (let i = 0; i <= ns; i++) {
         const f = i / ns;
         pts.push([Math.cos(ph) * (0.06 + 0.1 * f), -0.04 - f * L, Math.sin(ph) * (0.06 + 0.1 * f)]);
-        rad.push(i === ns ? 0 : (J.ow ?? 0.04) * (i === ns - 1 ? 1.6 : 0.8 - 0.15 * f) + (i === ns - 1 ? J.club : 0) * 0.5);
+        // (fine: a slim arm that swells into a rounded, tapering club)
+        rad.push(i === ns ? 0 : lv > 1 ? (J.ow ?? 0.04) * (0.75 - 0.2 * f) + (J.club * 0.5 + (J.ow ?? 0.04) * 0.7) * Math.pow(Math.sin(PI * Math.min(1, Math.max(0, (f - 0.3) / 0.7))), 1.2)
+          : (J.ow ?? 0.04) * (i === ns - 1 ? 1.6 : 0.8 - 0.15 * f) + (i === ns - 1 ? J.club : 0) * 0.5);
       }
       tube(gb, pts, rad, sides, (i) => [PART.ARM, 1, k * 2.11 + 5, (i / ns) * L]);
     }
@@ -771,10 +839,12 @@ export function buildSiphonophore(sp) {
   for (let i = 0; i <= nS; i++) {
     const t = i / nS;
     pts.push([0, 0, 0.5 - t]);
-    const head = t < 0.06 ? 0.02 * Math.sin((t / 0.06) * PI) : 0;
-    rad.push(i === 0 || i === nS ? 0 : 0.004 + head + 0.0035 * Math.abs(Math.sin(t * 160)));
+    rad.push(i === 0 || i === nS ? 0 : 0.004 + 0.0035 * Math.abs(Math.sin(t * 160)));
   }
   tube(gb, pts, rad, 6, (i) => [PART.BODY, 0, 0, 0]);
+  // the gas float at the tip, then pairs of swimming bells down the first stretch of the stem
+  sphere(gb, 0, 0, 0.5, 0.011, 7, 12, PART.BODY, [0, 0, 1], [0.8, 0.8, 1.5]);
+  for (let i = 0; i < 5; i++) for (const q of [1, -1]) sphere(gb, q * 0.0115, 0.002, 0.478 - i * 0.0125 - (q > 0 ? 0 : 0.006), 0.0105, 5, 10, PART.BODY, [q, 0.2, 0.3], [1.15, 0.85, 0.75]);
   for (let i = 0; i < 40; i++) {
     const t = 0.08 + 0.9 * (i / 39);
     sphere(gb, 0, -0.006, 0.5 - t, 0.0045, 2, 4, PART.GLOW, [0, -1, 0]);

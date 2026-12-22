@@ -444,6 +444,12 @@ vec2 crPat(float ty, vec2 q, float t, float vN, float sc, float pr, float sd, fl
     vec3 c = crCell(q * sc + sd);
     float r = pr * (0.6 + 0.5 * c.z);
     m = smoothstep(r - 0.14, r - 0.06, c.x) * (1.0 - smoothstep(r, r + 0.06, c.x));
+  } else if (T == 40) {    // a penguin's head: black to the throat (sc: where it ends), with a gold patch behind the ear that
+    // narrows and fades down toward the chest (pr: its strength, 0 none)
+    float y = clamp((0.55 - vN) / 1.3, 0.0, 1.0), c0 = sc + 0.004 + 0.035 * y * y, w = mix(0.02, 0.011, y);
+    float d = abs(t - c0) / w;
+    m = pr * (1.0 - smoothstep(0.6, 1.0, d)) * smoothstep(0.72, 0.5, vN) * smoothstep(-1.0, -0.2, vN);
+    e = (1.0 - smoothstep(-0.004, 0.006, t - (c0 - w * 0.6 * step(0.01, pr)))) * (1.0 - m) * 1.15;
   } else if (T == 27) {    // dorsal-only spots (eagle rays, top view)
     vec3 c = crCell(q * sc + sd);
     float r = pr * (0.6 + 0.5 * c.z);
@@ -583,6 +589,7 @@ vec2 q = vec2(-vLoc.z, vLoc.y);
 if (crMode == 2.0 || crMode == 4.0 || crMode == 6.0) q = vec2(vLoc.x, -vLoc.z);
 if (crMode == 9.0) q = vec2(vLoc.y, vLoc.z);
 if (crMode == 1.0 || crMode == 3.0) q = vec2(-vLoc.z, vLoc.y + abs(vLoc.x)); // wrap over the back (no lateral streaking from above)
+if (crPart == 10.0 && crMode == 3.0) q = vec2(-vLoc.z, abs(vLoc.x) * 1.1);      // a turtle's shell is flat: plates laid from above, mirrored
 if (crMode == 10.0) q = vec2(-vLoc.z + vLoc.y * 0.5, vLoc.x + vLoc.y * 0.5);   // walkers: mostly seen from above
 vec2 qw = vec2(-vLoc.z, vLoc.y + abs(vLoc.x));                                 // wrapped coords for marks on top surfaces
 float sd = fract(vPat.y * 7.31 + vPat2.x * 3.17) * 50.0 + vVar.x * 97.0;  // per-individual pattern seed / phase
@@ -654,7 +661,8 @@ if (crPart == 4.0) {            // eye: glossy black pupil, iris ring
   vec3 iris = cA * (0.15 + 0.85 * pk.z);
   crCol = mix(iris, vec3(0.004), smoothstep(0.76, 0.82, c));
   crCol = mix(cD * 0.35, crCol, smoothstep(0.42, 0.52, c));
-  crRough = 0.05; crSheen = 0.5;
+  // (a cornea mirrors about 3% of the water straight on: at a sheen of 0.5 the upper half of every eye was white)
+  crRough = mix(0.05, 0.8, min(1.0, vGv.z * 1.3)); crSheen = vGv.z > 0.05 ? 0.03 : 0.12;
 } else if (crPart == 5.0) {     // light organ
   crCol = cA * 0.4;
   float fl = 0.85 + 0.15 * sin(uTime * 2.3 + vPat.y * 3.0) * sin(uTime * 0.71);
@@ -686,8 +694,8 @@ float crScar = vVar2.x * (1.0 - crJuv);
 #if WQ > 0
 // Skin relief in body lengths, for FRAG_BUMP (medium and up): scale rows, shell plates, creases, barnacles.
 float crRel = crPH * (1.0 - smoothstep(0.008, 0.025, crFp));
-if (crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5))) {
-  // big smooth skins (cetaceans, sharks) read as plastic up close: broad blotches break up the flat flanks, and fine
+if (crPart == 0.0 && (crMode == 1.0 || crMode == 3.0 || (crMode == 0.0 && crNoGill > 0.5))) {
+  // (mode 3: the wet fur of sea lions, the feathers of penguins) big smooth skins (cetaceans, sharks) read as plastic up close: broad blotches break up the flat flanks, and fine
   // creases run along the body (wrinkles, healed scuffs). Not on low: three more noise taps
   float bm = crFbm(qw * vec2(3.0, 5.0) + sd * 0.7);
   float wr = crNoise(qw * vec2(40.0, 170.0) + sd);
@@ -790,7 +798,7 @@ if (crScar > 0.01 && (crPart == 0.0 || crPart == 10.0)) { // healed scratches an
   // thin wiggly scratches along a noise contour, sparse and individual
   float cn = crNoise(qw * vec2(5.0, 9.0) + vVar.x * 40.0);
   float sc2 = (1.0 - smoothstep(0.0, 0.012, abs(cn - 0.5))) * smoothstep(0.62, 0.7, crNoise(qw * 1.7 + vVar.x * 23.0));
-  crCol = mix(crCol, crCol * 1.45 + 0.05, sc2 * crScar * 0.55);
+  crCol = mix(crCol, crCol * 1.35 + 0.03, sc2 * crScar * 0.32);
 }
 if (crScar > 0.05 && crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5 && vPat2.z < 0.5))) {
   // rake marks (cetaceans, sharks): sets of 3-5 parallel pale tooth lines a few centimetres apart, left by a
@@ -826,7 +834,7 @@ if (crPart == 10.0) {
   crRough = mix(crRough, 0.9, film);
 }
 if (vVar2.z > 0.01 && (crPart == 10.0 || (crMode == 1.0 && crPart == 0.0 && vN > -0.3 && crT < 0.35))) { // barnacles
-  vec3 bc = crCell(qw * 42.0 + vVar.x * 13.0);
+  vec3 bc = crCell((crPart == 10.0 ? q : qw) * 42.0 + vVar.x * 13.0);
   float bb = (1.0 - smoothstep(0.12, 0.24, bc.x)) * step(1.0 - vVar2.z, bc.z);
   crCol = mix(crCol, vec3(0.62, 0.6, 0.53), bb * 0.85); crRough = mix(crRough, 0.9, bb);
 #if WQ > 0
@@ -860,7 +868,8 @@ if (uCrGrade > 0.001 && crPart != 4.0) {
   // eases off there: a turtle at arm's length went orange with both.
   float gl = dot(crCol, vec3(0.3, 0.55, 0.15));
   float gx = max(crCol.r, max(crCol.g, crCol.b)), gn = min(crCol.r, min(crCol.g, crCol.b));
-  float gk = uCrGrade * smoothstep(0.08, 0.45, (gx - gn) / max(gx, 1e-4))
+  // (wet brown fur is dull: lifted like a reef fish, sea lions came out brick red)
+  float gk = uCrGrade * (crMode == 3.0 && vPat2.z > 0.15 && crPart != 9.0 ? 0.55 : 1.0) * smoothstep(0.18, 0.55, (gx - gn) / max(gx, 1e-4))
     * (1.0 - 0.6 * min(uFill, 1.0) / (1.0 + 0.25 * dot(vViewPosition, vViewPosition)));
   vec3 gc = max(vec3(0.0), gl + (crCol - gl) * 1.15);
   gc.r *= 1.35;
@@ -940,8 +949,9 @@ const FRAG_SHEEN = /* glsl */`
   if (crPart == 4.0) {
     // catchlight: the wet cornea mirrors a small bright point of Snell's window (or the lamps beside the lens), so a
     // near eye reads as alive rather than a painted disc
-    float cl = smoothstep(0.7, 0.9, rd.y) * uSunScatter * sk * (1.0 - 0.6 * uNight);
-    reflectedLight.indirectSpecular += uSunColor * cl * 0.7 * exp(-uLightSigma * dB) + vec3(1.0, 0.94, 0.85) * (uLamp * pow(nv, 60.0) * exp(-uSigma * length(vViewPosition)) * 1.2
+    // (a small round spot between the sun and the zenith; none on the matt black of a nose or a mouth line)
+    float cl = smoothstep(0.965, 0.985, dot(rd, normalize(uSunDir + vec3(0.0, 0.8, 0.0)))) * step(vGv.z, 0.05) * uSunScatter * sk * (1.0 - 0.6 * uNight);
+    reflectedLight.indirectSpecular += uSunColor * cl * 1.1 * exp(-uLightSigma * dB) + vec3(1.0, 0.94, 0.85) * (uLamp * pow(nv, 60.0) * exp(-uSigma * length(vViewPosition)) * 1.2
       * smoothstep(0.6, 0.9, -normalize(vViewPosition).z)); // only inside the beams (an eye beside the lens stays dark)
   }
   if (uLamp > 0.001) {
