@@ -12,6 +12,7 @@ import { FX } from './fx.js';
 import { Separation } from './sep.js';
 import { Background } from './background.js'; // --- farlife ---
 import { FarSchools } from './farschool.js';
+import { LOAD } from '../load.js';
 
 const _v = new THREE.Vector3();
 const TAU = Math.PI * 2;
@@ -37,6 +38,7 @@ export class Creatures {
     const T = { low: [0.6, 26, 1800, 170000, 3], medium: [0.85, 30, 2500, 360000, 4], high: [1, 34, 3000, 460000, 5], ultra: [1.15, 40, 3600, 600000, 8] }[env.tier] || [1, 34, 3000, 460000, 5];
     this.tierScale = T[0];
     this.maxEnc = T[1]; this.maxInstances = T[2]; this.maxTris = T[3]; this.maxNear = T[4];
+    this._budget = T; this._loadK = 1; // (LOAD: load.js)
     this.instances = 0; this.trisTotal = 0;
     this.nearActive = 0; this.lodQueue = new Map();
     this.forceSpecies = qs.get('cr');
@@ -379,6 +381,10 @@ export class Creatures {
   update(dt, time, cam) {
     const t0 = performance.now();
     const c = this.ctx;
+    if (LOAD.cr !== this._loadK) { // the quality controller asks for fewer animals (or allows them back): new groups follow
+      const T = this._budget, k = this._loadK = LOAD.cr;
+      this.maxEnc = Math.round(T[1] * (0.4 + 0.6 * k)); this.maxInstances = Math.round(T[2] * k); this.maxTris = T[3] * k; this.maxNear = Math.max(1, Math.round(T[4] * k));
+    }
     // camera kinematics (global coordinates)
     let jumped = false;
     if (this.lastS !== null) {

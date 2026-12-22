@@ -41,7 +41,7 @@ export const SURF_GLSL = /* glsl */`
 uniform sampler2DArray uSurf;
 float sfWarm = 0.0;
 vec4 sfRead(vec2 uv, vec2 gx, vec2 gy, float layer) {
-#if WQ >= 2
+#if WQ >= 1
   gx *= 0.6; gy *= 0.6;   // a sharper mip level: the temporal pass (post.js) averages the frames
 #endif
   vec4 t = textureGrad(uSurf, vec3(uv, layer), gx, gy) - vec4(0.50196, 0.50196, 0.5, 0.5);
@@ -79,8 +79,18 @@ vec3 sfDeep(vec3 p, vec3 n, vec3 dpx, float P, float layer, float k) {
 }
 #endif
 vec4 sfTri(vec3 p, vec3 n, vec3 dpx, vec3 dpy, float P, float layer) {
-  vec3 w = abs(n); w *= w; w *= w; w = max(w - 0.02, 0.0); w /= (w.x + w.y + w.z + 1e-5);
   float iP = 1.0 / P;
+  // Where a pixel covers more than about a tenth of the tile only the scan's mean is left, which is no change at all:
+  // the detail eases out before that and the reads are skipped (up to 15 of them; over a quarter of the low tier's frame).
+  float far = 1.0 - smoothstep(0.0036, 0.0169, max(dot(dpx, dpx), dot(dpy, dpy)) * iP * iP);
+  if (far <= 0.0) { sfWarm = 0.0; return vec4(0.0); }
+  vec3 w = abs(n); w *= w; w *= w;
+#if WQ < 2
+  w = max(w - 0.35 * max(w.x, max(w.y, w.z)), 0.0);   // (narrower blends: most pixels read one plane)
+#else
+  w = max(w - 0.02, 0.0);
+#endif
+  w *= far / (w.x + w.y + w.z + 1e-5);
   vec3 g = vec3(0.0); vec2 c = vec2(0.0);
   if (w.x > 0.0) { vec4 t = sfRead(vec2(p.z, -p.y) * iP, vec2(dpx.z, -dpx.y) * iP, vec2(dpy.z, -dpy.y) * iP, layer) * w.x; g += vec3(0.0, -t.y, t.x); c += t.zw; }
   if (w.y > 0.0) { vec4 t = sfRead(p.xz * iP, dpx.xz * iP, dpy.xz * iP, layer) * w.y; g += vec3(t.x, 0.0, t.y); c += t.zw; }

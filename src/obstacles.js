@@ -1,11 +1,18 @@
 // Solid-obstacle registry so creatures can avoid props (rocks, coral heads, columns, hulls...).
 // Obstacles are capsules between points A and B (a sphere when A == B), in GLOBAL coordinates
 // using travel distance s (global z = -s). Stored in a 2D spatial hash over (x, s).
-const CELL = 8;
+const CELL = 8, ROW = 16;
 const key = (i, j) => i * 73856093 ^ j * 19349663;
 
 export class Obstacles {
-  constructor() { this.map = new Map(); this.count = 0; }
+  constructor() { this.map = new Map(); this.count = 0; this.ver = 0; this.rows = new Map(); }
+
+  // Has fixed rock been registered between s0 and s1 since version `v` (an earlier value of .ver)? The creatures re-check
+  // their surroundings on this: on any change of `count`, every group in the water did so in the same frame.
+  since(v, s0, s1) {
+    for (let j = Math.floor(s0 / ROW), j1 = Math.floor(s1 / ROW); j <= j1; j++) if ((this.rows.get(j) || 0) > v) return true;
+    return false;
+  }
 
   // o = { ax, ay, as, bx, by, bs, r }
   add(o) {
@@ -22,6 +29,11 @@ export class Obstacles {
       a.push(o); o._cells.push(k);
     }
     this.count++;
+    if (!o.sur) { // (bodies that move, src/surprises/, are read live)
+      this.ver++;
+      if (this.rows.size > 4000) this.rows.clear();
+      for (let j = Math.floor(j0 * CELL / ROW), j2 = Math.floor((j1 + 1) * CELL / ROW); j <= j2; j++) this.rows.set(j, this.ver);
+    }
     return o;
   }
 

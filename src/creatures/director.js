@@ -11,6 +11,8 @@ import { WhaleCrowd } from './wf_crowd.js'; // --- whalefall ---
 import { ZONES } from '../zones/index.js';
 import { SCENES } from './scenes/index.js';
 
+const LATE = { late: true }; // thrown by spawnAt while a species is still to be built (poiTick)
+
 // [species key | 'proc:<kind>', weight, cooldown (s)]
 // target = desired simultaneous encounters, lat = max lateral offset from the camera path.
 // night / dusk lists are blended in by U.uNight (diel vertical migration, nocturnal hunters, dusk feeding).
@@ -388,17 +390,31 @@ export class Director {
       // near the encounter cap, leave it for a later tick (it stays in the query window for tens of metres): marked
       // done first, a POI passed while the cap was full was lost for good (--- ctpass ---)
       if (sys.enc.length > sys.maxEnc - 4) continue;
-      this.poiDone.set(key, p.s);
       const cd = this.poiCool || (this.poiCool = {}); // the same kind of set piece at most every ~35 s
       // --- brinepool --- a POI may set its own gap to the last set piece of its type (data.cd, seconds)
-      if ((cd[p.type] ?? -1e9) > this.clock - (p.data && p.data.cd !== undefined ? p.data.cd : p.type === 'brine-pool' || p.type === 'ledge' ? 45 : p.type === 'anemone' ? 5 : 25)) continue;
-      if (this.setPiece(p, c)) { cd[p.type] = this.clock; return true; } // at most one set piece per tick
+      if ((cd[p.type] ?? -1e9) > this.clock - (p.data && p.data.cd !== undefined ? p.data.cd : p.type === 'brine-pool' || p.type === 'ledge' ? 45 : p.type === 'anemone' ? 5 : 25)) { this.poiDone.set(key, p.s); continue; }
+      // A species whose geometry is not built yet is built in idle time and the set piece waits for it, while there is
+      // way left (spawnAt throws LATE before the first animal of the piece is in the water): built on the spot it cost
+      // a phone 30 ms and more in one frame.
+      const tries = (this.poiLate || (this.poiLate = new Map())).get(key) || 0;
+      this.mayWait = tries < 12 && p.s - c.s > 38;
+      let ok = false;
+      try { ok = this.setPiece(p, c); } catch (e) {
+        if (e !== LATE) { this.mayWait = false; throw e; }
+        this.mayWait = false; this.poiLate.set(key, tries + 1);
+        continue;
+      }
+      this.mayWait = false; this.poiDone.set(key, p.s); this.poiLate.delete(key);
+      if (this.poiLate.size > 60) this.poiLate.clear();
+      if (ok) { cd[p.type] = this.clock; return true; } // at most one set piece per tick
     }
     return false;
   }
   spawnAt(key, p, over = {}) {
     const sys = this.sys, sp = this.species(key);
     if (!sp || sys.enc.length >= sys.maxEnc - 1) return null;
+    if (!sys.cache.has(sp, 0)) { if (this.mayWait && sys.wantLod) { sys.wantLod(sp, 0); throw LATE; } }
+    else this.mayWait = false;
     const plan = this.plan(sp, this._c, true, sys.seq.weights(p.s), sys.maxInstances - sys.instances, sys.maxTris - sys.trisTotal, false, false);
     if (!plan) return null;
     plan.s0 = p.s; plan.l0 = p.x - sys.shape.pathX(p.s); plan.noSeek = true; plan.fadeIn = true; plan.poi = p;

@@ -7,6 +7,7 @@ import { buildSpecies, hasSpeck, hasCard, levelOf, heroCount, heroVariant } from
 import './plans/index.js'; // body plans added by modules (registerPlan)
 import { interestOf, MORPHS } from './species.js';
 import { Obstacles } from '../obstacles.js';
+import { LOAD } from '../load.js';
 import { bodyShape, JELLY_PAD, segSegDist } from './sep.js';
 
 // Max terrain slope assumed by the terrain-clearance budget (blue-hole and cave walls are near vertical):
@@ -447,7 +448,8 @@ export class Encounter {
     this.SAIL = sp.sail ? new Float32Array(n * 2).fill(sp.sail.cruise ?? 0) : null;
     // --- gape --- a rorqual's lunge (sp.gape, build.js loftGape): [jaw 0..1, pouch 0..1] of member 0, set by its scene
     this.GAPE = sp.gape ? new Float32Array(2) : null;
-    this.worstPen = 0; this.regCount = -1; this.simSkip = 0; this.simAcc = 0;
+    this.worstPen = 0; this.regCount = -1; this.simSkip = this.uid | 0; // (groups that step every 2nd or 3rd frame take turns)
+    this.simAcc = 0;
     this.event = null; this.threats = null; this.nThreat = 0; this.lookCam = 0;
     if (this.kind === 'school') { this.HB = new Float32Array(64); this.hbI = 0; this.hbT = 0; this.DLY = new Uint8Array(n); }
     this.matrixDirty = true;
@@ -1342,6 +1344,13 @@ export class Encounter {
     a[9] = top;
   }
 
+  // rock registered near this group since it last looked (obstacles.js)?
+  _newRock(reg) {
+    if (this.regCount < 0) return true;
+    const b = this.bounds, s = -(this.anchorZ + b.z), m = b.r + 16;
+    return reg.since(this.regCount, s - m, s + m);
+  }
+
   // ======================================================================
   update(dt, c) {
     this.stepped = false;
@@ -1358,7 +1367,7 @@ export class Encounter {
     // simulation LOD: off-screen groups and groups too small to read step at a third of the rate,
     // small-on-screen groups beyond 35 m at half the rate (accumulated dt; obstacle budgets use real displacement)
     const dd = this.dist || 0, px = this.baseSize * 600 / Math.max(dd, 1), reg0 = this.sys.env && this.sys.env.obstacles;
-    const rate = dd < 25 || this.kind === 'colony' || this.kind === 'peek' || this.event || (reg0 && reg0.count !== this.regCount) ? 1
+    const rate = dd < 25 || this.kind === 'colony' || this.kind === 'peek' || this.event || (reg0 && reg0.ver !== this.regCount && this._newRock(reg0)) ? 1
       : !this.visible || px < 6 ? 3 : dd > 35 && px < 14 ? 2 : 1;
     if (rate > 1) {
       this.simAcc += dt;
@@ -1372,7 +1381,10 @@ export class Encounter {
     // obstacles registered after we settled (chunk layouts finish later): refresh and re-validate everything
     const reg = this.sys.env && this.sys.env.obstacles;
     const rc = reg ? reg.count : 0;
-    if (rc !== this.regCount) { this.regCount = rc; this.obsValid = false; this.CLR.fill(0); this.recheck = true; }
+    if (reg && reg.ver !== this.regCount) {
+      if (this._newRock(reg)) { this.obsValid = false; this.CLR.fill(0); this.recheck = true; }
+      this.regCount = reg.ver;
+    }
     this.recheckT = (this.recheckT || 0) - dt;
     if (this.recheckT < 0) { this.recheckT = 0.5; this.recheck = true; }
     if (!STATIC_KINDS.has(k)) this._obsRefresh();
@@ -2959,20 +2971,20 @@ export class Encounter {
     // a coarser level) below 1/24 rad. Low and medium: the speck mesh (LOD -3, fish-like plans) below 1/48 rad (low) or
     // 1/80 rad (medium), a few pixels long; the card (LOD -4, 20 triangles: buildCard) below 1/80 rad (low) or 1/140 rad
     // (medium). Finer levels come back at 0.85 of their distance (medium keeps the 8 m band of level 0). High and
-    // ultra: level 0 within 48 m, as before.
+    // ultra (and medium for its first step): level 0 while the animal is longer than about 1/40 rad (medium), 1/60 or 1/75
+    // (high, ultra: some 20 px on a full-HD screen), at most 48 m; speck and card further out than medium's.
     const ts = this.sys.tierScale, L = this.baseSize, cur = this.lod;
     let want, d = this.dist, twin0 = 0;
-    if (ts >= 1) want = d > 48 ? -1 : d < 40 ? 0 : cur;
-    else {
-      const low = ts < 0.7, fish = hasSpeck(sp);
-      const t0 = low ? Math.min(48, L * ((sp.det ?? 1) >= 2 ? 6 : 10)) : 48, t1 = low && fish && levelOf(sp, -2) < levelOf(sp, -1) ? L * 24 : 1e9;
+    {
+      const low = ts < 0.7, hi = ts >= 1 ? (ts > 1.05 ? 1.9 : 1.5) : 1, fish = hasSpeck(sp), K = LOAD.cr;
+      const t0 = K * (low ? Math.min(48, L * ((sp.det ?? 1) >= 2 ? 6 : 10)) : clamp(L * 40 * hi, 9, 48)), t1 = low && fish && levelOf(sp, -2) < levelOf(sp, -1) ? L * 24 : 1e9;
       // low tier, groups (hammerhead schools spread over 50 m, bait balls and jelly swarms around the camera): the few
       // members in view that want level 0 are drawn at level 0 by the twin mesh, and the rest of the group takes its
       // level from its nearest other member in view (the group's nearest point kept 300 sardines at level 0)
       if (low && this.n >= 3) { twin0 = t0; this._nearTick(c, t0); d = this.lodD; }
-      const t2 = fish ? L * (low ? 48 : 80) : 1e9, t3 = fish && hasCard(sp) ? L * (low ? CARD_LOW : CARD_MED) : 1e9;
+      const t2 = fish ? K * L * (low ? 48 : 80 * hi) : 1e9, t3 = fish && hasCard(sp) ? K * L * (low ? CARD_LOW : CARD_MED * hi) : 1e9;
       const lv = d > t3 ? -4 : d > t2 ? -3 : d > t1 ? -2 : d > t0 ? -1 : 0;
-      want = lv <= cur ? lv : d < (cur === -4 ? t3 * 0.85 : cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : low ? t0 * 0.85 : t0 - 8) ? lv : cur;
+      want = lv <= cur ? lv : d < (cur === -4 ? t3 * 0.85 : cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : t0 * 0.85) ? lv : cur;
     }
     if (want !== this.lod && !this._lodSet(want)) {
       // cards and specks build in well under 0.1 ms: on the spot, no idle queue. A finer level that is not built yet
@@ -3485,8 +3497,8 @@ export class Encounter {
     const reg = this.sys.env && this.sys.env.obstacles;
     // (and every 0.5 s for groups that move: the ahead probe can miss a rock beside the formation, and drifters have none)
     this.bgRk -= dt;
-    if ((reg ? reg.count : 0) !== this.regCount || (this.bgRk < 0 && (FLOCK_KINDS.has(k) || k === 'drift'))) {
-      this.regCount = reg ? reg.count : 0; this.bgRk = 0.5; this._bgRock(); if (this.dying || this.done) return;
+    if ((reg && reg.ver !== this.regCount && this._newRock(reg)) || (this.bgRk < 0 && (FLOCK_KINDS.has(k) || k === 'drift'))) {
+      this.regCount = reg ? reg.ver : 0; this.bgRk = 0.5; this._bgRock(); if (this.dying || this.done) return;
     }
     if (FLOCK_KINDS.has(k)) {
       this._bgLead(dt, c);

@@ -9,6 +9,7 @@ import { applyWater, U, waterQuality } from './water.js';
 import { mulberry32 } from './noise.js';
 import { obstacles } from './obstacles.js';
 import { PRESETS } from './quality.js';
+import { LOAD } from './load.js';
 import { need, ahead, zonesNear } from './props/units.js';
 import { CHUNK, DX, NZ, NO_CEIL, rowS, chunkData, skyData } from './worker/terrain_gen.js';
 
@@ -619,7 +620,7 @@ export class Terrain {
       const vis = d < visDist;
       for (const p of c.props) p.object.visible = vis;
       // level of detail: small detail only near the camera, medium props at mid range
-      const nearVis = d < Math.min(this.lod.near, visDist), midVis = d < Math.min(this.lod.mid, visDist);
+      const nearVis = d < Math.min(this.lod.near * LOAD.lod, visDist), midVis = d < Math.min(this.lod.mid * LOAD.lod, visDist);
       if (c.lodNearVis !== nearVis) { c.lodNearVis = nearVis; for (const o of c.lodNear) o.visible = nearVis; }
       if (c.lodMidVis !== midVis) { c.lodMidVis = midVis; for (const o of c.lodMid) o.visible = midVis; }
     }

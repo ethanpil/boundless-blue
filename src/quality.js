@@ -3,24 +3,27 @@
 // high (discrete GPUs, Apple Silicon) | ultra (top discrete GPUs, Apple M Max/Ultra, or ?quality=ultra).
 // Props and creatures only distinguish 'low' from everything else (env.tier === 'low').
 import { setWaterQuality } from './water.js';
+import { LOAD, setLoad } from './load.js';
 
 // shaftSteps: god-ray march steps; aoSamples: SSAO taps (0 = off); bloomStart: 0 = half-res bloom, 1 = quarter;
-// snow: marine-snow particles; lod: prop LOD draw distances (m ahead).
+// taa: jittered frames averaged over time (post.js), which smooths edges and fine detail for less than MSAA costs;
+// msaa: samples on top of that (without the temporal pass, ?taa=0, a tier falls back to 2). snow: marine-snow
+// particles; lod: prop LOD draw distances (m ahead).
 export const PRESETS = {
   low: {
-    dprMax: 1, resStart: 0.8, resMin: 0.5, msaa: 0, fxaa: true, shaftDiv: 4, shaftSteps: 16, ao: false, aoSamples: 0,
+    dprMax: 1, resStart: 0.9, resMin: 0.5, msaa: 0, taa: false, fxaa: true, shaftDiv: 4, shaftSteps: 16, ao: false, aoSamples: 0,
     shadows: false, shadowMap: 0, caustics: 256, causticHalfRate: true, bloomStart: 1, snow: 4000, lod: { near: 45, mid: 100 },
   },
   medium: {
-    dprMax: 1.25, resStart: 1, resMin: 0.55, msaa: 2, fxaa: false, shaftDiv: 3, shaftSteps: 20, ao: true, aoSamples: 8,
+    dprMax: 1.25, resStart: 1, resMin: 0.55, msaa: 0, taa: true, fxaa: false, shaftDiv: 3, shaftSteps: 20, ao: true, aoSamples: 8,
     shadows: false, shadowMap: 0, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 6000, lod: { near: 60, mid: 125 },
   },
   high: {
-    dprMax: 1.5, resStart: 1, resMin: 0.55, msaa: 2, fxaa: false, shaftDiv: 2, shaftSteps: 28, ao: true, aoSamples: 12,
+    dprMax: 1.5, resStart: 1, resMin: 0.55, msaa: 0, taa: true, fxaa: false, shaftDiv: 2, shaftSteps: 28, ao: true, aoSamples: 12,
     shadows: true, shadowMap: 2048, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 8000, lod: { near: 75, mid: 160 },
   },
   ultra: {
-    dprMax: 2, resStart: 1, resMin: 0.6, msaa: 4, fxaa: false, shaftDiv: 2, shaftSteps: 40, ao: true, aoSamples: 16,
+    dprMax: 2, resStart: 1, resMin: 0.6, msaa: 2, taa: true, fxaa: false, shaftDiv: 2, shaftSteps: 40, ao: true, aoSamples: 16,
     shadows: true, shadowMap: 4096, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 10000, lod: { near: 95, mid: 200 },
   },
 };
@@ -125,6 +128,10 @@ export const qualityController = () => ACTIVE;
 // the next try (hysteresis). Features change without popping: AO fades, shafts and bloom keep their brightness.
 // Phones keep the low feature set but start at 1 CSS px per pixel, and with headroom the scale climbs past 1 toward
 // the screen's own density (at most DPR 2); above 1 it is the first thing given back when frames run long.
+// Neither helps a device held up by its processor or by the number of shapes. The load level (load.js) does: fewer
+// animals and shorter distances for small scenery. It rises when frames run long and our own work takes more than
+// half of the frame, or once everything else is spent, and falls again after a long smooth spell. (Long frames alone
+// say nothing: a 50 Hz screen or a browser's own power saving gives them too.)
 export class AdaptiveResolution {
   constructor(renderer, onResize, preset, fpsCap, enabled) {
     this.renderer = renderer; this.onResize = onResize; this.preset = preset;
@@ -143,6 +150,7 @@ export class AdaptiveResolution {
     this.post = null; this.sun = null;
     this.topFor = 0; this.floorFor = 0; this.saver = false; // seconds at full quality with room to spare / at the lowest and still slow
     this.slowFor = 0; this.roomFor = 0; this.sinceUp = 1e9; this.stableFor = 0; this.backoff = 0;
+    this.loadFor = 0; this.easyFor = 0; this.loadBack = 0; this.sinceLoad = 1e9; this.cpuAvg = 0; setLoad(0);
     this.lastDown = 'res'; this.lastUp = 'feat'; this.undo = null; // undo: state before the last step up
     renderer.setPixelRatio(this.baseDPR * this.scale);
     this._watchDPR();
@@ -220,8 +228,14 @@ export class AdaptiveResolution {
     const res = canR && (hi || !canF || (this.scale > 0.77 && this.lastDown === 'feat'));
     if (res) { this._setScale(Math.max(this.resMin, +(this.scale - (hi ? 0.1 : 0.08)).toFixed(2))); this.lastDown = 'res'; }
     else if (canF) { this.features = this.ladder[++this.level]; this._apply(); this.lastDown = 'feat'; }
+    else if (LOAD.level < LOAD.max) this._load(1); // (everything else is spent)
     if (this.sinceUp < 12) this.backoff = Math.min(5, this.backoff + 1); // the last step up was too optimistic
     this.stableFor = 0;
+  }
+  // Fewer shapes and animals (dir 1) or more again (-1).
+  _load(dir) {
+    if (dir > 0 && this.sinceLoad < 40) this.loadBack = Math.min(4, this.loadBack + 1); // (given back too early: wait longer next time)
+    setLoad(LOAD.level + dir); this.sinceLoad = dir < 0 ? 0 : 1e9; this.loadFor = this.easyFor = 0;
   }
   _up() {
     const canF = this.level > this.minLevel, canR = this.scale < this.scaleMax - 1e-3, hi = this.scale > 1 - 1e-3;
@@ -234,10 +248,12 @@ export class AdaptiveResolution {
     this.undo = prev;
     this.sinceUp = 0;
   }
-  update(dt) {
+  // dt: seconds since the last frame; cpuMs: how much of it our own code took
+  update(dt, cpuMs = 0) {
+    this.cpuAvg += (cpuMs - this.cpuAvg) * 0.05;
     this.frameAvg = this.frameAvg * 0.95 + dt * 1000 * 0.05;
     if (!this.enabled || document.hidden) { this.slowFor = this.roomFor = 0; return; }
-    this.age += dt; this.sinceUp += dt; this.stableFor += dt;
+    this.age += dt; this.sinceUp += dt; this.stableFor += dt; this.sinceLoad += dt;
     this.timer += dt;
     if (this.timer < 0.5) return;
     const win = this.timer; this.timer = 0;
@@ -251,6 +267,10 @@ export class AdaptiveResolution {
     let room = gpu ? gpu < target * 0.62 && this.frameAvg < target * 1.08 : this.frameAvg < target * 1.03;
     if (this.level === 1 && this.minLevel === 0 && this.scale >= 1) room = room && gpu < target * 0.4; // bonus extras
     this._measure(slow, room, win);
+    this.loadFor = this.frameAvg > target * 1.1 && this.cpuAvg > target * 0.55 ? this.loadFor + win : 0;
+    if (this.loadFor >= 2.5 && LOAD.level < LOAD.max) this._load(1);
+    this.easyFor = this.frameAvg < target * 1.03 ? this.easyFor + win : 0;
+    if (LOAD.level > 0 && this.easyFor > 30 * 2 ** this.loadBack) this._load(-1);
     this.slowFor = slow ? this.slowFor + win : 0;
     this.roomFor = room ? this.roomFor + win : 0;
     const resStep = this.scale < 0.76 || this.level <= this.minLevel || this.lastUp === 'feat';

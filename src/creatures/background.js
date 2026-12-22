@@ -175,7 +175,7 @@ export class Background {
       e.toBg(1, c); e.bgR = reach;
       e._bgRock(); // (where the group really ended up: surface and ice dwellers sit higher than the spot checked above)
       if (e.dying || e.done) { e.dispose(); sys.bgInst -= e.n; sys.bgTris -= e.tris; continue; }
-      e.regCount = sys.env && sys.env.obstacles ? sys.env.obstacles.count : 0;
+      e.regCount = sys.env && sys.env.obstacles ? sys.env.obstacles.ver : 0;
       this.list.push(e);
       if (prime) e.fade = 1;
       return true;

@@ -557,10 +557,14 @@ vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat
 `;
 
 const FRAG_COLOR = /* glsl */`
-if (vFade < 0.995) {
+#ifndef CR_JELLY
+// Coming and going: the animal emerges from the haze (CR_HAZE below: its colour turns to the water's), and only the last
+// third, when it already is the colour of the water, thins out in dots. The dots over full colour read as a mesh.
+if (vFade < 0.33) {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (ign > vFade) discard;
+  if (ign > vFade * 3.0) discard;
 }
+#endif
 // Pixel footprint on the skin, in body lengths: fine markings, skin detail and relief ease out before they are
 // smaller than a few pixels (they sparkle otherwise).
 crFp = length(fwidth(vLoc));
@@ -965,6 +969,10 @@ const FRAG_SHEEN = /* glsl */`
 }
 `;
 
+const FOG_LINE = 'outgoingLight = waterFog(outgoingLight, vWPos);';
+const CR_HAZE = FOG_LINE + `
+if (vFade < 0.995) outgoingLight = mix(waterColor(normalize(vWPos - cameraPosition)), outgoingLight, smoothstep(0.25, 1.0, vFade));`;
+
 function patchShader(shader, jelly) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <beginnormal_vertex>', VERT_MAIN)
@@ -974,6 +982,9 @@ function patchShader(shader, jelly) {
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = crRough;')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_BUMP)
     .replace('#include <aomap_fragment>', FRAG_SHEEN);
+  if (!fs.includes(FOG_LINE)) throw new Error('creature shader: fog line not found');
+  fs = fs.replace(FOG_LINE, CR_HAZE);
+  if (jelly) fs = '#define CR_JELLY\n' + fs;
   const finT = `if (crFin || crTip > 0.0) { // thin fins and octopus arm tips let light through
       vec3 vdir = normalize(vWPos - cameraPosition);
       // toward the sun, and (seen from below) against the bright surface: fins glow as the downwelling light comes through
@@ -997,7 +1008,7 @@ function patchShader(shader, jelly) {
          float baseA = vPat2.z;
          float a = (crPart == 6.0) ? baseA * 1.3 : baseA * (0.3 + 0.9 * fres * fres);
          a = max(a, max(m1.x, m2.x) * baseA * 1.4);
-         diffuseColor.a = clamp(a + dot(crGlow, vec3(0.3)) * 0.5, 0.0, 0.95);
+         diffuseColor.a = clamp(a + dot(crGlow, vec3(0.3)) * 0.5, 0.0, 0.95) * vFade;
        }`
     : 'totalEmissiveRadiance += crGlow;');
   fs = fs.replace('#include <emissivemap_fragment>', emis);

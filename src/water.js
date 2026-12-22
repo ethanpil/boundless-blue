@@ -425,7 +425,7 @@ export function applyWater(material, opts = {}) {
       ? `{ float d_ = length(vWPos - cameraPosition); outgoingLight = finiteCol(outgoingLight) * exp(-uSigma * d_); }`
       : `outgoingLight = waterFog(outgoingLight, vWPos);`;
     // (animals mark themselves in the scene's alpha: the temporal pass of post.js keeps little history where they swim)
-    const mark = /^(creature|farschool|sur)/.test(opts.key) && !material.transparent ? '\n#if WQ >= 2\ngl_FragColor.a = 0.0;\n#endif' : '';
+    const mark = /^(creature|farschool|sur)/.test(opts.key) && !material.transparent ? '\n#if WQ >= 1\ngl_FragColor.a = 0.0;\n#endif' : '';
     fs = fs.replace('#include <opaque_fragment>', fog + '\n#include <opaque_fragment>' + mark);
     shader.fragmentShader = fs;
     if (opts.patch) opts.patch(shader);

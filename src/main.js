@@ -54,6 +54,8 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'h
 const tier = detectTier(renderer, QUALITY);
 const Q = PRESETS[tier];
 let post = null;
+const TAA = Q.taa && qs.get('taa') !== '0';
+if (Q.taa && !TAA) Q.msaa = 2;
 const res = new AdaptiveResolution(renderer, () => post && post.setSize(), Q, FPS_CAP, QUALITY === 'auto');
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -127,7 +129,7 @@ const surface = new Surface(); scene.add(surface.mesh);
 const snow = new MarineSnow(); scene.add(snow.mesh);
 // ?sharpen=0 turns the sharpen-on-upscale off (A/B); 0..1 scales it
 post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa, sharpen: num('sharpen') ?? 1,
-  taa: waterQuality() >= 2 && qs.get('taa') !== '0', sun: SHADOWS ? sun : null });
+  taa: TAA, sun: SHADOWS ? sun : null });
 window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
@@ -952,6 +954,7 @@ window.__ocean.bench = (w = 1280, h = 720, n = 20) => {
   return { ms: +run(n).toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
 };
 function tick(dt, draw) {
+  const t0 = performance.now();
   renderer.info.reset();
   C = conditions.update(paused ? 0 : dt);
   lastV = 0;
@@ -966,7 +969,7 @@ function tick(dt, draw) {
   time = simTime % 4096; // shader time wraps to keep float precision
   U.uTime.value = time;
   placeCamera(paused ? 0 : dt, simTime, C, dt);
-  terrain.update(s, 4, seen(U.uSigma.value.y, U.uSigma.value.z));
+  terrain.update(s, tier === 'low' ? 2.5 : 4, seen(U.uSigma.value.y, U.uSigma.value.z));
   terrain.sky.syncUniforms(Oz);
   updateEnvironment(C);
   // the caustic pattern moves slowly: weak GPUs refresh it at half rate
@@ -1000,7 +1003,7 @@ function tick(dt, draw) {
   if (helpTimer < 0) document.body.style.cursor = 'none';
   if (!draw) return;
   post.render(time);
-  if (!still) res.update(dt); // (the slow redraws of a paused view say nothing about the GPU)
+  if (!still) res.update(dt, performance.now() - t0); // (the slow redraws of a paused view say nothing about the GPU)
   if (statsOn && statsEl) {
     const i = renderer.info;
     statsEl.textContent = `fps ${res.fps.toFixed(0)}  res ${res.scale.toFixed(2)}  cap ${FPS_CAP || 'off'}\n` +

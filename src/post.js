@@ -328,10 +328,31 @@ export class Post {
           vec3 c0 = t0.rgb;
           if (!ok(c0)) c0 = vec3(0.0);
           vec3 m = vec3(0.0), m2 = vec3(0.0), y0 = toY(tIn(c0));
+          float am = t0.a, lN = y0.x, lS = y0.x, lE = y0.x, lW = y0.x;
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-            vec3 s = texture2D(tScene, vUv + vec2(float(i), float(j)) * uTexel).rgb;
-            s = ok(s) ? toY(tIn(s)) : y0;
-            m += s; m2 += s * s;
+            vec4 st = texture2D(tScene, vUv + vec2(float(i), float(j)) * uTexel);
+            vec3 s = ok(st.rgb) ? toY(tIn(st.rgb)) : y0;
+            m += s; m2 += s * s; am = min(am, st.a);
+            if (i == 0) { if (j < 0) lS = s.x; if (j > 0) lN = s.x; } else if (j == 0) { if (i < 0) lW = s.x; else lE = s.x; }
+          }
+          // Animals keep next to no history, so nothing averages their edges: they are smoothed along the edge in this
+          // frame alone (as in FXAA), and so are the pixels beside them.
+          if (am < 0.5) {
+            float hi_ = max(y0.x, max(max(lN, lS), max(lE, lW))), lo_ = min(y0.x, min(min(lN, lS), min(lE, lW)));
+            if (hi_ - lo_ > max(0.02, hi_ * 0.1)) {
+              vec2 dir = vec2(lS - lN, lE - lW);
+              dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((lN + lS + lE + lW) * 0.03125, 1.0 / 128.0)), -4.0, 4.0) * uTexel;
+              vec3 a0 = texture2D(tScene, vUv - dir / 6.0).rgb, a1 = texture2D(tScene, vUv + dir / 6.0).rgb;
+              vec3 b0 = texture2D(tScene, vUv - dir * 0.5).rgb, b1 = texture2D(tScene, vUv + dir * 0.5).rgb;
+              if (ok(a0) && ok(a1)) {
+                vec3 A = (tIn(a0) + tIn(a1)) * 0.5;
+                if (ok(b0) && ok(b1)) {
+                  vec3 B = A * 0.5 + 0.25 * (tIn(b0) + tIn(b1)); float lB = toY(B).x;
+                  if (lB >= lo_ && lB <= hi_) A = B;
+                }
+                c0 = tOut(A);
+              }
+            }
           }
           m /= 9.0;
           vec3 sd = sqrt(max(m2 / 9.0 - m * m, 0.0));
@@ -556,7 +577,16 @@ export class Post {
 #endif
           // focus pull (thin-lens circle of confusion) + turbidity softening of distant detail
           {
-            float coc = clamp(abs(1.0 / uFocus - 1.0 / max(vz, 0.05)) * uAperture, 0.0, 1.0);
+            float iz = 1.0 / max(vz, 0.05);
+#ifdef TAA
+            // (the nearest surface around the pixel: on the outline of something close the averaged depth passes through
+            // the focus distance, which left a sharp dark line round a soft body)
+            iz = max(iz, max(max(abs(texture2D(tScene, uv + vec2(uTexel.x, 0.0)).a), abs(texture2D(tScene, uv - vec2(uTexel.x, 0.0)).a)),
+              max(abs(texture2D(tScene, uv + vec2(0.0, uTexel.y)).a), abs(texture2D(tScene, uv - vec2(0.0, uTexel.y)).a))));
+#endif
+            float dq = 1.0 / uFocus - iz;
+            // (a wide lens behind a dome keeps nearly everything in focus: what is nearer than the subject softens late)
+            float coc = clamp(abs(dq) * uAperture * (dq < 0.0 ? 0.45 : 1.0), 0.0, 1.0);
             float kd = smoothstep(0.1, 0.55, coc);
             float kt = smoothstep(uSoft.x, uSoft.y, vz) * 0.6;
             vec3 blurA = texture2D(tSoftA, uv).rgb, blurB = texture2D(tSoft, uv).rgb;
