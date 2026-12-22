@@ -29,6 +29,7 @@ export default function pack(kit) {
       bumphead: 'Male bumphead parrotfish ram each other head-on, and the crack can be heard underwater.',
       ppConvict: 'Convict tangs graze in swarms that overwhelm the damselfish guarding their patches of algae.',
     },
+    diel: { bumphead: 'day', bumpheadHerd: 'day', ppPowder: 'day', ppConvict: 'day', ppParrot: 'day' },
     turn: [['bumphead bumpheadHerd', [1.8, 0.7, 0.4, 0.4]]],
     morphs: { ppParrot: [{ p: 0.28, col: { d: 0x7a4ae0, b: 0xc89af6, p: 0x3ad8d0, f: 0x5a3ad0, p2: 0xffc04a } }, { p: 0.24, col: { d: 0xf0708a, b: 0xffb6a0, p: 0xb83a60, f: 0xf09a50, p2: 0xffe08a } }, { p: 0.2, col: { d: 0x8ad03a, b: 0xe6f08a, p: 0x2a9ad0, f: 0x3ab0c0, p2: 0xff8ac8 } }] },
   };

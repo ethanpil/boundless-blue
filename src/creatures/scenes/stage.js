@@ -115,7 +115,7 @@ export class Stage {
   }
   reset() {
     this.act = null; this.acc = 0; this.zt = 0; this.next = 0; this.bag.length = 0;
-    const cam = this.cam; cam.w = 0; cam.wT = 0; cam.gaze = false; cam.yaw = 0; cam.pitch = 0; cam.speed = 1; cam.alt = 0; cam.pmax = 0.45; cam.zoom = 1;
+    const cam = this.cam; cam.w = 0; cam.wT = 0; cam.gaze = false; cam.yaw = 0; cam.pitch = 0; cam.speed = 1; cam.alt = 0; cam.pmax = 0.45; cam.zoom = 1; cam.brake = false;
   }
   trigger(kind) {
     const c = this.dir._c;
