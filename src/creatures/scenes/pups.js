@@ -86,7 +86,7 @@ class Pups extends Stage {
     for (const q of ac) { q.agil = 2.4; }
     this.cam.brake = true;
     note(this.dir.sys, 'A sea lion pup with a sea star');
-    return { actors: ac, star, by: a, S: c.s + 9, n: 0, st: 0, u: 0, zoom: 1.35, tick: this._catch.bind(this), end: (A) => { if (A.star && !A.star.e.done) A.star.release(this.dir.sys.shape); } };
+    return { actors: ac, star, by: a, S: c.s + 9, n: 0, st: 0, u: 0, zoom: 1.35, tick: this._catch.bind(this), end: (A) => { A.star.e.dying = true; } }; // (it keeps its pose and fades: let go as an animal, a sea star would swim off)
   }
   _catch(A, c, dt) {
     const sh = this.dir.sys.shape, sy = this.dir.sys.U.uSurfaceY.value, S = A.star, a = A.by;
@@ -132,7 +132,8 @@ class Pups extends Stage {
     this._apart(A.actors, dt);
     for (const q of A.actors) if (!q.e.done) q.write();
     // (dropped for good, or the craft has come up to it)
-    if (A.last && A.sw > 2.5 || A.st === 1 && A.sw > 1 && (S.x - c.x) * c.fx + (S.z - c.z) * c.fz < 1) return false;
+    if (A.last && A.sw > 2) S.e.dying = true; // (sinking on as it fades from view)
+    if (A.last && A.sw > 6 || A.st === 1 && A.sw > 1 && (S.x - c.x) * c.fx + (S.z - c.z) * c.fz < 1) return false;
     this.gaze(S.x + (a.x - S.x) * 0.35, S.y + (a.y - S.y) * 0.35, S.z + (a.z - S.z) * 0.35, dt, 0.9, 0.12, 2.5);
     return true;
   }
