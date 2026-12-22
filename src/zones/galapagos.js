@@ -51,9 +51,8 @@ export function galOf(g) {
 }
 
 const _kn = { w: 0, f: 0, k: null };
-// The knoll at (x, s): blend weight w (1 on the plateau), its top f; outline wobbled by noise sampled on a circle
-function knollAt(g, x, s) {
-  const K = galOf(g).knolls;
+// The knoll of the sorted list K at (x, s) (zones/pups.js uses it too): blend weight w (1 on the plateau), its top f; outline wobbled by noise sampled on a circle
+export function knollAt(K, x, s) {
   let lo = 0, hi = K.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (K[m].s < s - 12) lo = m + 1; else hi = m; }
   _kn.w = 0; _kn.k = null;
@@ -76,11 +75,11 @@ function flow(x, s, u, ad) {
 // Lava cover at (x, s) of segment g, knolls included (props and the far field read it)
 export function galLava(g, x, s) {
   const dx = x - pathXAt(s), m = flow(x, s, dx * galShore(g), Math.abs(dx));
-  return Math.max(m, smoothstep(0, 0.25, knollAt(g, x, s).w));
+  return Math.max(m, smoothstep(0, 0.25, knollAt(galOf(g).knolls, x, s).w));
 }
 // Algal turf 0..1 at (x, s): on rock near the light (the shore slope, the knoll tops); > 0: green, < 0: red
 export function galTurf(g, x, s) {
-  const u = (x - pathXAt(s)) * galShore(g), sh = Math.max(smoothstep(8, 30, u) * 0.85, smoothstep(0.8, 1, knollAt(g, x, s).w));
+  const u = (x - pathXAt(s)) * galShore(g), sh = Math.max(smoothstep(8, 30, u) * 0.85, smoothstep(0.8, 1, knollAt(galOf(g).knolls, x, s).w));
   return sh * fbm2(x / 5.5, s / 5.5, 2, 848) * 3;
 }
 
@@ -96,7 +95,7 @@ function floor(x, s, ad, g, dx) {
     const t = (0.5 + 1.25 * fbm2(x / 15, s / 15, 3, 843)) * 2.4 * k, tq = t > 0 ? t / 0.8 : 0, tf = Math.floor(tq);
     h += m * (0.28 + (tf + smoothstep(0.5, 1, tq - tf)) * 0.8 * 0.75 + 0.3 * ridge2(x / 3.4, s / 3.4, 2, 844));
   }
-  const kn = knollAt(g, x, s);
+  const kn = knollAt(galOf(g).knolls, x, s);
   if (kn.w > 0) {
     const top = kn.f + 0.22 * ridge2(x / 2.6, s / 2.6, 2, 845) + 0.25 * noise2(x / 4.2, s / 4.2, 846);
     h += (Math.max(h, top) - h) * kn.w;
@@ -106,7 +105,7 @@ function floor(x, s, ad, g, dx) {
 // linear colours: basalt, rust-stained basalt, green and red algal turf, pink coralline crust
 function floorTint(x, s, nn, T, g) {
   const dx = x - pathXAt(s), ad = Math.abs(dx), u = dx * galShore(g);
-  const kn = knollAt(g, x, s), m = Math.max(flow(x, s, u, ad), smoothstep(0, 0.25, kn.w));
+  const kn = knollAt(galOf(g).knolls, x, s), m = Math.max(flow(x, s, u, ad), smoothstep(0, 0.25, kn.w));
   // dark volcanic grains gathered in drifts on the pale sand
   const gr = smoothstep(0.12, 0.45, fbm2(x / 6.5, s / 9, 2, 847)) * 0.3;
   T[0] *= 1 - gr; T[1] *= 1 - gr * 0.95; T[2] *= 1 - gr * 0.85;

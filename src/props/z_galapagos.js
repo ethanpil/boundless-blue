@@ -20,10 +20,10 @@ import { IBatch, iput, rr, pick, chunkRng, L, once, segSeed, grips, pressOn, gri
 import { provide } from './rock_gen.js';
 import { mulberry32 } from '../noise.js';
 import { sv } from '../zonekit.js';
-import { galOf, galLava, galTurf, galShore } from '../zones/galapagos.js';
+import * as gal from '../zones/galapagos.js';
+import * as pup from '../zones/pups.js';
 
-const KEY = 'galapagos';
-const G = {};
+const G = {}; // templates (both sites use them)
 // basalt in every habit the recipes offer: rounded and angular boulders, blocks, pillows, cracked flows
 const ROCKS = [{ r: 'boulder', litho: 'basalt', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'angular', growth: 1 }, { r: 'pillow', growth: 0.8 },
   { r: 'boulder', litho: 'basalt', kind: 'block', growth: 1 }, { r: 'cracked', litho: 'basalt', growth: 1 }, { r: 'boulder', litho: 'basalt', kind: 'tafoni', growth: 1 },
@@ -37,10 +37,10 @@ const BASALT = [[0.2, 0.19, 0.2], [0.16, 0.155, 0.165], [0.25, 0.21, 0.2], [0.19
 const ROCK_GROWTH = 0.38; // a thin film only: the basalt stays black, and the placed turf, crusts and sponges carry the colour
 const sub = (g) => (k) => sv(g, 500 + k);
 // per-segment community: how bouldery, how much turf and of which colour, urchins, stars, cups, fans
-const recipeOf = (g) => g._galRc || (g._galRc = ((u) => ({
+const community = (u) => ({
   rocks: 0.7 + 0.7 * u(0), big: 0.6 + 0.9 * u(1), turf: 0.6 + 0.8 * u(2), red: 0.25 + 0.5 * u(3), urchins: 0.4 + 1.1 * u(4), stars: 0.4 + 1.0 * u(5),
   cups: 0.7 + 0.8 * u(6), fans: 0.35 + 0.9 * u(8), barn: 0.5 + 0.9 * u(9), rust: u(10), sponge: 0.6 + 0.8 * u(11),
-}))(sub(g)));
+});
 
 // ---------------------------------------------------------------- templates
 // A lava arch: a ragged tube of basalt over an opening 2A wide and B high. Origin: the floor under the middle of the
@@ -154,12 +154,32 @@ const PENDING_FACT = {
 };
 export const GAL_FACTS = FACT, GAL_PENDING_FACTS = PENDING_FACT;
 
+// ---------------------------------------------------------------- the sites
+// Two zones are laid out by this module: the black lava of the Galapagos and the pale granite of the sea lions'
+// nursery (zones/pups.js), which has the same stars, urchins and cup corals. A site: key, the zone module's shape
+// functions, rock recipes and tints, `mix` (multipliers on the community), and the names of its POIs.
+const GRAN = (kind, growth = 1) => ({ r: 'boulder', litho: 'granite', kind, growth });
+const PINK = (kind, growth = 1) => ({ r: 'boulder', litho: 'pinkGranite', kind, growth });
+const SITES = [
+  { KEY: 'galapagos', id: 'gal', galOf: gal.galOf, galLava: gal.galLava, galTurf: gal.galTurf, galShore: gal.galShore, ROCKS, COBBLE, SLAB, BIG, BASALT, ROCK_GROWTH, archTint: [0.5, 0.48, 0.5], archName: 'Lava arch', ledge: 'Lava ledge',
+    grit: [[1, 1, 1], [1.2, 1.1, 1.0]], graze: 'iguana-rock', film: true, mix: {} },
+  { KEY: 'pups', id: 'pup', galOf: pup.pupsOf, galLava: pup.pupsRock, galTurf: pup.pupsTurf, galShore: pup.pupsShore, ROCK_GROWTH: 0.45, archTint: [1.7, 1.3, 0.98], archName: 'Rock arch', ledge: 'Granite ledge',
+    ROCKS: [GRAN('round'), PINK('round'), GRAN('split'), GRAN('facet'), PINK('tafoni'), GRAN('block'), PINK('wedge'), GRAN('tafoni')],
+    COBBLE: [{ ...GRAN('round'), detail: 2 }, { ...PINK('round'), detail: 2 }, { ...GRAN('block'), detail: 2 }], SLAB: [GRAN('block', 0.3), PINK('facet', 0.3), GRAN('wedge', 0.3)],
+    BIG: [{ r: 'pile', lithos: ['granite', 'pinkGranite'], big: true, growth: 0.9 }, { ...GRAN('split'), big: true }, { ...PINK('round'), big: true }],
+    BASALT: [[1.12, 0.86, 0.64], [1.0, 0.82, 0.66], [1.22, 0.9, 0.68], [1.04, 0.9, 0.78], [1.18, 0.78, 0.56]], grit: [[4.2, 3.7, 3.0], [3.6, 3.3, 2.9]], graze: null, film: false,
+    mix: { rocks: 1.15, stars: 1.7, sponge: 1.25, cups: 1.15, fans: 1.5, turf: 0.85 } },
+];
+function site(Z) {
+const { KEY, id, galOf, galLava, galTurf, galShore, ROCKS, COBBLE, SLAB, BIG, BASALT, ROCK_GROWTH } = Z;
+const recipeOf = (g) => { if (!g._galRc) { g._galRc = community(sub(g)); for (const k in Z.mix) g._galRc[k] *= Z.mix[k]; } return g._galRc; };
+
 function providers(provide) {
   provide(KEY, 'galRock', 8, (seg, k, tier) => gridded(rockJob(tiered(ROCKS[(k + (seg.seed >>> 5)) % ROCKS.length], tier), segSeed(seg, k, 0x7feb352d))), 2);
   provide(KEY, 'galBig', 3, (seg, k, tier) => gridded(rockJob(tiered(BIG[(k + (seg.seed >>> 7)) % BIG.length], tier), segSeed(seg, k, 0x165667b1))), 2);
   provide(KEY, 'galCobble', 6, (seg, k) => rockJob(COBBLE[(k + (seg.seed >>> 11)) % COBBLE.length], segSeed(seg, k, 0x5bd1e995)), 2);
   provide(KEY, 'galSlab', 3, (seg, k, tier) => gridded(rockJob(tiered(SLAB[(k + (seg.seed >>> 9)) % SLAB.length], tier), segSeed(seg, k, 0x61c88647)), SLAB_QY), 2);
-  // one arch shape per arch site of the segment (spans and heights from the zone module)
+  // one arch shape per arch place of the segment (spans and heights from the zone module)
   provide(KEY, 'galArch', 2, (seg, k) => once(() => {
     const a = galOf(seg).arches[k] || galOf(seg).arches[0] || { span: 7, top: 5, seed: seg.seed };
     return lavaArch((a.seed >>> 0) % 100000, { A: a.span / 2, B: a.top, legR: 1.15 + 0.3 * sv(seg, 60 + k), topR: 0.75 + 0.3 * sv(seg, 62 + k) });
@@ -301,22 +321,22 @@ function* layoutA(ctx) {
     if (put(ctx, st, R0.tpl, R0.x, R0.y, R0.s, R0.R, R0.sc, R0.sy, R0.sc, tint(R0.g || g0), ROCK_GROWTH, 'floor')) R0.item = st.last;
   }
   for (const A0 of P.arches) {
-    if (put(ctx, st, A0.tpl, A0.x, A0.y, A0.s, A0.R, 1, 1, 1, [0.5, 0.48, 0.5], 1, 'floor')) {
+    if (put(ctx, st, A0.tpl, A0.x, A0.y, A0.s, A0.R, 1, 1, 1, Z.archTint, 1, 'floor')) {
       A0.item = st.last; st.last.noLabel = true;
       const B = A0.tpl.arch.B;
-      pois.push({ type: 'gal-arch', x: A0.x, y: A0.y + B * 0.5, s: A0.s, r: A0.tpl.arch.A, data: { name: 'Lava arch', yaw: A0.a.yaw, top: A0.y + B + A0.tpl.arch.topR } });
-      labels.push(['Lava arch', A0.x, A0.y + B + 0.6, A0.s, FACT.arch || undefined]);
+      pois.push({ type: id + '-arch', x: A0.x, y: A0.y + B * 0.5, s: A0.s, r: A0.tpl.arch.A, data: { name: Z.archName, yaw: A0.a.yaw, top: A0.y + B + A0.tpl.arch.topR } });
+      labels.push([Z.archName, A0.x, A0.y + B + 0.6, A0.s, FACT.arch || undefined]);
     }
   }
   for (const K of P.knolls) {
     const k = K.k;
-    pois.push({ type: 'iguana-rock', x: k.x, y: K.top, s: k.s, r: k.r * 0.5, data: { name: 'Grazing rock', side: k.side } });
+    if (Z.graze) pois.push({ type: Z.graze, x: k.x, y: K.top, s: k.s, r: k.r * 0.5, data: { name: 'Grazing rock', side: k.side } });
     labels.push(['Algal turf', k.x, K.top + 0.4, k.s, FACT.turf || undefined]);
   }
-  if (P.rest) { const it = P.rest; pois.push({ type: 'gal-rest', x: it.x, y: it.y + it.tpl.maxY * it.sy, s: it.s, r: it.tpl.r * it.sc * 0.6, data: { name: 'Lava ledge' } }); }
+  if (P.rest) { const it = P.rest; pois.push({ type: id + '-rest', x: it.x, y: it.y + it.tpl.maxY * it.sy, s: it.s, r: it.tpl.r * it.sc * 0.6, data: { name: Z.ledge } }); }
   for (const g of ctx.segments) {
     if (g.key !== KEY) continue;
-    for (const c of galOf(g).coves) if (c.s >= ctx.s0 && c.s < ctx.s0 + CHUNK && ctx.weightOf(c.s, KEY) > 0.6) pois.push({ type: 'gal-cove', x: c.x, y: Math.min(-2.5, fs.at(c.x, c.s) + 5), s: c.s, r: 6, data: { name: 'Sand cove' } });
+    for (const c of galOf(g).coves) if (c.s >= ctx.s0 && c.s < ctx.s0 + CHUNK && ctx.weightOf(c.s, KEY) > 0.6) pois.push({ type: id + '-cove', x: c.x, y: Math.min(-2.5, fs.at(c.x, c.s) + 5), s: c.s, r: 6, data: { name: 'Sand cove' } });
   }
   yield;
   // the boulder field: low-poly cobbles and blocks strewn over the flows (denser on the shore slope)
@@ -368,7 +388,7 @@ function* layoutA(ctx) {
   if (streams.length) { const m = bubbleMesh(ctx, streams, rng); if (m) extra.push(m); }
   if (near) {
     const y = fs.at(near.x, near.s);
-    pois.push({ type: 'gal-shore', x: near.x, y, s: near.s, r: 4, data: { name: 'Surge zone', side: near.sd } });
+    pois.push({ type: id + '-shore', x: near.x, y, s: near.s, r: 4, data: { name: 'Surge zone', side: near.sd } });
     labels.push(['Surge zone', near.x, surf - 0.8, near.s, FACT.surge || undefined]);
   }
   return { batches: [st, fld], extra, labels, pois };
@@ -423,7 +443,7 @@ function* layoutB(ctx) {
         if (rng() > rc.turf * (0.35 + 0.65 * lit)) continue;
         const red = rng() < rc.red, let_ = !red && rng() < 0.2, tpl = pick(rng, let_ ? G.lettuce : G.turf), sc = let_ ? 0.7 + rng() * 0.5 : (1.4 + rng() * 1.8) * ds;
         const R = upTo(mix3([0, 1, 0], p.n, 0.9), rng() * TAU), Pp = [p.x, p.y, p.s];
-        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.012) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + 0.3, 0.3, SOFT)) put(ctx, sw, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, red ? RTURF : GTURF), let_ ? 1 : 0.5, { item: R0.item });
+        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.012) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, Pp) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + 0.3, 0.3, SOFT)) put(ctx, sw, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, red ? RTURF : GTURF), let_ ? 1 : 0.5, { item: R0.item });
       } else if (u < 0.44 && (iu < up.length || is < side.length)) { // pink coralline crust, or a bright sheet of encrusting sponge (top or flank)
         const sp = rng() < 0.55 * rc.sponge, p = sp && is < side.length && rng() < 0.6 ? side[is++] : iu < up.length ? up[iu++] : null;
         if (!p || (!sp && p.n[1] < 0.8)) continue;
@@ -452,10 +472,10 @@ function* layoutB(ctx) {
         const p = up[iu++];
         if (rng() > rc.sponge * 0.7) continue;
         const tpl = pick(rng, G.sponge), sc = 0.34 + rng() * 0.36, R = upTo(mix3([0, 1, 0], p.n, 0.6), rng() * TAU), Pp = [p.x, p.y, p.s];
-        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.02) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.maxY * sc, tpl.r * sc, SOFT)) put(ctx, st, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, TUBE), 0, { item: R0.item });
+        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.02) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, Pp) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.maxY * sc, tpl.r * sc, SOFT)) put(ctx, st, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, TUBE), 0, { item: R0.item });
       } else if (iu < up.length && depth > 5 && rng() < rc.fans * 0.6) { // a gold or red sea fan on a deeper rock
         const p = up[iu++], tpl = pick(rng, G.fan), sc = 0.6 + rng() * 0.7, R = upTo(mix3([0, 1, 0], p.n, 0.4), rng() * TAU), Pp = [p.x, p.y, p.s];
-        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.03) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.maxY * sc, tpl.r * sc, SOFT)) put(ctx, sw, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, FAN), 1, { item: R0.item });
+        if (seatOnItem(R0.item, ctx.s0, tpl, R, sc, Pp, 0.03) && grips(R0.item, ctx.s0, tpl, R, sc, sc, sc, Pp) && clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + tpl.maxY * sc, tpl.r * sc, SOFT)) put(ctx, sw, tpl, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, pick(rng, FAN), 1, { item: R0.item });
       }
     }
   }
@@ -504,7 +524,7 @@ function* layoutB(ctx) {
       continue;
     }
     const tfv = lv > 0.5 ? Math.min(1, Math.abs(galTurf(g, x, s)) + 0.3) : 0, v = rng();
-    const e = lv <= 0.5 ? (lv < 0.3 && depth > 4 && u < 0.18 ? { t: G.grit, sc: [0.8, 1.6], b: st, col: [[1, 1, 1], [1.2, 1.1, 1.0]], fa: 1 } : null)
+    const e = lv <= 0.5 ? (lv < 0.3 && depth > 4 && u < 0.18 ? { t: G.grit, sc: [0.8, 1.6], b: st, col: Z.grit, fa: 1 } : null)
       : u < 0.2 ? (v < 0.4 ? { t: G.cushion, sc: [0.17, 0.26], b: st, col: CUSH, fa: 1 } : v < 0.8 ? { t: G.star, sc: [0.14, 0.24], b: st, col: CHOC, fa: 1 } : { t: G.bstar, sc: [0.14, 0.22], b: st, col: BLUE, fa: 1 })
         : u < 0.2 + 0.3 * tfv ? { t: v < 0.2 ? G.lettuce : G.turf, sc: v < 0.2 ? [0.7, 1.2] : [1.3, 3.0], b: sw, col: galTurf(g, x, s) < 0 || v > 0.85 ? RTURF : GTURF, fa: 0.6 }
           : u < 0.6 ? { t: G.crust, sc: [1.1, 2.6], b: st, col: CRUST, fa: 0.2 }
@@ -522,7 +542,7 @@ function* layoutB(ctx) {
   }
   // films on the flows: green on the shore slope, pink coralline lower down
   const dec = new Builder();
-  for (let k = 0; k < 30 * bk; k++) {
+  for (let k = 0; k < (Z.film ? 30 : 12) * bk; k++) {
     if (Y.over()) { yield; Y.reset(); }
     const s = ctx.s0 + rng() * CHUNK, g = segFor(ctx, s, KEY);
     if (!g) continue;
@@ -535,13 +555,18 @@ function* layoutB(ctx) {
   if (dm) { dm.renderOrder = 1; extra.push(dm); }
   return { batches: [st, an, sw, ...pen, ...grn], extra };
 }
+return { id, providers, layoutP, layoutA, layoutB };
+}
 
 export function register(terrain, env) {
   initNB2Materials(); initNB3Materials();
   if (!G.foam) G.foam = foamMaterial();
   unit('galapagos', () => initGal(env.tier));
-  providers(provide);
-  stagedNB2(layoutP, 8).forEach((p, i) => terrain.populators.push(statWrap('galP' + i, p)));
-  addStaged(terrain, 'galA', layoutA, 48);
-  addStaged(terrain, 'galB', layoutB, 56);
+  for (const Z of SITES) {
+    const L0 = site(Z);
+    L0.providers(provide);
+    stagedNB2(L0.layoutP, 8).forEach((p, i) => terrain.populators.push(statWrap(L0.id + 'P' + i, p)));
+    addStaged(terrain, L0.id + 'A', L0.layoutA, 48);
+    addStaged(terrain, L0.id + 'B', L0.layoutB, 56);
+  }
 }

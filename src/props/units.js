@@ -35,7 +35,7 @@ export const USES = {
   champagne: [...REEF, 'champagne'], bluehole: [...REEF, 'bluehole'], ctpass: [...REEF, 'softcoral', 'wall'],
   dolphinbay: [...REEF, 'sandflat'], parrotreef: REEF, butterflylagoon: [...REEF, 'sandflat'],
   whaleshark: ['reef', 'whaleshark'], whalefall: ['reef', 'whalefall'], seamount: ['reef', 'seamount'],
-  kelp: ['reef', 'features', 'tidepool', 'kelp'], otterkelp: ['kelp', 'otterkelp'], rockyreef: ['rockyreef'], galapagos: ['galapagos'],
+  kelp: ['reef', 'features', 'tidepool', 'kelp'], otterkelp: ['kelp', 'otterkelp'], rockyreef: ['rockyreef'], galapagos: ['galapagos'], pups: ['galapagos'],
   tidepool: ['features', 'kelp', 'tidepool'], seagrass: ['features', 'sandflat', 'seagrass'], sandflat: ['reef', 'features', 'seagrass', 'sandflat'],
   mangrove: ['mangrove'], biobay: ['biobay'], jellylake: ['jellylake'],
   pelagic: ['pelagic'], sargassum: ['sargassum'], blackwater: [], bluechase: [], mobulas: [], sardinerun: ['reef', 'sandflat'],

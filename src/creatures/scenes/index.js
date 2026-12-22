@@ -20,6 +20,7 @@ import dolphinbay from './dolphinbay.js';
 import mobulas from './mobulas.js';
 import parrotreef from './parrotreef.js';
 import butterflylagoon from './butterflylagoon.js';
+import pups from './pups.js';
 
 export const SCENES = [react, animals, macro];
 SCENES.push(bluechase);
@@ -30,6 +31,7 @@ SCENES.push(dolphinbay);
 SCENES.push(mobulas);
 SCENES.push(parrotreef);
 SCENES.push(butterflylagoon);
+SCENES.push(pups);
 
 export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, zoom: 1, brake: false, kind: '' }); // (zoom: lens factor at full weight, 1 = the zone's own lens; brake: the craft slows sooner, for animals that stay at one place)
 // True while a signature moment or another scene module holds (or is still easing) a camera request. Ask this, not
