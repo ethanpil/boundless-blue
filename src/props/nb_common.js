@@ -636,7 +636,7 @@ function brineMaterial() {
               float d = length(toL);
               vec3 L = toL / d;
               float cone = smoothstep(0.55, 0.92, dot(-L, normalize(vec3(-lp.x * 0.04, 0.02, -1.0))));
-              vec3 irr = vec3(1.0, 0.93, 0.82) * uLamp * 14.0 * cone * exp(-uSigma * d) / (1.0 + 0.04 * d * d);
+              vec3 irr = vec3(1.0, 0.93, 0.82) * uLamp * 14.0 * cone * exp(-uSigma * d) / (1.0 + 0.02 * d * d);
               vec3 H = normalize(L + Vv);
               float nh = max(dot(normal, H), 0.0);
               col += irr * (pow(nh, 300.0) * 1.4 + pow(nh, 90.0) * 0.05) * (0.3 + F);

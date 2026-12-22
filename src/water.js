@@ -306,7 +306,7 @@ vec3 gasCloud(vec3 col, vec3 wp, vec3 toP, float d) {
   if (uLamp > 0.001) {
     float de = max(0.3, ta * d);
     float cone = smoothstep(0.55, 0.95, dot(toP / max(d, 1e-4), -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])));
-    lit += vec3(1.0, 0.94, 0.85) * (uLamp * 0.8 * cone / (1.0 + 0.04 * de * de) * (de * de / (de * de + 5.0))) * exp(-uSigma * de);
+    lit += vec3(1.0, 0.94, 0.85) * (uLamp * 0.8 * cone / (1.0 + 0.02 * de * de) * (de * de / (de * de + 5.0))) * exp(-uSigma * de);
   }
   return mix(col, uGasCol * lit, a);
 }

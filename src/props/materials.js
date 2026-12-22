@@ -120,6 +120,11 @@ vec4 pTriL(vec3 p, vec3 w, float P, float lod) {
 // Lobes: rounded knobs packed side by side with creases between them, as massive corals grow (3D cells, the eight
 // nearest). x = height 0..1, y = how close to a crease, z = the knob's own random number. n cells per metre (a whole number: cell ids wrap at 64, so
 // nothing moves at a floating-origin rebase).
+#if WQ > 0
+#define P_LOBE_FAR 1.0
+#else
+#define P_LOBE_FAR 2.2   // the low tier stops them at less than half the distance: eight cells a pixel
+#endif
 vec3 pLobes(vec3 p, float n) {
   p *= n;
   vec3 b = floor(p - 0.5);
@@ -272,7 +277,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   if (pMode < 2.5) {
     // Massive colonies grow in lobes: fist-sized on some, head-sized on others (by place), paler on the crowns and
     // dark in the creases. Eased to the mean once a lobe is a few pixels wide.
-    float big = step(0.5, pL.g), n = 4.0 + 3.0 * big, kl = 1.0 - smoothstep(0.1, 0.4, pFw * n);
+    float big = step(0.5, pL.g), n = 4.0 + 3.0 * big, kl = 1.0 - smoothstep(0.1, 0.4, pFw * n * P_LOBE_FAR);
     if (kl > 0.0) {
       vec3 lb = pLobes(vWPos + 0.05 * sin(fract(vWPos.yzx) * 6.2831853), n);
       diffuseColor.rgb *= mix(1.0, (0.72 + 0.5 * lb.x) * (1.0 - 0.45 * lb.y), kl);
@@ -317,7 +322,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   {
     // The mounds and pavement that wear this mode are patchworks of colonies a hand to two hands across, each with
     // its own shade, and gaps between: without them a 5 m mound reads as one smooth brown slab.
-    float kl = 1.0 - smoothstep(0.15, 0.5, pFw * 3.0);
+    float kl = 1.0 - smoothstep(0.15, 0.5, pFw * 3.0 * P_LOBE_FAR);
     if (kl > 0.0) {
       vec3 lb = pLobes(vWPos + 0.1 * sin(fract(vWPos.yzx * 2.0) * 6.2831853), 3.0);
       vec3 cc = lb.z < 0.3 ? vec3(1.2, 1.02, 0.78) : lb.z < 0.55 ? vec3(0.78, 0.86, 0.72) : lb.z < 0.8 ? vec3(1.02, 0.95, 0.95) : vec3(1.3, 1.24, 1.16);

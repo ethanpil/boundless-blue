@@ -161,7 +161,7 @@ function lakeMaterial() {
               vec3 Ld = toL / d;
               float ca2 = dot(-Ld, normalize(vec3(-lp.x * 0.04, 0.02, -1.0)));
               float cone = smoothstep(0.6, 0.92, ca2) * 0.75 + smoothstep(0.88, 0.99, ca2) * 0.5;
-              vec3 irr = vec3(1.0, 0.94, 0.85) * uLamp * 14.0 * cone * exp(-uSigma * d) / (1.0 + 0.04 * d * d) * (d * d / (d * d + 5.0));
+              vec3 irr = vec3(1.0, 0.94, 0.85) * uLamp * 14.0 * cone * exp(-uSigma * d) / (1.0 + 0.02 * d * d) * (d * d / (d * d + 5.0));
               lit += irr * max(dot(normal, Ld), 0.0);
               float nh = max(dot(normal, normalize(Ld + Vv)), 0.0);
               spec += irr * (pow(nh, 260.0) * 1.2 + pow(nh, 60.0) * 0.06);
@@ -177,7 +177,7 @@ function lakeMaterial() {
             float bankM = (1.0 - smoothstep(top * 0.2, top, hS)) * (0.35 + 0.65 * exp(-hS * 2.2)) * smoothstep(0.0, 0.35, along);
             float d2 = dist + tS;
             vec3 shoreC = mix(vec3(0.3, 0.22, 0.12), vec3(0.33, 0.29, 0.23), smoothstep(0.3, 1.2, hS));
-            vec3 shoreL = shoreC * uLamp * (14.0 * coneS * exp(-uSigma * d2) / (1.0 + 0.04 * d2 * d2) * 0.32 + 0.3 * smoothstep(5.0, 22.0, d2));
+            vec3 shoreL = shoreC * uLamp * (14.0 * coneS * exp(-uSigma * d2) / (1.0 + 0.02 * d2 * d2) * 0.32 + 0.3 * smoothstep(5.0, 22.0, d2));
             vec3 col = (waterColor(Rr) * 1.5 + shoreL * bankM) * F * vec3(0.8, 0.95, 1.0);
             // the brine under the lamps: dark, with slow milky streaks at the interface; the lamps' sheen
             vec2 q2 = vWPos.xz;

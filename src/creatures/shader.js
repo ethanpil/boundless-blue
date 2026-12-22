@@ -989,7 +989,7 @@ function patchShader(shader, jelly) {
          crGlow += diffuseColor.rgb * uSunColor * uSunScatter * exp(-uLightSigma * dBj) * skyVis(vWPos) * (0.1 + 0.55 * fr0 * fr0);
          // under the lamps the same: the beam scatters in the bell's tissue and the rim glows softly
          float dL = length(vViewPosition);
-         crGlow += diffuseColor.rgb * vec3(1.0, 0.94, 0.85) * uLamp * (0.03 + 0.3 * fr0 * fr0) * exp(-uSigma * dL) / (1.0 + 0.04 * dL * dL);
+         crGlow += diffuseColor.rgb * vec3(1.0, 0.94, 0.85) * uLamp * (0.03 + 0.3 * fr0 * fr0) * exp(-uSigma * dL) / (1.0 + 0.02 * dL * dL);
        }
        totalEmissiveRadiance += crGlow;
        {
@@ -1022,6 +1022,9 @@ export function makeMaterials() {
   });
   const jelly = new THREE.MeshStandardMaterial({
     roughness: 0.3, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    // colour blends as usual; alpha falls by what the jelly covers, which marks it as moving for the temporal pass (post.js)
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
   applyWater(jelly, {
     key: 'creature-jelly-v1',
