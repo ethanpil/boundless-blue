@@ -96,8 +96,9 @@ class DolphinBay extends Stage {
   helix(c) {
     const n = this.fit('spinner', this.tierN([2, 3, 3, 3]), 2, 3), sh = this.dir.sys.shape, r = this.dir.rng;
     if (!n) return null;
-    const side = r() < 0.5 ? 1 : -1, A = { actors: [], n, side, S: c.s + 11, ph: r() * TAU, W: 1.7, R: 0.95, zoom: 1.25, tick: this._helix.bind(this) };
+    const side = r() < 0.5 ? 1 : -1, A = { actors: [], n, side, S: c.s + 11, ph: r() * TAU, up: 0, W: 1.7, R: 0.95, zoom: 1.25, tick: this._helix.bind(this) };
     this._axis(A, 0, sh);
+    A.up = clamp(sh.floorAt(A.ax, A.S) + 2.6 - A.ay, 0, 3); this._axis(A, 0, sh);
     for (let k = 0; k < n; k++) {
       const a = this.hero('spinner', c, A.ax, A.ay, A.S, Math.atan2(-side, -1), 3, { interest: 1.45 });
       if (!a) break;
@@ -111,7 +112,7 @@ class DolphinBay extends Stage {
   }
   _axis(A, t, sh) { // from one side, across the bow 5-6 m ahead, up and away on the other
     const u = t / 15;
-    A.ax = sh.pathX(A.S) + A.side * (8 - 16 * u); A.ay = sh.pathY(A.S) - 0.9 + 2.2 * smooth((u - 0.35) / 0.65); A.az = -A.S;
+    A.ax = sh.pathX(A.S) + A.side * (8 - 16 * u); A.ay = sh.pathY(A.S) - 0.9 + 2.2 * smooth((u - 0.35) / 0.65) + (A.up || 0); A.az = -A.S;
   }
   _helix(A, c, dt) {
     const sys = this.dir.sys, sh = sys.shape, u = A.t / 15;
@@ -119,13 +120,18 @@ class DolphinBay extends Stage {
     A.v0 += (c.speed - A.v0) * Math.min(1, dt * 2);
     const x0 = A.ax, y0 = A.ay, z0 = A.az;
     A.S += (A.v0 + clamp((c.s + 4.6 + 4 * Math.abs(u - 0.5) - A.S) * 0.5, -1.4, 1.6)) * dt;
+    // the whole spiral rises over coral heads and sand waves (the highest ground under any of them, just ahead)
+    let need = -1e9;
+    for (const a of A.actors) need = Math.max(need, a.over(sh, dt, 0.25));
+    const R0 = A.R * (1 + 0.6 * smooth((u - 0.8) / 0.2) + 1.2 * (1 - smooth(u / 0.15)));
+    A.up += clamp(clamp(need + R0 - (A.ay - A.up), 0, 4) - A.up, -0.7 * dt, 2.2 * dt);
     this._axis(A, A.t, sh);
     const vx = (A.ax - x0) / dt, vy = (A.ay - y0) / dt, vz = (A.az - z0) / dt, l = Math.hypot(vx, vy, vz) || 1;
     if (A.t <= dt * 1.5) { A.dx = vx / l; A.dy = vy / l; A.dz = vz / l; }
     const k = Math.min(1, dt * 2); A.dx += (vx / l - A.dx) * k; A.dy += (vy / l - A.dy) * k; A.dz += (vz / l - A.dz) * k;
     const h = Math.hypot(A.dx, A.dz) || 1, rx = -A.dz / h, rz = A.dx / h; // (right of the axis; up is close to vertical)
     A.ph += A.W * dt * (1 + 0.25 * Math.sin(A.t * 0.7));
-    const R = A.R * (1 + 0.6 * smooth((u - 0.8) / 0.2) + 1.2 * (1 - smooth(u / 0.15)));
+    const R = R0;
     for (const a of A.actors) {
       if (a.e.done) return false;
       const p = A.ph + a.k * TAU / A.actors.length, cp = Math.cos(p), sp = Math.sin(p);
@@ -188,6 +194,7 @@ class DolphinBay extends Stage {
 
   // ---------------------------------------------------------------- a pod at the bow
   race() {
+    if (this.dir.sys.U.uNight.value > 0.3 || this.dir.sys.U.uLamp.value > 0.2) return null; // (never in the lamps)
     const sc = (this.dir.scenes || []).find((x) => x.kinds.includes('escort'));
     return sc && sc.trigger('escort') ? { tick: (A) => A.t < 24 } : null;
   }
