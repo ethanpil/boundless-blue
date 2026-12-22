@@ -126,7 +126,8 @@ const background = new Background(); scene.add(background.mesh);
 const surface = new Surface(); scene.add(surface.mesh);
 const snow = new MarineSnow(); scene.add(snow.mesh);
 // ?sharpen=0 turns the sharpen-on-upscale off (A/B); 0..1 scales it
-post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa, sharpen: num('sharpen') ?? 1 });
+post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa, sharpen: num('sharpen') ?? 1,
+  taa: waterQuality() >= 2 && qs.get('taa') !== '0', sun: SHADOWS ? sun : null });
 window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
@@ -164,10 +165,15 @@ let Oz = 0; // render z = global z - Oz ; Oz is a multiple of 1024 so tiled patt
 function rebase(globalZ) {
   const want = Math.ceil(globalZ / 1024) * 1024; // globalZ is negative; keep render z in (-1024, 0]
   if (want !== Oz) { Oz = want; world.position.z = -Oz; }
+  if (post) post.params.originZ = Oz;
 }
 
 // ---------- camera ----------
-let s = START_S + (num('start') ?? 0);
+// Metres into its zone's start at which a dive opens, where the first set piece lies further off: it is then 25-40 m
+// ahead in the first picture. (The set pieces are placed from camStart, the sequence's own start.)
+const OPEN_AT = { whalefall: 30, wreck: 24, bluehole: 45, coldcoral: 25, brinepool: 20, ctpass: 32, rockyreef: 28, rigreef: 12, galapagos: 8, hadal: 12, lostcity: 44 };
+const openAt = (key) => (BENCH ? 0 : OPEN_AT[key] || 0);
+let s = START_S + (num('start') ?? openAt(START_KEY)), sBegan = s;
 let jumpDist = 0;   // travel offset added by in-place zone jumps (s restarts elsewhere), for the trip distance
 let lastV = 0; // actual travel speed (m/s) this frame
 const camState = { s: 0, x: 0, y: 0, z: 0, forward: new THREE.Vector3(), camera, Oz: 0 };
@@ -496,7 +502,7 @@ const app = {
     o.lamps = U.uLamp.value > 0.05;
     o.timeLabel = C.timeLabel; o.clockHours = conditions.clockHours;
     o.weather = C.weatherLabel || 'clear water'; o.weatherKey = conditions.cur; o.night = C.night;
-    o.distanceKm = (s - START_S + jumpDist) / 1000; o.diveTime = simTime;
+    o.distanceKm = (s - sBegan + jumpDist) / 1000; o.diveTime = simTime;
     o.seed = SEED; o.tier = tier; o.gpu = app._gpu ??= gpuName(renderer); o.fps = res.fps; o.res = res.scale; // gl query once: it can stall
     o.species = sightings.size;
     o.watching = watchName;
@@ -799,12 +805,12 @@ async function jumpInPlace(key, onProgress, at, seek = null, back = null) {
   if (jumping || !BIOMES[key]) return;
   jumping = true;
   try {
-    const newS = at ?? Math.floor(Math.random() * 1e6);
+    const start = at ?? Math.floor(Math.random() * 1e6), newS = at === undefined || at === null ? start + openAt(key) : at;
     terrain.reset();
     if (creatures && creatures.reset) creatures.reset();
     if (surprises && surprises.reset) surprises.reset();
     director.reset();
-    if (back) { seq.restore(back); if (creatures) creatures.director.seek = null; } else seatIn(key, newS, seek);
+    if (back) { seq.restore(back); if (creatures) creatures.director.seek = null; } else seatIn(key, start, seek);
     jumpDist += s - newS;            // the deck's trip distance carries on from where the jump left
     s = newS; lastSegId = -1; captionTimer = 0;
     placeCamera(0, simTime, C);
@@ -860,7 +866,7 @@ async function boot() {
     let t = performance.now();
     for (const it = need(BIOME_KEYS); !go && !it.next().done;) if (performance.now() - t > 12) { await paint(); t = performance.now(); }
     go = await window.__start.choice;
-    if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); }
+    if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); s = sBegan = START_S + openAt(START_KEY); }
     mode = go.mode; newMode = go.changed;
     startSeek = go.seek || null;
   }

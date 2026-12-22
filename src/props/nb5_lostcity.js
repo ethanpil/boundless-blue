@@ -383,6 +383,7 @@ function carbMaterial() {
       .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * uLamp * 0.09 * smoothstep(0.2, 0.6, dot(diffuseColor.rgb, vec3(0.333)));`);
   };
+  m.defines = Object.assign({}, m.defines, { P_NO_LOBES: 1 });   // carbonate, not coral tissue (materials.js, mode 2)
   m.customProgramCacheKey = () => 'water:nb5-lc-carb:' + base.customProgramCacheKey();
   return m;
 }

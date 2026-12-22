@@ -189,6 +189,18 @@ export const TABLES = {
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const TAU = Math.PI * 2;
+// The animal that opens a dive in each zone (openingAct); zones not listed open on their own set piece or shoal.
+const OPENING = {
+  reef: ['greenTurtle', 'eagleRay', 'manta'], wall: ['hawksbill', 'eagleRay', 'reefShark'], softcoral: ['hawksbill', 'greenTurtle', 'eagleRay'],
+  anemone: ['greenTurtle'], champagne: ['hawksbill', 'greenTurtle'], bluehole: ['reefShark', 'eagleRay'], ctpass: ['manta', 'ctpGreyReef'],
+  seamount: ['manta', 'reefShark', 'eagleRay'], kelp: ['seaLion', 'leopardShark', 'harbourSeal'], seagrass: ['greenTurtle', 'dugong', 'manatee'],
+  sandflat: ['eagleRay', 'guitarfish', 'greenTurtle'], mangrove: ['southernRay', 'lemonShark'], sunkenforest: ['loggerhead', 'nurseShark'],
+  wreck: ['greenTurtle', 'goliath', 'sandTiger'], ruins: ['greenTurtle', 'manta', 'eagleRay'], cave: ['tarpon'], pelagic: ['manta', 'greenTurtle', 'mola', 'blueShark'],
+  sargassum: ['loggerhead'], galapagos: ['galSeaLion', 'greenTurtle'], rockyreef: ['ausSeaLion', 'smoothRay'], biobay: ['southernRay', 'lemonShark', 'tarpon'],
+  polar: { S: ['leopardSeal', 'weddellSeal'], N: ['beluga', 'narwhal'] }, iceedge: ['beluga', 'harpSeal', 'ringedSeal'],
+  abyss: ['siphonophore', 'atolla', 'vampireSquid'], vents: ['siphonophore', 'chimaera'], deepplain: ['dumbo', 'chimaera'], hadal: ['snailfish'],
+  brinepool: ['chimaera', 'vampireSquid'], lostcity: ['wreckfish'],
+};
 // activity by time of day: diurnal fish thin out after dark, nocturnal ones only come out at night
 export const dielW = (k, night) => { const d = DIEL[k] ?? (k.startsWith('proc:') ? 'day' : null); return d === 'day' ? 1 - 0.75 * night : d === 'sun' ? Math.max(0, 1 - 2.5 * night) : d === 'night' ? night : 1; }; // ('sun': gone after dark)
 const REMORA_HOSTS = { whaleShark: 0.85, whaleSharkFeed: 0.9, mantaFeed: 0.5, manta: 0.6, oceanicWhitetip: 0.6, reefShark: 0.3, blacktip: 0.25, whitetip: 0.2, greatWhite: 0.3,
@@ -873,7 +885,23 @@ export class Director {
     return Math.min(this.sys.maxEnc - 3, Math.round(t * this.density()));
   }
 
+  // One large or handsome animal of the zone close ahead when a dive opens (OPENING), so that the first look finds one.
+  openingAct(c, first) {
+    const sys = this.sys, ws = sys.seq.weights(c.s + 40), key = ws[0].key;
+    if (this.seek || this.forced || ws[0].w < 0.6) return;
+    let set = OPENING[key];
+    if (set && !Array.isArray(set)) set = set[this.hemi(this.region(c.s))];
+    const night = sys.U ? sys.U.uNight.value : 0, ok = (set || []).filter((k) => dielW(k, night) > 0.3);
+    const sp = ok.length && this.species(ok[Math.floor(this.rng() * ok.length)]);
+    const plan = sp && this.plan(sp, c, true, ws, Math.max(8, sys.maxInstances), Math.max(12000, sys.maxTris), true, [8, 13]);
+    const e = plan && sys.spawn(sp, plan);
+    if (!e) return;
+    this.seen.set(sp.key, this.clock); this.lastSpawn = this.clock;
+    if (first) { e.fade = 1; e.plan.fadeIn = false; }
+  }
+
   prime(c, first) {
+    this.openingAct(c, first);
     const t = this.target(c);
     for (let k = 0; k < t + 2 && this.sys.enc.length < this.sys.maxEnc; k++) {
       const e = this.spawnOne(c, true, true, true);

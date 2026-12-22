@@ -169,18 +169,26 @@ function floorMaterial() {
               vec3 sx = dFdx(vWPos), sy = dFdy(vWPos);
               fSfG = vec3(0.0);
               vec4 a = vec4(0.0); float aw = 0.0;
+              vec3 sp = vWPos, rp = vWPos;
+              float rl = smoothstep(0.44, 0.56, fLF.b * 0.7 + tri.g * 0.3), dh = 1.0;
+#if WQ >= 2
+              // real depth near the lens (surfaces.js): the surface that prevails here is marched
+              float rbD = smoothstep(0.5, 0.62, fN2.a * 0.6 + fN1.r * 0.4 + vDetail.z * 0.35 - 0.06);
+              if (fRock > 0.5) { rp = sfDeep(vWPos, wNg, sx, 4.0, rl > 0.5 ? SF_LIME : SF_CRAG, 1.8 * smoothstep(0.5, 0.7, fRock) * smoothstep(0.0, 0.3, abs(rl - 0.5))); }
+              else { sp = sfDeep(vWPos, wNg, sx, 2.0, rbD > 0.5 ? SF_RUBBLE : SF_SAND, 2.4 * smoothstep(0.5, 0.3, fRock) * smoothstep(0.0, 0.3, abs(rbD - 0.5))); }
+              dh = sfH;
+#endif
               if (fRock < 0.98) {
                 float rb = smoothstep(0.5, 0.62, fN2.a * 0.6 + fN1.r * 0.4 + vDetail.z * 0.35 - 0.06);
                 vec4 b = vec4(0.0); float bwm = 0.0;
-                if (rb < 0.99) { a = sfTri(vWPos, wNg, sx, sy, 2.0, SF_SAND); aw = sfWarm; }
-                if (rb > 0.01) { b = sfTri(vWPos, wNg, sx, sy, 2.0, SF_RUBBLE); bwm = sfWarm; b.xyz *= 0.8; }
+                if (rb < 0.99) { a = sfTri(sp, wNg, sx, sy, 2.0, SF_SAND); aw = sfWarm; }
+                if (rb > 0.01) { b = sfTri(sp, wNg, sx, sy, 2.0, SF_RUBBLE); bwm = sfWarm; b.xyz *= 0.8; }
                 a = mix(a, b, rb); aw = mix(aw, bwm, rb);
               }
               if (fRock > 0.02) {
-                float rl = smoothstep(0.44, 0.56, fLF.b * 0.7 + tri.g * 0.3);
                 vec4 r = vec4(0.0); float rw = 0.0;
-                if (rl < 0.99) { r = sfTri(vWPos, wNg, sx, sy, 4.0, SF_CRAG) * (1.0 - rl); rw = sfWarm * (1.0 - rl); }
-                if (rl > 0.01) { vec4 q = sfTri(vWPos, wNg, sx, sy, 4.0, SF_LIME); q.xyz *= 2.0; r += q * rl; rw += sfWarm * rl; }
+                if (rl < 0.99) { r = sfTri(rp, wNg, sx, sy, 4.0, SF_CRAG) * (1.0 - rl); rw = sfWarm * (1.0 - rl); }
+                if (rl > 0.01) { vec4 q = sfTri(rp, wNg, sx, sy, 4.0, SF_LIME); q.xyz *= 2.0; r += q * rl; rw += sfWarm * rl; }
 #if WQ >= 1
                 vec4 r2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), wNg, sx, sy, 16.0, SF_CRAG);
                 r = r * 0.85 + r2 * 0.7; rw = (rw + sfWarm) * 0.6;
@@ -191,7 +199,8 @@ function floorMaterial() {
               diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * vec3(1.12, 1.0, 0.82), 0.35 * fRock);
               diffuseColor.rgb *= sfTint(a.w, aw, 1.7);
               fSfG = a.xyz * 1.5;
-              fCaK *= clamp(1.0 + a.w * 1.6, 0.4, 1.6);
+              fCaK *= clamp(1.0 + a.w * 1.6, 0.4, 1.6) * (0.4 + 0.6 * dh);
+              diffuseColor.rgb *= 0.6 + 0.4 * dh;
             }
             // large patches of darker silt and paler sand
             diffuseColor.rgb *= 0.86 + 0.28 * fLF.g;

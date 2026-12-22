@@ -117,6 +117,24 @@ vec4 pTri(vec3 p, vec3 w, float P) {
 vec4 pTriL(vec3 p, vec3 w, float P, float lod) {
   return textureLod(uNoiseTex, p.yz / P, lod) * w.x + textureLod(uNoiseTex, p.xz / P, lod) * w.y + textureLod(uNoiseTex, p.xy / P, lod) * w.z;
 }
+// Lobes: rounded knobs packed side by side with creases between them, as massive corals grow (3D cells, the eight
+// nearest). x = height 0..1, y = how close to a crease, z = the knob's own random number. n cells per metre (a whole number: cell ids wrap at 64, so
+// nothing moves at a floating-origin rebase).
+vec3 pLobes(vec3 p, float n) {
+  p *= n;
+  vec3 b = floor(p - 0.5);
+  float d1 = 9.0, d2 = 9.0, id = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 c = b + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2));
+    vec3 h = fract(mod(c, 64.0) * vec3(0.1031, 0.1030, 0.0973)); h += dot(h, h.yxz + 33.33);
+    vec3 r = c + 0.5 + (fract((h.xxy + h.yxx) * h.zyx) - 0.5) * 0.7 - p;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = fract(h.x + h.y * 3.7 + h.z * 7.1); } else if (d < d2) d2 = d;
+  }
+  d1 = sqrt(d1); d2 = sqrt(d2);
+  float e = smoothstep(0.0, 0.32, d2 - d1);
+  return vec3(clamp(1.0 - d1 * d1 * 0.9, 0.0, 1.0) * (0.45 + 0.55 * e), 1.0 - e, id);
+}
 vec3 pBump(vec3 sp, vec3 sn, vec2 dH, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, sn), r2 = cross(sn, sx);
@@ -175,8 +193,8 @@ const COLOR_STATIC = COLOR_COMMON + /* glsl */`
   float sL = -1.0, sP = 2.0, sK = 1.5, sG = 1.4, sN = 0.25;
   if (pMode < 0.2) { sL = SF_CORAL; sP = 1.0; sK = 1.1; sG = 1.0; }                      // generic hard props
   else if (pMode < 0.5) { sL = SF_WOOD; sK = 1.7; sG = 1.8; }                            // timber (mode 0.3)
-  else if (pMode < 1.5) { sL = SF_STONE; sP = 1.0; sK = 0.8; sG = 0.9; }                 // brain coral: grain on the ridges
-  else if (pMode < 2.5) { sL = SF_CORAL; sP = 1.0; sK = 0.85; sG = 1.2; sN = 0.3; }       // massive coral, sponge
+  else if (pMode < 1.5) { sL = SF_STONE; sP = 1.0; sK = 0.8; sG = 0.9; sN = 0.45; }                 // brain coral: grain on the ridges
+  else if (pMode < 2.5) { sL = SF_CORAL; sP = 1.0; sK = 1.0; sG = 1.2; sN = 0.5; }       // massive coral, sponge
   else if (pMode < 3.5) { sL = SF_BASALT; sP = 1.0; }                                    // hot mineral
   else if (pMode < 4.5) { sL = SF_RUST; sG = 2.5; sN = 0.0; }                            // rusty steel
   else if (pMode > 5.5 && pMode < 6.97) {                                                // rock and dressed stone
@@ -187,9 +205,13 @@ const COLOR_STATIC = COLOR_COMMON + /* glsl */`
   } else if (pMode > 7.5 && pMode < 8.5) { sL = SF_CORAL; sP = 1.0; sK = 0.8; sG = 0.8; sN = 0.0; }
   else if (pMode > 8.5) { sL = SF_CORAL; sP = 1.0; sK = 0.6; sG = 0.6; }
   if (sL >= 0.0) {
-    vec3 sx = dFdx(vWPos), sy = dFdy(vWPos);
+    vec3 sx = dFdx(vWPos), sy = dFdy(vWPos), sp = vWPos;
+#if WQ >= 2
+    // real depth near the lens: pits sink in and knobs stand out as the camera passes, and hollows are shaded
+    if (sL < 7.5 && sL > 0.5) { sp = sfDeep(vWPos, pN, sx, sP, sL, 1.8); diffuseColor.rgb *= 0.6 + 0.4 * sfH; pCaK *= 0.4 + 0.6 * sfH; }
+#endif
     vec4 s = sL == SF_WOOD ? sfTri(vWPos.xzy, pN.xzy, sx.xzy, sy.xzy, sP, sL).xzyw   // (grain along the planks)
-                           : sfTri(vWPos, pN, sx, sy, sP, sL);
+                           : sfTri(sp, pN, sx, sy, sP, sL);
     float sw = sfWarm;
 #if WQ >= 1
     if (sL != SF_WOOD) { vec4 s2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), pN, sx, sy, sP * 4.0, sL); s = s * 0.8 + s2 * 0.7; sw = (sw + sfWarm) * 0.65; }
@@ -217,10 +239,18 @@ if (pMode > 0.5 && pMode < 1.5) {
   float gn = 8.0 + floor(fract(gk * 7.3 + 0.5) * 5.0);
   vec3 gp = vWPos + vec3(gk * 9.0, gk * 5.0, gk * 3.0);
   gp += 0.04 * sin(fract(gp.yzx * 2.0) * 6.2831853) + 0.015 * sin(fract(gp.zxy * 5.0) * 6.2831853);
-  gp = fract(gp * gn) * 6.2831853;
-  float q = dot(sin(gp), cos(gp.yzx));
+  vec3 g1 = fract(gp * gn) * 6.2831853;
+  float q = dot(sin(g1), cos(g1.yzx));
   float rid = mix(smoothstep(-0.75, 0.75, q), 0.5, smoothstep(0.5, 1.3, fwidth(q)));
-  diffuseColor.rgb *= mix(vec3(0.7, 0.78, 0.68), vec3(1.1, 1.08, 1.04), rid);
+  // as the fine maze melts into its mean with distance, one at half its frequency takes over: the head keeps its
+  // pattern at 5-20 m, where it used to turn into a smooth coloured pebble
+  float kf = smoothstep(0.012, 0.035, pFw * gn * 0.1);
+  if (kf > 0.0) {
+    vec3 g2 = fract(gp * floor(gn * 0.5)) * 6.2831853;
+    float q2 = dot(sin(g2), cos(g2.yzx));
+    rid = mix(rid, mix(smoothstep(-0.7, 0.7, q2), 0.5, smoothstep(0.6, 1.5, fwidth(q2))), kf);
+  }
+  diffuseColor.rgb *= mix(vec3(0.56, 0.63, 0.53), vec3(1.14, 1.1, 1.05), rid);
   pH = rid * 0.85 + pB.g * 0.15;
   pHs = rid * 0.85;
   pBumpK = 0.028;
@@ -238,6 +268,20 @@ if (pMode > 0.5 && pMode < 1.5) {
   pH = lump * 0.7 + d * 0.3;
   pHs = lump * 0.7;
   pBumpK = 0.16;
+#ifndef P_NO_LOBES
+  if (pMode < 2.5) {
+    // Massive colonies grow in lobes: fist-sized on some, head-sized on others (by place), paler on the crowns and
+    // dark in the creases. Eased to the mean once a lobe is a few pixels wide.
+    float big = step(0.5, pL.g), n = 4.0 + 3.0 * big, kl = 1.0 - smoothstep(0.1, 0.4, pFw * n);
+    if (kl > 0.0) {
+      vec3 lb = pLobes(vWPos + 0.05 * sin(fract(vWPos.yzx) * 6.2831853), n);
+      diffuseColor.rgb *= mix(1.0, (0.72 + 0.5 * lb.x) * (1.0 - 0.45 * lb.y), kl);
+      pHs = mix(pHs, lump * 0.25 + lb.x * (0.85 - 0.3 * big), kl);
+      pH = mix(pH, 0.25 + 0.6 * lb.x + 0.15 * d, kl);
+      pCaK *= 1.0 - 0.5 * lb.y * kl;
+    }
+  }
+#endif
 } else if (pMode > 3.5 && pMode < 4.5) {
   // rusty steel: vertical rust streaks + scaling
   float st = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.5, vWPos.y / 16.0)).r;
@@ -270,6 +314,18 @@ if (pMode > 0.5 && pMode < 1.5) {
   pH = tip * 0.9 + pB.g * 0.1;
   pHs = tip * 0.9;
   pBumpK = 0.05;
+  {
+    // The mounds and pavement that wear this mode are patchworks of colonies a hand to two hands across, each with
+    // its own shade, and gaps between: without them a 5 m mound reads as one smooth brown slab.
+    float kl = 1.0 - smoothstep(0.15, 0.5, pFw * 3.0);
+    if (kl > 0.0) {
+      vec3 lb = pLobes(vWPos + 0.1 * sin(fract(vWPos.yzx * 2.0) * 6.2831853), 3.0);
+      vec3 cc = lb.z < 0.3 ? vec3(1.2, 1.02, 0.78) : lb.z < 0.55 ? vec3(0.78, 0.86, 0.72) : lb.z < 0.8 ? vec3(1.02, 0.95, 0.95) : vec3(1.3, 1.24, 1.16);
+      diffuseColor.rgb *= mix(vec3(1.0), cc * (0.85 + 0.27 * lb.x) * (1.0 - 0.38 * lb.y), kl);
+      pHs = mix(pHs, tip * 0.35 + lb.x * 1.5, kl);
+      pH = mix(pH, tip * 0.4 + lb.x * 0.6, kl);
+    }
+  }
 } else if (pMode > 5.5 && pMode < 6.97) {
   // rock / dressed stone: per-template texture key picks scale, offset and channel mix
   float rk = fract(pMode);

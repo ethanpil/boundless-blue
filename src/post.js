@@ -1,5 +1,5 @@
 // Post pipeline: HDR scene -> low-res volumetric light shafts -> SSAO (medium+) -> dual-filter bloom -> composite
-// (AO, focus pull + turbidity softening, white balance against the water cast, contrast, tone mapping, per-zone and
+// (high and ultra: contact shadows with the AO, and a temporal pass that averages jittered frames, see taaMat; AO, focus pull + turbidity softening, white balance against the water cast, contrast, tone mapping, per-zone and
 // time-of-day grade, mesopic night vision, vignette, chromatic aberration or FXAA, grain).
 // Features (MSAA, shaft steps, AO samples, bloom resolution) can change at runtime (quality.js) without recompiling.
 import * as THREE from 'three';
@@ -8,6 +8,9 @@ import { registerPost } from './quality.js';
 
 const QUAD_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const MAX_SHAFT_STEPS = 48, MAX_AO = 16;
+// Sub-pixel offsets of the temporal pass, in pixels (Halton 2, 3)
+const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+const JITTER = Array.from({ length: 8 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
 
 // v = luminance-normalised gains that partly neutralise a colour cast (r, g, b relative to its luminance)
 const wbF = (x, e) => Math.min(4, Math.max(0.08, x)) ** -e;
@@ -26,8 +29,9 @@ function rt(w, h, opts = {}) {
 export class Post {
   constructor(renderer, scene, camera, opts = {}) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
-    this.opts = Object.assign({ msaa: 4, shaftDiv: 2, shaftSteps: 24, ao: false, fxaa: false, aoSamples: 12, bloomStart: 0, sharpen: 1 }, opts);
-    this.params = { shafts: 1, depth: 10, exposure: 1, softStart: 12, softEnd: 70, focus: 12, aperture: 1.8, night: 0 };
+    this.opts = Object.assign({ msaa: 4, shaftDiv: 2, shaftSteps: 24, ao: false, fxaa: false, aoSamples: 12, bloomStart: 0, sharpen: 1, taa: false }, opts);
+    this.params = { shafts: 1, depth: 10, exposure: 1, softStart: 12, softEnd: 70, focus: 12, aperture: 1.8, night: 0, originZ: 0 };
+    this.sun = opts.sun || null; // the shadow-casting light: the shafts stop where it is blocked
     this.bloomStart = this.opts.bloomStart;
     this.aoTarget = this.opts.ao ? 1 : 0; this.aoAmt = this.aoTarget;
     this.quadScene = new THREE.Scene();
@@ -39,17 +43,21 @@ export class Post {
 
     this.shaftMat = new THREE.ShaderMaterial({
       uniforms: Object.assign({}, U, {
-        tDepth: { value: null }, tHist: { value: null }, uHist: { value: 0 }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
+        tDepth: { value: null }, tHist: { value: null }, uHist: { value: 0 }, uReproj: { value: new THREE.Matrix4() }, tSunMap: { value: null }, uSunMat: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
         uCamR: { value: new THREE.Vector3() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uStrength: { value: 1 }, uFrame: { value: 0 },
         uSteps: { value: this.opts.shaftSteps },
       }),
-      defines: Object.assign({ MAX_STEPS: MAX_SHAFT_STEPS }, WQ),
+      defines: Object.assign({ MAX_STEPS: MAX_SHAFT_STEPS }, WQ, this.sun ? { SUN_MAP: 1 } : {}),
       vertexShader: QUAD_VERT,
       fragmentShader: /* glsl */`
         varying vec2 vUv;
         uniform sampler2D tDepth, tHist;
         uniform float uHist;
-        uniform mat4 uProjInv, uCamWorld;
+        uniform mat4 uProjInv, uCamWorld, uReproj;
+#ifdef SUN_MAP
+        uniform highp sampler2DShadow tSunMap;
+        uniform mat4 uSunMat;
+#endif
         uniform vec3 uCamR;
         uniform float uStrength, uFrame;
         uniform int uSteps;
@@ -91,6 +99,11 @@ export class Post {
             // A ray crossing many beams averages them out, so their contrast is weighted toward the near
             // metres, where single beams are large on screen; the far water keeps the mean (in-scatter glow).
             float sh = max(1.0 + (b * b * b * 3.7 - 1.0) * exp(-dB * 0.045) * beamK * exp(-t * 0.1), 0.0) * 0.03 + 0.005;
+#ifdef SUN_MAP
+            // a beam stops at whatever stands in it: rays fan out round hulls, rigs, whales and coral heads
+            vec3 sc = (uSunMat * vec4(p, 1.0)).xyz;
+            if (sc.x > 0.0 && sc.y > 0.0 && sc.x < 1.0 && sc.y < 1.0 && sc.z < 1.0) sh *= 0.2 + 0.8 * texture(tSunMap, vec3(sc.xy, sc.z - 0.0008));
+#endif
             vec3 Tl = exp(-uLightSigma * dB);
             acc += sh * Tl * exp(-uSigma * t) * skyVis(p) * stepL;
           }
@@ -131,7 +144,12 @@ export class Post {
             }
             cur += vec3(0.0009, 0.0016, 0.0018) * L * uLamp * clamp(0.5 * (uSigma.g + uSigma.b) / 0.035, 0.7, 1.5);
           }
-          gl_FragColor = vec4(mix(cur, texture2D(tHist, vUv).rgb, uHist), 1.0);
+          // the last frames' shafts, looked up where this piece of water was on screen then (at 12 m, or at the
+          // surface behind it if nearer), so they do not smear when the view turns
+          vec4 hp = uReproj * vec4(uCamR + dir * min(dist + far, 12.0), 1.0);
+          vec2 hu = hp.xy / hp.w * 0.5 + 0.5;
+          bool in_ = hp.w > 0.0 && hu.x > 0.0 && hu.y > 0.0 && hu.x < 1.0 && hu.y < 1.0;
+          gl_FragColor = vec4(in_ ? mix(cur, texture2D(tHist, hu).rgb, uHist) : cur, 1.0);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -202,15 +220,17 @@ export class Post {
       uniforms: {
         tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() },
         uKernel: { value: kernel }, uRadius: { value: 0.9 }, uFrame: { value: 0 }, uSamples: { value: this.opts.aoSamples },
+        uSunV: { value: new THREE.Vector3(0, 1, 0) }, uContact: { value: 0 },
       },
-      defines: { MAX_AO },
+      defines: Object.assign({ MAX_AO }, this.opts.taa ? { CONTACT: 1 } : {}),
       vertexShader: QUAD_VERT,
       fragmentShader: /* glsl */`
         varying vec2 vUv;
         uniform sampler2D tDepth;
         uniform mat4 uProj, uProjInv;
         uniform vec3 uKernel[MAX_AO];
-        uniform float uRadius, uFrame;
+        uniform float uRadius, uFrame, uContact;
+        uniform vec3 uSunV;   // toward the sun, in view space
         uniform int uSamples;
         vec3 viewPos(vec2 uv) {
           float z = texture2D(tDepth, uv).x;
@@ -241,13 +261,135 @@ export class Post {
             occ += (sz >= sp.z + 0.03 ? 1.0 : 0.0) * range;
           }
           float ao = 1.0 - occ / float(uSamples);
-          gl_FragColor = vec4(pow(clamp(ao, 0.0, 1.0), 1.4), -P.z, 0.0, 1.0);
+          float oc = pow(clamp(ao, 0.0, 1.0), 1.4);
+#ifdef CONTACT
+          // contact shadow: a short march toward the sun, for what the shadow map's 5 cm texels and its bias miss
+          // (a branch on its own stem, a pebble on sand, a fish just over the bottom)
+          if (uContact > 0.01 && -P.z < 25.0) {
+            float nl = smoothstep(0.02, 0.25, dot(N, uSunV));
+            float len = 0.35 + 0.03 * -P.z, hit = 0.0, j = hash(gl_FragCoord.yx + 7.0);
+            for (int i = 0; i < 10; i++) {
+              float t = (float(i) + 0.3 + 0.7 * j) / 10.0;
+              vec3 sp = P + N * (0.008 + 0.0015 * -P.z) + uSunV * (len * t);
+              vec4 q = uProj * vec4(sp, 1.0);
+              float dz = viewPos(q.xy / q.w * 0.5 + 0.5).z - sp.z;   // > 0: something nearer the lens hides the ray
+              if (dz > 0.012 && dz < 0.25 + 0.01 * -P.z) { hit = 1.0 - 0.6 * t; break; }
+            }
+            oc *= 1.0 - uContact * nl * hit * (1.0 - smoothstep(15.0, 25.0, -P.z));
+          }
+#endif
+          gl_FragColor = vec4(oc, -P.z, 0.0, 1.0);
         }`,
       depthTest: false, depthWrite: false,
     });
 
+    // Temporal pass (high and ultra). Every frame is drawn a fraction of a pixel off (JITTER) and blended into the
+    // picture so far, which is looked up where each surface was on screen in the last frame (depth plus the two
+    // cameras). Moving animals, plants and particles have no motion vectors: their history is clipped to the colours
+    // around the pixel now, and what moves on its own marks the scene's
+    // alpha (animals 0, the surface 0.6) and keeps little of it, so it stays sharp. Snow and
+    // motes (alpha over 8) keep none, and leave none behind: the sign of a carries that to the next frame. Edges, thin branches, scanned relief and caustic
+    // glints stop crawling. The occlusion goes in here too, so its noise averages out.
+    // Output: rgb = scene, |a| = 1 / view depth (the composite's depth, steady at silhouettes).
+    this.taaMat = this.opts.taa ? new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: null }, tHist: { value: null }, tDepth: { value: null }, tAO: { value: null }, uAOAmt: { value: 0 },
+        uHist: { value: 0 }, uTexel: { value: new THREE.Vector2() }, uAOTexel: { value: new THREE.Vector2() }, uJit: { value: new THREE.Vector2() },
+        uReproj: { value: new THREE.Matrix4() }, uNear: { value: 0.1 }, uFar: { value: 1400 }, uSigma: U.uSigma,
+      },
+      defines: this.opts.ao ? { AO: 1 } : {},
+      vertexShader: QUAD_VERT,
+      fragmentShader: /* glsl */`
+        varying vec2 vUv;
+        uniform sampler2D tScene, tHist, tDepth, tAO;
+        uniform float uHist, uAOAmt, uNear, uFar;
+        uniform vec2 uTexel, uAOTexel, uJit;
+        uniform vec3 uSigma;
+        uniform mat4 uReproj;   // jittered clip space now -> clip space of the last frame (no jitter)
+        // colours are weighted by their brightness, so a single hot sample cannot flicker through
+        vec3 tIn(vec3 c) { c = clamp(c, 0.0, 256.0); return c / (1.0 + max(c.r, max(c.g, c.b))); }
+        vec3 tOut(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-3); }
+        vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
+        vec3 toC(vec3 y) { float t = y.x - y.z; return vec3(t + y.y, y.x + y.z, t - y.y); }
+        bool ok(vec3 c) { return c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 && c.r < 1e4 && c.g < 1e4 && c.b < 1e4; }
+        float lin(float z) { return 2.0 * uNear * uFar / (uFar + uNear - (z * 2.0 - 1.0) * (uFar - uNear)); }
+        // the history through a Catmull-Rom filter (five taps): bilinear alone blurs a little more with every frame
+        vec4 hist(vec2 uv) {
+          vec2 sz = 1.0 / uTexel, p = uv * sz, c = floor(p - 0.5) + 0.5, f = p - c;
+          vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+          vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+          vec2 a = (c - 1.0) * uTexel, b = (c + w2 / w12) * uTexel, d = (c + 2.0) * uTexel;
+          vec4 s = texture2D(tHist, vec2(b.x, a.y)) * (w12.x * w0.y) + texture2D(tHist, vec2(a.x, b.y)) * (w0.x * w12.y)
+            + texture2D(tHist, b) * (w12.x * w12.y) + texture2D(tHist, vec2(d.x, b.y)) * (w3.x * w12.y) + texture2D(tHist, vec2(b.x, d.y)) * (w12.x * w3.y);
+          return s / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y);
+        }
+        void main() {
+          vec4 t0 = texture2D(tScene, vUv);
+          vec3 c0 = t0.rgb;
+          if (!ok(c0)) c0 = vec3(0.0);
+          vec3 m = vec3(0.0), m2 = vec3(0.0), y0 = toY(tIn(c0));
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            vec3 s = texture2D(tScene, vUv + vec2(float(i), float(j)) * uTexel).rgb;
+            s = ok(s) ? toY(tIn(s)) : y0;
+            m += s; m2 += s * s;
+          }
+          m /= 9.0;
+          vec3 sd = sqrt(max(m2 / 9.0 - m * m, 0.0));
+          float z = texture2D(tDepth, vUv).x, vz = lin(z), k = 1.0;
+#ifdef AO
+          if (uAOAmt > 0.001) {
+            // depth-aware (bilateral) blur of the half-res occlusion: no dark halos around silhouettes
+            float tol = 0.06 * vz + 0.05, ao = 0.0, ws = 0.0;
+            for (int i = 0; i < 5; i++) {
+              vec2 o = i == 0 ? vec2(0.0) : i == 1 ? vec2(1.0, 0.5) : i == 2 ? vec2(-1.0, -0.5) : i == 3 ? vec2(-0.5, 1.0) : vec2(0.5, -1.0);
+              vec2 s = texture2D(tAO, vUv + uAOTexel * o).rg;
+              float w = (i == 0 ? 0.4 : 0.15) * exp(-abs(s.g - vz) / tol);
+              ao += s.r * w; ws += w;
+            }
+            // occlusion darkens surfaces, not the water haze in front of them
+            k = mix(1.0, ws > 1e-3 ? ao / ws : 1.0, 0.85 * exp(-dot(uSigma, vec3(0.3333)) * min(vz, 400.0)) * uAOAmt);
+          }
+#endif
+          c0 *= k;
+          vec3 cur = tIn(c0);
+          // the nearest surface around the pixel says how it moved (an edge moves with the thing in front)
+          vec2 zo = vec2(0.0); float zn = z, zx = z;
+          for (int i = 0; i < 4; i++) {
+            vec2 o = i == 0 ? vec2(-1.0, -1.0) : i == 1 ? vec2(1.0, -1.0) : i == 2 ? vec2(-1.0, 1.0) : vec2(1.0, 1.0);
+            float q = texture2D(tDepth, vUv + o * uTexel).x;
+            if (q < zn) { zn = q; zo = o; }
+            zx = max(zx, q);
+          }
+          vec2 at = (vUv + zo * uTexel) * 2.0 - 1.0;
+          vec4 pc = uReproj * vec4(at, zn * 2.0 - 1.0, 1.0);
+          vec2 hu = vUv + (pc.xy / pc.w - (at - uJit)) * 0.5;
+          float a = 1.0 / vz;
+          float fly = t0.a > 8.0 ? -1.0 : 1.0;
+          gl_FragColor = vec4(c0, a * fly);
+          if (fly < 0.0) return;
+          if (uHist < 0.5 || pc.w <= 0.0 || hu.x <= 0.0 || hu.y <= 0.0 || hu.x >= 1.0 || hu.y >= 1.0) return;
+          ivec2 hi = ivec2(floor(hu / uTexel - 0.5)), hm = textureSize(tHist, 0) - 1;
+          #define HA(o) texelFetch(tHist, clamp(hi + o, ivec2(0), hm), 0).a
+          vec4 ha = vec4(HA(ivec2(0, 0)), HA(ivec2(1, 0)), HA(ivec2(0, 1)), HA(ivec2(1, 1)));
+          if (min(min(ha.x, ha.y), min(ha.z, ha.w)) < 0.0) return;   // a particle was here
+          vec4 h = hist(hu);
+          if (!(h.r > -1.0 && h.g > -1.0 && h.b > -1.0 && h.r < 1e4 && h.g < 1e4 && h.b < 1e4)) return;
+          vec3 hy = toY(tIn(h.rgb));
+          // (the occlusion's own noise widens the box a little)
+          m = toY(toC(m) * k); sd = sd * 1.15 + vec3(0.03 * m.x + 0.001);
+          vec3 q = (hy - m) / sd;
+          float over = max(abs(q.x), max(abs(q.y), abs(q.z)));
+          if (over > 1.0) hy = m + (hy - m) / over;
+          // steady water keeps 93 % of its history; where the history had to be clipped hard, more of the new frame
+          float w = mix(0.07, 0.2, clamp((over - 1.0) * 0.5, 0.0, 1.0));
+          w = max(w, clamp(1.0 - t0.a, 0.0, 1.0) * 0.6);
+          gl_FragColor = vec4(tOut(mix(max(toC(hy), 0.0), cur, w)), mix(clamp(h.a, 1.0 / lin(zx), 1.0 / lin(zn)), a, 0.15));   // (depth history clipped like the colour)
+        }`,
+      depthTest: false, depthWrite: false,
+    }) : null;
+
     this.compMat = new THREE.ShaderMaterial({
-      defines: Object.assign({}, WQ, this.opts.ao ? { AO: 1 } : {}),
+      defines: Object.assign({}, WQ, this.opts.taa ? { TAA: 1 } : this.opts.ao ? { AO: 1 } : {}),
       // shared water uniforms (U) plus the composite's own; uNight / uTime here are post-local copies
       uniforms: Object.assign({}, U, {
         tScene: { value: null }, tShafts: { value: null }, tBloom: { value: null }, tSoft: { value: null }, tDepth: { value: null },
@@ -390,8 +532,12 @@ export class Post {
             }
             col += uWaterUp * (0.1 * uHaloK * (1.0 - smoothstep(0.0, 0.05 + 0.02 * vh, abs(dp + 0.04 * sin(uv.x * 23.0 + uTime * 1.3)))) * (1.0 - smoothstep(3.0, 14.0, vh)));
           }
+#ifdef TAA
+          float vz = 1.0 / max(abs(texture2D(tScene, uv).a), 1.0 / uFar);   // (the temporal pass's depth)
+#else
           float zd = texture2D(tDepth, uv).x * 2.0 - 1.0;
           float vz = 2.0 * uNear * uFar / (uFar + uNear - zd * (uFar - uNear));
+#endif
           float Tv = exp(-dot(uSigma, vec3(0.3333)) * min(vz, 400.0));   // how much of the subject survives the haze
 #ifdef AO
           if (uAOAmt > 0.001) {
@@ -495,6 +641,8 @@ export class Post {
       depthTest: false, depthWrite: false,
     });
     this.frame = 0;
+    this.prevVP = new THREE.Matrix4(); this.prevCam = new THREE.Vector3(1e9, 0, 0); this.prevOz = 0;
+    this._m = new THREE.Matrix4(); this._proj = new THREE.Matrix4(); this._projInv = new THREE.Matrix4();
     this._initTimer();
     this.setSize();
     registerPost(this);
@@ -508,7 +656,7 @@ export class Post {
     this.aoTarget = this.opts.ao && f.aoSamples > 0 ? 1 : 0;
     if (f.aoSamples > 0) this.aoMat.uniforms.uSamples.value = Math.min(MAX_AO, f.aoSamples | 0);
     this.bloomStart = f.bloomStart ? 1 : 0;
-    this.compMat.uniforms.uFxaa.value = this.opts.fxaa || msaa === 0 ? 1 : 0;
+    this.compMat.uniforms.uFxaa.value = !this.taaMat && (this.opts.fxaa || msaa === 0) ? 1 : 0;
     if (resize && this.sceneRT) this.setSize();
   }
 
@@ -539,6 +687,7 @@ export class Post {
       this.sceneRT.depthTexture.dispose();
       this.sceneRT.dispose(); this.shaftRT.dispose(); this.shaftRT2.dispose(); this.softA.dispose(); this.softB.dispose();
       if (this.aoRT) this.aoRT.dispose();
+      if (this.taaRT) { this.taaRT.dispose(); this.taaRT2.dispose(); }
       for (const t of this.mips) t.dispose();
     }
     this.sceneRT = rt(w, h, { depthBuffer: true, samples: this.opts.msaa });
@@ -546,7 +695,8 @@ export class Post {
     const d = this.opts.shaftDiv;
     this.shaftRT = rt(Math.ceil(w / d), Math.ceil(h / d));
     this.shaftRT2 = rt(Math.ceil(w / d), Math.ceil(h / d));
-    this.histValid = false;
+    this.histValid = false; this.taaValid = false;
+    this.taaRT = this.taaMat ? rt(w, h) : null; this.taaRT2 = this.taaMat ? rt(w, h) : null;
     this.softA = rt(Math.ceil(w / 2), Math.ceil(h / 2));
     this.softB = rt(Math.ceil(w / 4), Math.ceil(h / 4));
     this.aoRT = this.opts.ao ? rt(Math.ceil(w / 2), Math.ceil(h / 2)) : null;
@@ -561,7 +711,8 @@ export class Post {
     // opts.sharpen (0..1, ?sharpen=0 turns it off) scales it.
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
     const deficit = 1 - this.renderer.getPixelRatio() / dpr;
-    this.sharp = Math.max(0, Math.min(0.9, (deficit - 0.02) * 1.9)) * Math.max(0, Math.min(1, this.opts.sharpen ?? 1));
+    // (averaged frames are a touch softer than one: the temporal pass gets a little of it at any size)
+    this.sharp = Math.max(this.taaMat ? 0.7 : 0, Math.min(0.9, (deficit - 0.02) * 1.9)) * Math.max(0, Math.min(1, this.opts.sharpen ?? 1));
     this.compMat.uniforms.uSharp.value = this.sharp;
   }
 
@@ -592,6 +743,21 @@ export class Post {
     const timing = this.tq && this._qCount < this._q.length;
     if (timing) gl.beginQuery(this.tq.TIME_ELAPSED_EXT, this._q[(this._qHead + this._qCount) % this._q.length]);
 
+    // The last frame's view of a point given in this frame's render space (the origin may have moved in between).
+    // After a jump the old frames mean nothing.
+    const oz = this.params.originZ, dOz = oz - this.prevOz;
+    if (Math.hypot(cam.position.x - this.prevCam.x, cam.position.y - this.prevCam.y, cam.position.z + dOz - this.prevCam.z) > 15) this.histValid = this.taaValid = false;
+    const back = this._m.makeTranslation(0, 0, dOz).premultiply(this.prevVP);
+    this._proj.copy(cam.projectionMatrix); this._projInv.copy(cam.projectionMatrixInverse);
+    let jx = 0, jy = 0;
+    if (this.taaMat) {
+      const j = JITTER[this.frame % JITTER.length];
+      jx = 2 * j[0] / this.w; jy = 2 * j[1] / this.h;
+      const e = cam.projectionMatrix.elements;
+      e[8] -= jx; e[9] -= jy;   // (clip w is -z: what is drawn moves by +j pixels)
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    }
+
     r.setRenderTarget(this.sceneRT);
     r.render(this.scene, cam);
 
@@ -604,6 +770,8 @@ export class Post {
       su.uCamR.value.copy(cam.position);
       su.uStrength.value = this.params.shafts;
       su.uFrame.value = this.frame % 1024;
+      su.uReproj.value.copy(back);
+      if (this.sun && this.sun.shadow.map) { su.tSunMap.value = this.sun.shadow.map.depthTexture; su.uSunMat.value.copy(this.sun.shadow.matrix); }
       const tmp = this.shaftRT; this.shaftRT = this.shaftRT2; this.shaftRT2 = tmp;
       su.tHist.value = this.shaftRT2.texture;
       su.uHist.value = this.histValid ? 0.82 : 0;
@@ -614,9 +782,41 @@ export class Post {
       this.histValid = false;
     }
 
+    // ambient occlusion fades in and out over ~1.5 s when the quality controller switches it
+    this.aoAmt += Math.sign(this.aoTarget - this.aoAmt) * Math.min(Math.abs(this.aoTarget - this.aoAmt), 0.011);
+    if (this.aoRT && this.aoAmt > 0.001) {
+      const au = this.aoMat.uniforms;
+      au.tDepth.value = this.sceneRT.depthTexture;
+      au.uProj.value.copy(cam.projectionMatrix);
+      au.uProjInv.value.copy(cam.projectionMatrixInverse);
+      au.uFrame.value = this.frame % 64;
+      au.uSunV.value.copy(U.uSunDir.value).transformDirection(cam.matrixWorldInverse);
+      // (as strong as the direct sun is against the light from all round)
+      au.uContact.value = 0.55 * Math.min(1, U.uSunScatter.value) * (1 - U.uNight.value) * Math.max(0, 1.1 - U.uCloud.value) * (1 - Math.min(1, U.uLamp.value));
+      this._pass(this.aoMat, this.aoRT);
+    }
+
+    let scene = this.sceneRT.texture;
+    if (this.taaMat) {
+      const tu = this.taaMat.uniforms, t = this.taaRT; this.taaRT = this.taaRT2; this.taaRT2 = t;
+      tu.tScene.value = scene; tu.tHist.value = this.taaRT2.texture; tu.tDepth.value = this.sceneRT.depthTexture;
+      tu.uHist.value = this.taaValid ? 1 : 0;
+      tu.uTexel.value.set(1 / this.w, 1 / this.h); tu.uJit.value.set(jx, jy);
+      tu.uReproj.value.copy(back).multiply(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
+      tu.uNear.value = cam.near; tu.uFar.value = cam.far;
+      tu.tAO.value = this.aoRT ? this.aoRT.texture : null; tu.uAOAmt.value = this.aoRT ? this.aoAmt : 0;
+      if (this.aoRT) tu.uAOTexel.value.set(1 / this.aoRT.width, 1 / this.aoRT.height);
+      this._pass(this.taaMat, this.taaRT);
+      this.taaValid = true;
+      scene = this.taaRT.texture;
+      cam.projectionMatrix.copy(this._proj); cam.projectionMatrixInverse.copy(this._projInv);
+    }
+    this.prevVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this.prevCam.copy(cam.position); this.prevOz = oz;
+
     // bloom: bright-pass into the first level (half or quarter res), downsample chain, additive upsample back
     const m = this.mips, b0 = this.bloomStart;
-    this.brightMat.uniforms.tSrc.value = this.sceneRT.texture;
+    this.brightMat.uniforms.tSrc.value = scene;
     this.brightMat.uniforms.uTexel.value.set((b0 ? 1.5 : 0.5) / this.w, (b0 ? 1.5 : 0.5) / this.h);
     this._pass(this.brightMat, m[b0]);
     for (let i = b0 + 1; i < m.length; i++) {
@@ -635,23 +835,12 @@ export class Post {
     }
 
     // quarter-res blurred copy of the scene for distance softening
-    this.downMat.uniforms.tSrc.value = this.sceneRT.texture;
+    this.downMat.uniforms.tSrc.value = scene;
     this.downMat.uniforms.uTexel.value.set(1 / this.w, 1 / this.h);
     this._pass(this.downMat, this.softA);
     this.downMat.uniforms.tSrc.value = this.softA.texture;
     this.downMat.uniforms.uTexel.value.set(1 / this.softA.width, 1 / this.softA.height);
     this._pass(this.downMat, this.softB);
-
-    // ambient occlusion fades in and out over ~1.5 s when the quality controller switches it
-    this.aoAmt += Math.sign(this.aoTarget - this.aoAmt) * Math.min(Math.abs(this.aoTarget - this.aoAmt), 0.011);
-    if (this.aoRT && this.aoAmt > 0.001) {
-      const au = this.aoMat.uniforms;
-      au.tDepth.value = this.sceneRT.depthTexture;
-      au.uProj.value.copy(cam.projectionMatrix);
-      au.uProjInv.value.copy(cam.projectionMatrixInverse);
-      au.uFrame.value = this.frame % 64;
-      this._pass(this.aoMat, this.aoRT);
-    }
 
     const cu = this.compMat.uniforms;
     cu.tSoft.value = this.softB.texture;
@@ -666,7 +855,7 @@ export class Post {
     cu.tDepth.value = this.sceneRT.depthTexture;
     cu.uNear.value = cam.near; cu.uFar.value = cam.far;
     cu.uSoft.value.set(this.params.softStart, this.params.softEnd);
-    cu.tScene.value = this.sceneRT.texture;
+    cu.tScene.value = scene;
     cu.tShafts.value = this.shaftRT.texture;
     cu.tBloom.value = m[b0].texture;
     cu.uShaftTexel.value.set(1 / this.shaftRT.width, 1 / this.shaftRT.height);

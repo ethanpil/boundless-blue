@@ -163,7 +163,7 @@ export class Surface {
             col = mix(col, vec3(0.92, 0.97, 1.0) * uSunScatter * 1.8, clamp(wake * 0.8, 0.0, 1.0) * uBoatDim.z);
             col = mix(col, waterColor(R) * 0.12, hull * uBoatDim.z);
           }
-          gl_FragColor = vec4(waterFog(col, vWPos), 1.0);
+          gl_FragColor = vec4(waterFog(col, vWPos), 0.6);   // (alpha: moves by itself, see the temporal pass in post.js)
         }`,
       side: THREE.DoubleSide,
     });
@@ -275,12 +275,12 @@ export class MarineSnow {
             vec3 ar = abs(r);
             float bs = lampBeams(mv.xyz);
             float vis = smoothstep(bh * 0.97, bh * 0.75, max(ar.x, max(ar.y, ar.z))) * smoothstep(0.25, 0.6, d) * smoothstep(0.1, 0.6, bs) * min(uLamp, 1.0);
-            float sz = clamp((0.03 + 0.04 * aRand.x) * uPx / max(d, 0.1), 2.0, 48.0);
+            float sz = clamp((0.008 + 0.022 * aRand.x * aRand.x) * uPx / max(d, 0.1), 1.5, 26.0);
             gl_PointSize = sz;
             gl_Position = vis > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
             // (a near speck's light spreads over its big disc; the farther ones are small, nearer focus and brighter)
             float br = (0.25 + 0.75 * aRand.z * aRand.z) * bs * (1.0 + 0.5 * turb) / (1.0 + 0.2 * d * d);
-            vCol = vec4(vec3(1.0, 0.95, 0.88) * exp(-2.0 * uSigma * d) * br, vis * clamp(10.0 / sz, 0.2, 1.0) * 0.5);
+            vCol = vec4(vec3(1.0, 0.95, 0.88) * exp(-2.0 * uSigma * d) * br, vis * clamp(6.0 / sz, 0.2, 1.0) * 0.5);
             vShape = vec3(1.0, 0.0, -1.0);
             return;
           }
@@ -410,7 +410,7 @@ export class MarineSnow {
             float ab = smoothstep(0.5, 0.42, rb) * (0.2 + 0.8 * smoothstep(0.22, 0.4, rb))
               + 0.8 * smoothstep(0.12, 0.0, length(c - vec2(-0.1, -0.12)));
             if (vCol.a * ab < 0.004) discard;
-            gl_FragColor = vec4(vCol.rgb * ab * vCol.a, 1.0);
+            gl_FragColor = vec4(vCol.rgb * ab * vCol.a * 0.0625, 16.0);
             return;
           }
           c.x *= abs(vShape.z);
@@ -419,7 +419,7 @@ export class MarineSnow {
           float a = vShape.z < 0.0 ? smoothstep(0.5, 0.2, rr) * (0.8 + 0.25 * smoothstep(0.1, 0.38, rr))
                                    : smoothstep(0.5, 0.05, rr);
           if (vCol.a * a < 0.004) discard;
-          gl_FragColor = vec4(vCol.rgb * a * vCol.a, 1.0);
+          gl_FragColor = vec4(vCol.rgb * a * vCol.a * 0.0625, 16.0);   // (additive: rgb x alpha; the alpha tells the temporal pass)
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });

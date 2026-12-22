@@ -16,7 +16,7 @@ export const PRESETS = {
     shadows: false, shadowMap: 0, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 6000, lod: { near: 60, mid: 125 },
   },
   high: {
-    dprMax: 1.5, resStart: 1, resMin: 0.55, msaa: 4, fxaa: false, shaftDiv: 2, shaftSteps: 28, ao: true, aoSamples: 12,
+    dprMax: 1.5, resStart: 1, resMin: 0.55, msaa: 2, fxaa: false, shaftDiv: 2, shaftSteps: 28, ao: true, aoSamples: 12,
     shadows: true, shadowMap: 2048, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 8000, lod: { near: 75, mid: 160 },
   },
   ultra: {

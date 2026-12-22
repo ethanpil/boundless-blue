@@ -174,7 +174,7 @@ function segmentPlan(ctx, seg) {
     // the hero wreck (slot 0) goes where the path is straightest so it can lie close alongside
     let bc = 1e9;
     for (let k = 0; k < 16; k++) {
-      const c = lerp(lo, Math.min(hi, lo + (hi - lo) * 0.45), k / 15);
+      const c = lerp(lo, Math.min(hi, seg.camStart !== undefined ? lo + 24 : lo + (hi - lo) * 0.45), k / 15); // (a dive opens with it in view)
       const curv = Math.abs(ctx.pathX(c + 22) - 2 * ctx.pathX(c) + ctx.pathX(c - 22));
       if (curv < bc) { bc = curv; slots[0].s = c; }
     }

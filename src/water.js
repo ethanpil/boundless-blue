@@ -50,6 +50,7 @@ export const U = {
   uSkySize: { value: 256 },
   uSkyActive: { value: 0 },
   uSurf: { value: null },   // scanned surfaces (surfaces.js), every tier
+  uSurfH: { value: null },  // and their heights (high and ultra)
   // Close-up detail texture (detailtex.js), high and ultra only: set by applyWater at the first compile that needs it.
   uDetailTex: { value: null },
   uDetailK: { value: new THREE.Vector4(1, 1, 1, 1) },   // slope scale per layer
@@ -367,7 +368,7 @@ const LIGHT_PATCH = /* glsl */`
       float ca2 = dot(-L, normalize(vec3(-lp.x * 0.04, 0.02, -1.0)));
       float cone = smoothstep(0.6, 0.92, ca2) * 0.75 + smoothstep(0.88, 0.99, ca2) * 0.5;
       float ndl = max(dot(normal, L), 0.0);
-      vec3 irr = vec3(1.0, 0.94, 0.85) * uLamp * 14.0 * cone * ndl * exp(-uSigma * d) / (1.0 + 0.04 * d * d)
+      vec3 irr = vec3(1.0, 0.94, 0.85) * uLamp * 14.0 * cone * ndl * exp(-uSigma * d) / (1.0 + 0.02 * d * d)   // (0.04: nothing past 8 m showed)
         * (d * d / (d * d + 5.0)); // near-field shoulder: close surfaces don't blow out to white
       reflectedLight.directDiffuse += irr * BRDF_Lambert(material.diffuseColor);
 #ifdef UW_MATTE
@@ -423,7 +424,9 @@ export function applyWater(material, opts = {}) {
     const fog = opts.additive
       ? `{ float d_ = length(vWPos - cameraPosition); outgoingLight = finiteCol(outgoingLight) * exp(-uSigma * d_); }`
       : `outgoingLight = waterFog(outgoingLight, vWPos);`;
-    fs = fs.replace('#include <opaque_fragment>', fog + '\n#include <opaque_fragment>');
+    // (animals mark themselves in the scene's alpha: the temporal pass of post.js keeps little history where they swim)
+    const mark = /^(creature|farschool|sur)/.test(opts.key) && !material.transparent ? '\n#if WQ >= 2\ngl_FragColor.a = 0.0;\n#endif' : '';
+    fs = fs.replace('#include <opaque_fragment>', fog + '\n#include <opaque_fragment>' + mark);
     shader.fragmentShader = fs;
     if (opts.patch) opts.patch(shader);
     material.userData.shader = shader;

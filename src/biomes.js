@@ -532,10 +532,10 @@ Object.assign(BIOMES, {
   },
   hadal: {
     label: 'Hadal Trench', camY: -70, clearance: 5, len: [500, 800], weight: 0.6,
-    sigma: [0.09, 0.04, 0.032], lightSigma: [0.05, 0.02, 0.015],
-    deep: C(0x000306), up: C(0x010a12), sun: 0.0, caustic: 0, shafts: 0, ambient: 0.2, glow: 0.8, snow: 2.0,
+    sigma: [0.055, 0.03, 0.026], lightSigma: [0.05, 0.02, 0.015], // (clear: at 0.09 red and 0.04 green the lamps showed no more than the floor below)
+    deep: C(0x00060b), up: C(0x02111b), sun: 0.0, caustic: 0, shafts: 0, ambient: 0.2, glow: 0.8, snow: 2.0,
     // (a paler ooze blew out to white in the lamp pool, and the pale snailfish and amphipods vanished against it)
-    sand: [0.38, 0.36, 0.34], rock: [0.26, 0.25, 0.25],
+    sand: [0.46, 0.435, 0.4], rock: [0.38, 0.36, 0.35],
     // a V-shaped trench: sediment floor, steep walls rising on both sides
     floor(x, s, ad, g) {
       return fbm2(x / 10, s / 10, 3, 281) * 1.2 + smoothstep(6, 30, ad) * (36 + 10 * fbm2(x / 25, s / 25, 2, 282)) * (0.8 + 0.4 * sv(g, 1));

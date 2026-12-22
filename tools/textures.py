@@ -5,6 +5,8 @@ srcdir holds the 1k JPG maps from Poly Haven as <asset>_Diffuse.jpg, <asset>_nor
 Each surface becomes one greyscale WebP of 2N x 2N holding four N x N planes:
   top left  slope of the height along u      top right  slope along v (v runs down the image)
   bottom left  brightness (mean 0.5)         bottom right  warmth, red against blue (mean 0.5)
+textures/height/<name>.webp (512 px, high and ultra) is the height those slopes add up to, 0..1 over the range printed
+as AMP (in tile widths; SURF_AMP in surfaces.js); without the scans it is rebuilt from outdir: textures.py height outdir
 Greyscale because WebP and JPEG halve the resolution of colour channels, which ruins normals."""
 import sys, os, json
 import numpy as np
@@ -14,6 +16,19 @@ LAYERS = [('sand','gravelly_sand'),('rubble','coral_mud_01'),('limestone','rock_
  ('pitted','rock_pitted_mossy'),('basalt','lichen_rock'),('stone','worn_rock_natural_01'),('coralstone','coral_fort_wall_01'),
  ('rust','rusty_metal_04'),('wood','rough_wood'),('bark','bark_willow_02')]
 src, out = sys.argv[1:3]
+def heights():
+    os.makedirs(f'{out}/height',exist_ok=True); amp = []
+    for name, _ in LAYERS:
+        a = np.asarray(Image.open(f'{out}/1024/{name}.webp').convert('L'), np.float32)/255; n = 1024
+        su, sv = ((a[:n,i*n:(i+1)*n]-128/255)*2*SL for i in (0,1))
+        k = np.fft.fftfreq(n)*n*2*np.pi; kx, ky = k[None,:], k[:,None]; k2 = kx**2+ky**2; k2[0,0] = 1
+        H = -1j*(kx*np.fft.fft2(su-su.mean())+ky*np.fft.fft2(sv-sv.mean()))/k2
+        H *= 1-np.exp(-0.5*k2/(2*np.pi*2.5)**2); H[0,0] = 0          # (no slopes as long as the tile: they would tilt whole faces)
+        h = np.fft.ifft2(H).real; lo, hi = np.percentile(h,[1,99]); amp.append(round(float(hi-lo),4))
+        im = Image.fromarray((np.clip((h-lo)/(hi-lo),0,1)*255+0.5).astype(np.uint8)).resize((512,512),Image.BOX)
+        im.convert('RGB').save(f'{out}/height/{name}.webp','WEBP',quality=60,method=6)
+    print('AMP', amp)
+if src == 'height': heights(); sys.exit()
 def low(a, f):   # periodic gaussian low pass, f = cut-off in cycles per tile
     n = a.shape[0]; k = np.fft.fftfreq(n)*n; g = np.exp(-0.5*(k/f)**2)
     return np.fft.ifft2(np.fft.fft2(a)*g[:,None]*g[None,:]).real
@@ -35,4 +50,4 @@ for name, s in LAYERS:
         os.makedirs(f'{out}/{n}',exist_ok=True); p=f'{out}/{n}/{name}.webp'
         Image.fromarray((A*255+0.5).astype(np.uint8)).convert('RGB').save(p,'WEBP',quality=q,method=6)
         tot[n]=tot.get(n,0)+os.path.getsize(p)
-print(tot)
+print(tot); heights()
