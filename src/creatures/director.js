@@ -809,7 +809,7 @@ export class Director {
     if (!pick || (sys.enc.length >= sys.maxEnc && !this.retireOne(c))) return false;
     const sp = pick[0], L = (sp.size[0] + sp.size[1]) / 2, a = 1.4 + L * 4.5;
     const plan = this.plan(sp, c, true, sys.seq.weights(c.s + 14), Math.max(4, Math.min(sp.beh.n[1] >= 20 ? 40 : 5, sys.maxInstances - sys.instances)), Math.max(9000, sys.maxTris - sys.trisTotal), false, [a, a * 1.35]);
-    if (!plan) return false;
+    if (!plan || plan.sleepy) return false; // (day fish after dark stay down where they shelter)
     const hov = ['hover', 'shoal'].includes(plan.kind || sp.beh.kind) && sp.plan === 'fish';
     if (hov && plan.n <= 5) { // (fish that hang in one place are passed in three seconds: here they swim along for a while)
       Object.assign(plan, { kind: plan.n > 1 ? 'pod' : 'solo', route: 'lead', zone: 'mid', leadA: a, leadT: 10 + r() * 8, spacing: 0.8, s0: c.s + a + c.speed * 1.5, vs: c.speed * 0.8,
@@ -819,6 +819,8 @@ export class Director {
     const e = sys.spawn(sp, plan);
     if (!e) return false;
     e.lull = this.clock; this.lullSeen.set(pick[2], this.clock); this.seen.set(sp.key, this.clock); this.lullCount = (this.lullCount || 0) + 1;
+    this.cool.set(sp.key, this.clock + 40 + r() * 30);
+    if (sp.hl) this.hlTimer = 70 + r() * 90;
     return true;
   }
 
