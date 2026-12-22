@@ -15,6 +15,8 @@
 import { icon } from './hud/icons.js';
 import { deckHTML, depthFrac, DEPTH_ZONES, WEATHER_INFO, esc } from './hud/markup.js';
 import { Picker } from './hud/picker.js';
+import { tourOf, stopTime, stopSecs } from './hud/tours.js';
+import { collection } from './hud/collection.js';
 import { Sonar } from './hud/sonar.js';
 import { CompassTape } from './hud/compass.js';
 
@@ -28,6 +30,7 @@ const PICK_MS = 4500;                          // how long the identify card sta
 const TAP_PX = 14, DBL_MS = 300;               // a tap travels at most TAP_PX (beyond: a drag to look); double tap
 const QUIET_MS = 25000;                        // no 'new species' cards this soon: the first look at the scene is the viewer's
 const LOOK_HINT = 'ocean.look.hinted';         // the drag-to-look hint is shown once
+const MARKS = [10, 25, 50, 75, 100, 150, 200, 250]; // sizes of the collection worth a card
 const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const LAMP_NEXT = { auto: 'on', on: 'off', off: 'auto' };
 // More-sheet switches (data-tog) and the app getter each one shows (inst and pin are the deck's own)
@@ -75,6 +78,8 @@ export class Hud {
     this.mv = {}; this.measureDirty = false; this.capOff = false; this.capOffS = false; this.nudgeT = -1e9;
     this.born = performance.now();
     this.busy = false;               // an in-place zone change is running
+    this.tour = null;                // the tour under way: { def, i: stop, left: s, ev: s until its event, shown: when it arrived }
+    this.ltab = 'all';
     this._build();
     this._bind();
     this.sonar = new Sonar(this.R.sonar, app, this.reduced);
@@ -130,7 +135,7 @@ export class Hud {
     [this.pillTxt, this.pillBtn] = this.pill.children;
     this.pillBtn.addEventListener('click', (e) => {
       const a = this.app;
-      if (a.following || a.seeking) a.follow(0); else a.setHover(false);
+      if (a.following || a.seeking) a.follow(0); else if (a.hovering) a.setHover(false); else this.tour = null;
       if (e.detail) this.pillBtn.blur();
       this.nextUI = 0; this.forceFull = true; this._pill();
     });
@@ -156,6 +161,17 @@ export class Hud {
     this.toastEl.setAttribute('role', 'status');
     this.toastEl.setAttribute('aria-live', 'polite');
     document.body.appendChild(this.toastEl);
+
+    // the photo just taken, with what can be done with it
+    this.photo = document.createElement('div');
+    this.photo.id = 'dk-photo';
+    this.photo.setAttribute('role', 'status');
+    this.photo.innerHTML = `<img alt="The photo"><div><a class="dk-fol" data-save>Save</a><button type="button" class="dk-fol" data-send>Share</button></div><button type="button" class="dk-x" data-shut aria-label="Close the photo">${icon('close')}</button>`;
+    this.photo.addEventListener('click', (e) => {
+      if (e.target.closest('[data-shut]')) this._shutPhoto();
+      else if (e.target.closest('[data-send]')) navigator.share({ files: [this.shot] }).catch(() => {}); // (closed by the viewer: nothing to do)
+    });
+    document.body.appendChild(this.photo);
 
     this.fade = document.createElement('div');
     this.fade.id = 'dk-fade';
@@ -194,7 +210,10 @@ export class Hud {
     this.wxBtns = deck.querySelectorAll('[data-weather]');
     this.zoneBtns = deck.querySelectorAll('[data-zone]');
     this.modeBtns = deck.querySelectorAll('[data-dmode]');
-    this.picker = new Picker($('picker'), this.app.zones, { zone: (k, tile) => this._zone(k, tile), animal: (a) => this._dive(a.zone, a) });
+    this.picker = new Picker($('picker'), this.app.zones, { zone: (k, tile) => this._zone(k, tile), animal: (a) => this._dive(a.zone, a), tour: (id) => this.startTour(id) });
+    this.coll = $('coll'); this.diveLog = $('divelog');
+    this.ltabBtns = deck.querySelectorAll('[data-ltab]');
+    this.coll.addEventListener('toggle', (e) => { if (e.target.open) this._fillZone(e.target); }, true); // (does not bubble)
     this.instTop = deck.querySelectorAll('.dk-nav, .dk-compass, .dk-time');
     this.instBar = deck.querySelectorAll('.dk-helm, .dk-quick, .dk-menu');
     this.leftPanels = deck.querySelectorAll('.dk-depth');
@@ -233,7 +252,7 @@ export class Hud {
 
   _bind() {
     const deck = this.deck;
-    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pill, #dk-pick .dk-pb'));
+    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pill, #dk-photo, #dk-pick .dk-pb'));
     // A tap on the view (not on the deck) names the animal or object under it, or, on open water, toggles the deck.
     // An open sheet is closed first either way. Pointer events cover mouse, touch and pen.
     // Drag to look: a press on the view that travels beyond the tap threshold turns the view instead (one finger or the
@@ -411,8 +430,9 @@ export class Hud {
     if (name === 'zones') {
       this._arm(null);
       this.picker.loadThumbs();   // first opening: fetch the zone pictures (a tile without one keeps its gradient)
+      this.picker.counts();
       this.picker.input.value = ''; this.picker.mood = ''; this.picker.filter();
-      this._refreshSheet(this.app.info());               // mark the current zone now
+      this._refreshSheet(this._info());               // mark the current zone now
       el.querySelector('.dk-sh-b').scrollTop = 0;         // (search and moods come first)
     }
     this.nextUI = 0; this.forceFull = true;
@@ -444,6 +464,12 @@ export class Hud {
     else if (ds.go) this._dive(ds.go);
     else if (ds.then) this._then(ds.then);
     else if (ds.dmode) a.setMode(ds.dmode);
+    else if (ds.ltab) { this.ltab = ds.ltab; this.logDirty = true; this._renderLog(); this.coll.parentNode.scrollTop = 0; }
+    else if (ds.find) { const z = b.closest('details').dataset.cz; this._dive(z, { zone: z, key: ds.find, name: ds.name, night: ds.night === '1' }); }
+    else if ('clear' in ds) {
+      if (b.dataset.clear === 'sure') { collection.clear(); a.found.clear(); this.logDirty = true; this._renderLog(); }
+      else { b.dataset.clear = 'sure'; b.textContent = 'Tap again to forget every species'; }
+    }
     else if (ds.time) a.setTime(ds.time);
     else if (ds.weather) a.setWeather(ds.weather);
     else if (ds.lamp) a.setLamp(ds.lamp);
@@ -455,6 +481,7 @@ export class Hud {
       switch (ds.act) {     // shared by the essentials bar, the cockpit and the sheets
         case 'next': this.nextZone(); this.closeSheet(false); break;
         case 'back': this.goBack(); break;
+        case 'photo': this.takePhoto(); break;
         case 'stay': a.setHover(!a.hovering); this._pill(); break;
         case 'skiptime': a.skipTime(); break;
         case 'nextwx': a.nextWeather(); break;
@@ -505,6 +532,7 @@ export class Hud {
   _dive(key, seek = null) {
     const z = this.app.zones.find((q) => q.key === key);
     if (!z || this.busy || this.app.jumping) return;     // double tap while a jump runs
+    this.tour = null;
     this._progress(0);
     this._rebuild(z.label, seek ? 'looking for: ' + seek.name : z.subtitle || '', (p) => this.app.jumpTo(key, p, undefined, seek)).then(() => this._arm(null));
   }
@@ -513,6 +541,7 @@ export class Hud {
     const z = this.app.zones.find((q) => q.key === key), r = z && this.app.setNextZone(key);
     this._arm(null);
     if (!r) return;
+    this.tour = null;
     const here = r.after === this.app.info().zoneKey, d = Math.round(r.metres / 50) * 50;
     this.closeSheet(false);
     this.tq.unshift({ kind: 'plan', name: z.label, fact: here ? `in about ${d} m` : `after ${this.app.zones.find((q) => q.key === r.after).label}` });
@@ -525,22 +554,97 @@ export class Hud {
     const a = this.app;
     if (this.busy || a.jumping) { a.histKeep(); return; }   // (mid-jump: not now; stay on the entry)
     if (!a.histTo((history.state && history.state.dive) || 0)) return;   // (Forward, or a place from before a reload)
+    this.tour = null;
     const name = a.backTo;
     const z = a.zones.find((q) => q.label === name);
     this._progress(0);
     this._rebuild(name, z ? z.subtitle || '' : '', (p) => a.goBack(p));
   }
+  // ---------- tours (hud/tours.js) ----------
+  // app.info(), but on a tour what comes next is the tour's next stop
+  _info() {
+    const a = this.app, o = a.info();
+    if (this.tour) {
+      const T = this.tour, q = T.def.stops[T.i + 1], left = Math.max(0, Math.min(T.left, stopSecs(T.def, T.i)));
+      if (q) o.nextZone = a.zones.find((z) => z.key === q.z).label;
+      if (q) { o.nextIn = left; o.zoneProgress = 1 - left / stopSecs(T.def, T.i); }
+    }
+    return o;
+  }
+  // here: the dive has just begun at the first stop (the start screen, ?tour=)
+  startTour(id, here = false) {
+    const def = tourOf(id);
+    if (!def || this.busy || this.app.jumping) return;
+    this.app.follow(0); this.app.setHover(false);
+    this.tour = { def, i: 0, left: 0, ev: 0, shown: 0 };
+    if (here) this._arrive(); else this._stop(0);
+  }
+  _arrive() {
+    const T = this.tour, st = T.def.stops[T.i];
+    T.left = stopSecs(T.def, T.i); T.ev = st.event ? 30 : 0; T.shown = performance.now();
+  }
+  _stop(i) {
+    const T = this.tour, a = this.app, key = T.def.stops[i].z, z = a.zones.find((q) => q.key === key);
+    T.i = i; T.left = 1e9;
+    this._progress(0);
+    this._rebuild(z.label, `${T.def.label} · stop ${i + 1} of ${T.def.stops.length}`, (p) => {
+      if (stopTime(T.def, i)) a.setTime(stopTime(T.def, i));   // (under the cover)
+      return a.jumpTo(key, p);
+    }).then(() => { if (this.tour === T) this._arrive(); });
+  }
+  _tourTick(dt) {
+    const T = this.tour, a = this.app;
+    if (!T || this.busy || a.jumping || a.paused || a.hovering || a.following || a.seeking) return;
+    if (T.ev > 0 && (T.ev -= dt) <= 0 && !a.inMoment) a.stage(T.def.stops[T.i].event);
+    if ((T.left -= dt) > 0 || this.sheet || (a.inMoment && T.left > -30)) return; // (30 s of grace for a scene to end)
+    if (T.i + 1 < T.def.stops.length) { this._stop(T.i + 1); return; }
+    this.tour = null;
+    this.tq.unshift({ kind: 'tour', name: T.def.label, fact: 'The dive goes on from here.' });
+  }
+
+  // ---------- photo ----------
+  async takePhoto() {
+    if (this.shooting || this.busy || !this.app.photo) return;
+    this.shooting = true;
+    this._shutPhoto();
+    const zone = this.app.info().zoneKey;
+    let blob = null;
+    try { blob = await this.app.photo(); } catch (e) { console.error(e); }
+    this.shooting = false;
+    if (!blob) return;
+    const d = new Date(), name = `boundless-blue-${zone}-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.jpg`;
+    this.shot = new File([blob], name, { type: 'image/jpeg' });
+    this.shotUrl = URL.createObjectURL(blob);
+    const P = this.photo, save = P.querySelector('[data-save]');
+    P.querySelector('img').src = this.shotUrl;
+    save.href = this.shotUrl; save.download = name;
+    let can = false;
+    try { can = !!(navigator.canShare && navigator.canShare({ files: [this.shot] })); } catch (e) { can = false; }
+    P.querySelector('[data-send]').hidden = !can;
+    P.classList.add('on');
+    this.photoT = setTimeout(() => this._shutPhoto(), 15000);
+  }
+  _shutPhoto() {
+    clearTimeout(this.photoT);
+    this.photo.classList.remove('on');
+    if (this.photo.contains(document.activeElement)) document.activeElement.blur();
+    const u = this.shotUrl; this.shotUrl = '';
+    if (u) setTimeout(() => URL.revokeObjectURL(u), 60000); // (a download may still be reading it)
+  }
+
   _pill() {
-    const a = this.app, f = a.following, q = a.seeking;
-    const t = f ? 'Following: ' + f : q ? 'Looking for: ' + q : a.hovering ? 'Staying here' : '';
-    if (t) { txt(this.pillTxt, t); txt(this.pillBtn, a.hovering && !f && !q ? 'Move on' : 'Stop'); }
-    flag(this.pill, 'on', !!t && !this.busy);
+    const a = this.app, f = a.following, q = a.seeking, T = this.tour;
+    const tour = T && !this.sheet && (this.open || performance.now() - T.shown < 9000) ? `${T.def.label} tour · stop ${T.i + 1} of ${T.def.stops.length}` : '';
+    const t = f ? 'Following: ' + f : q ? 'Looking for: ' + q : a.hovering ? 'Staying here' : tour;
+    if (t) { txt(this.pillTxt, t); txt(this.pillBtn, a.hovering && !f && !q ? 'Move on' : t === tour ? 'End tour' : 'Stop'); }
+    flag(this.pill, 'on', !!t && !this.busy && !(this.sheet && this.narrow.matches)); // (a phone's sheet covers its place)
   }
   // Next zone (button and N key): skips ahead under the same cover as a zone jump, so the half-built
   // zone is never on screen.
   nextZone() {
     const a = this.app;
     if (this.busy || a.jumping) return;
+    if (this.tour) { if (this.tour.i + 1 < this.tour.def.stops.length) { this._stop(this.tour.i + 1); return; } this.tour = null; }
     const name = a.info().nextZone, z = a.zones.find((q) => q.label === name);
     this._progress(0);
     this._rebuild(name, z ? z.subtitle || '' : '', (p) => a.nextZone(p));
@@ -638,11 +742,16 @@ export class Hud {
     for (let j = i - 1; j >= 0; j--) {      // oldest first
       const e = r[j], rare = !!(this.app.isRare && this.app.isRare(e.name));
       if (rare) this.rare.add(e.name);
-      if (alerts && (rare || !quiet)) this.tq.push({ kind: rare ? 'rare' : 'new', name: e.name, fact: e.fact || '' });
+      const fresh = this.app.found.has(e.name);  // (new to the collection; an old acquaintance only goes in the log)
+      if (alerts && (rare || fresh && !quiet)) this.tq.push({ kind: rare ? 'rare' : 'new', name: e.name, fact: e.fact || '' });
+      if (alerts && fresh) for (const k of collection.completes(e.name)) this.tq.push({ kind: 'mark', name: this.app.zones.find((z) => z.key === k).label, fact: 'Every species of this zone is in your collection.' });
     }
     if (this.tq.length > 10) this.tq.splice(0, this.tq.length - 10);
     this.head = r[0];
     this.logDirty = true;
+    // round numbers of the collection (not the one it already stood at when the dive began)
+    const n = collection.size, was = n - this.app.found.size, m = MARKS.filter((k) => k <= n && k > was).pop() || 0;
+    if (alerts && m > (this.mark || 0)) { this.mark = m; this.tq.push({ kind: 'mark', name: `${m} species`, fact: `Your collection holds ${n} of the ${collection.total} species of this sea.` }); }
   }
   _toastTick(now) {
     if (now < this.toastUntil) return;
@@ -654,7 +763,7 @@ export class Hud {
     let html;
     if (i < this.tq.length) {
       const q = this.tq.splice(i, 1)[0];
-      html = this._toastHTML(q.kind, q.kind === 'rare' ? 'Rare encounter' : q.kind === 'zone' ? 'Entering' : q.kind === 'plan' ? 'Next stop' : 'Dive log', q.name, q.fact);
+      html = this._toastHTML(q.kind, q.kind === 'rare' ? 'Rare encounter' : q.kind === 'zone' ? 'Entering' : q.kind === 'plan' ? 'Next stop' : q.kind === 'tour' ? 'Tour complete' : q.kind === 'mark' ? 'Collection' : 'Dive log', q.name, q.fact);
     } else if (this.tq.length > 2) {
       let names = '';
       for (let k = 0; k < Math.min(3, this.tq.length); k++) names += (k ? ' · ' : '') + this.tq[k].name;
@@ -662,23 +771,26 @@ export class Hud {
       this.tq.length = 0;
     } else {
       const q = this.tq.shift();
-      html = this._toastHTML('new', 'New species logged', q.name, q.fact);
+      html = this._toastHTML('new', 'New in your collection', q.name, q.fact);
     }
     this.toastEl.innerHTML = html;
     this.toastEl.classList.add('on');
     this.toastUntil = now + TOAST_MS;
   }
   _toastHTML(kind, title, name, fact, multi = false) {
-    const n = this.app.sightings ? this.app.sightings.size : 0;
     const f = fact.length > 120 ? fact.slice(0, 117).replace(/\s+\S*$/, '') + '…' : fact;
-    const ic = { rare: 'star', new: 'fish', note: 'log', zone: 'zones', plan: 'nextzone' }[kind] || 'fish';
-    const head = kind === 'new' || kind === 'rare' ? `${title} · ${n} seen` : title;
+    const ic = { rare: 'star', new: 'fish', note: 'log', zone: 'zones', plan: 'nextzone', tour: 'route', mark: 'book' }[kind] || 'fish';
+    const head = kind === 'new' || kind === 'rare' ? `${title} · ${collection.size} of ${collection.total}` : title;
     return `<span class="dk-tic ${kind}">${icon(ic)}</span><span class="dk-tb${multi ? ' multi' : ''}"><span class="dk-k">${esc(head)}</span>`
       + `<b>${esc(name)}</b>${f ? `<small>${esc(f)}</small>` : ''}</span>`;
   }
   _renderLog() {
     if (!this.logDirty) return;
     this.logDirty = false;
+    const coll = this.ltab === 'all';
+    this.coll.hidden = !coll; this.diveLog.hidden = coll;
+    for (const b of this.ltabBtns) pressed(b, b.dataset.ltab === this.ltab);
+    if (coll) { this._renderColl(); return; }
     const a = this.app, items = [];
     for (const e of a.recent || []) items.push(e);
     for (const e of this.events) items.push(e);
@@ -695,11 +807,36 @@ export class Hud {
     this.R.loglist.innerHTML = h;
   }
 
+  // The collection: one row per zone with how much of its life has been seen; open, it lists the animals, the unseen
+  // ones with a button that goes to look for them. Redrawn only when a species was added; open rows stay open.
+  _renderColl() {
+    const n = collection.size, sig = n + '/' + collection.extras().length;
+    if (this.collSig === sig && this.coll.firstChild) return;
+    this.collSig = sig;
+    const open = new Set([...this.coll.querySelectorAll('details[open]')].map((d) => d.dataset.cz));
+    let h = `<div class="dk-logsum"><b>${n}</b><span> of ${collection.total} species, on all your dives</span></div><span class="dk-prog dk-cprog" aria-hidden="true"><i style="transform:scaleX(${(n / collection.total).toFixed(3)})"></i></span>`;
+    for (const z of this.app.zones) {
+      const [a, b] = collection.zone(z.key);
+      if (b) h += `<details class="dk-cz${a === b ? ' all' : ''}" data-cz="${z.key}"><summary><span>${esc(z.label)}</span><small>${a} of ${b}</small><i style="transform:scaleX(${(a / b).toFixed(3)})"></i></summary><ul></ul></details>`;
+    }
+    const x = collection.extras();
+    if (x.length) h += `<p class="dk-note">Also met: ${x.map(esc).join(', ')}.</p>`;
+    if (n) h += '<button type="button" class="dk-clear" data-clear>Start a new collection</button>';
+    this.coll.innerHTML = h;
+    for (const d of this.coll.querySelectorAll('details')) if (open.has(d.dataset.cz)) { d.open = true; this._fillZone(d); }
+  }
+  _fillZone(d) {
+    const L = collection.animals(d.dataset.cz).sort((p, q) => q.seen - p.seen || p.name.localeCompare(q.name));
+    d.querySelector('ul').innerHTML = L.map((e) => e.seen ? `<li class="got">${icon('fish')}<b>${esc(e.name)}</b></li>`
+      : `<li>${icon('fish')}<b>${esc(e.name)}</b><button type="button" data-find="${esc(e.key)}" data-name="${esc(e.name)}" data-night="${e.night ? 1 : 0}" aria-label="Find: ${esc(e.name)}">Find</button></li>`).join('');
+  }
+
   // ---------- per frame ----------
   update(dt) {
     const now = performance.now();
     if (now >= this.nextSight) { this.nextSight = now + 1000; this._checkSightings(); if (this.sheet === 'log') this._renderLog(); }
     this._toastTick(now);
+    this._tourTick(dt);
     if (now >= (this.nextPill || 0)) { this.nextPill = now + 300; this._pill(); }
     if (!this.open) { flag(this.fab, 'dim', now - Math.max(this.lastPoke, this.lastMove, this.born + 8000) > 12000); return; }
     const idle = this.sheet ? IDLE_SHEET_MS : IDLE_MS;
@@ -732,7 +869,7 @@ export class Hud {
     // essentials bar: the button states at 5 Hz, but the readings (app.info) only once a second, for the status
     // line and the open sheet
     if (!this.inst && sl > 0) return;
-    const o = this.last = a.info();
+    const o = this.last = this._info();
     if (o.zoneKey !== this.zoneKey) {   // the open deck may leave no room for the zone caption: say it here
       if (this.zoneKey && this._capHidden() && a.captionsOn) this.tq.push({ kind: 'zone', name: o.zone, fact: o.subtitle });
       this.zoneKey = o.zoneKey;
@@ -821,6 +958,7 @@ export class Hud {
   }
   // "760 m · 4 min" (cockpit) or "in 760 m" (essentials bar)
   _toNext(o, eta) {
+    if (this.tour && this.tour.i + 1 < this.tour.def.stops.length) { const t = o.nextIn; return `${eta ? '' : 'in '}${t >= 90 ? Math.round(t / 60) + ' min' : Math.round(t / 5) * 5 + ' s'}`; }
     const m = o.metresToNext, d = m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m';
     if (!eta) return 'in ' + d;
     const t = o.speed > 0.2 ? m / o.speed : 0;

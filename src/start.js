@@ -5,12 +5,13 @@
 // Left alone for AUTO seconds it dives to a random zone by itself; anything the viewer does starts the count again.
 import { zoneList, pickerHTML, Picker, esc } from './hud/picker.js';
 import { icon } from './hud/icons.js';
+import { tourOf } from './hud/tours.js';
 
 const AUTO = 20;
 const pref = (k, d) => { try { return localStorage.getItem('boundlessBlue.' + k) ?? d; } catch (e) { return d; } };
 const set = (k, v) => { try { localStorage.setItem('boundlessBlue.' + k, v); } catch (e) { /* storage blocked */ } };
 const qs = new URLSearchParams(location.search);
-const placed = ['biome', 'seed', 'start', 'bench', 'event', 'cr'].some((k) => qs.has(k));
+const placed = ['biome', 'seed', 'start', 'bench', 'event', 'cr', 'tour'].some((k) => qs.has(k));
 
 if (!placed && pref('start', 'on') !== 'off') show();
 
@@ -38,7 +39,7 @@ function show() {
         <button type="button" class="st-dive" data-dive>Surprise me</button>
       </div>
     </footer>`;
-  const go = (key, seek) => {
+  const go = (key, seek, tour) => {
     if (el.classList.contains('gone')) return;
     stop();
     const changed = mode !== pref('mode', 'watch');
@@ -47,10 +48,10 @@ function show() {
     setTimeout(() => el.remove(), 700);
     const ld = document.getElementById('loader'), h = ld && ld.querySelector('h1');
     if (h && key) {   // the title card now shows where the dive is going
-      h.textContent = label[key];
+      h.textContent = tour ? tourOf(tour).label : label[key];
       ld.style.setProperty('--zone', `url("thumbs/${key}.webp")`); ld.classList.add('zone');
     }
-    done({ key, mode, changed, seek });
+    done({ key, mode, changed, seek, tour });
   };
   // the countdown: the bar's own animation is the clock, so the two always agree. It rests while the page is hidden.
   const auto = zones[Math.floor(Math.random() * zones.length)], bar = el.querySelector('.st-auto'), text = bar.querySelector('span');
@@ -79,7 +80,7 @@ function show() {
   });
   marks();
   document.body.appendChild(el);
-  const p = new Picker(el.querySelector('.st-list'), zones, { zone: (k) => go(k), animal: (a) => go(a.zone, a) });
+  const p = new Picker(el.querySelector('.st-list'), zones, { zone: (k) => go(k), animal: (a) => go(a.zone, a), tour: (id) => go(tourOf(id).stops[0].z, null, id) });
   p.loadThumbs();
   if (bar.animate) {
     clock = bar.querySelector('i').animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: AUTO * 1000, fill: 'forwards' });

@@ -55,6 +55,9 @@ const P = {
   fish: '<path d="M3 12c3-4.5 9-5.5 13-2l4-2.5v9l-4-2.5c-4 3.5-10 2.5-13-2z"/><circle cx="7.5" cy="11.2" r=".9" fill="currentColor"/>',
   star: '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',
   // instruments (a dial), simple controls (one bar), more (dots), hide (chevron down)
+  photo: '<path d="M4 8.5h3.2l1.6-2.7h6.4l1.6 2.7H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.4"/>',
+  book: '<path d="M12 6.2C10 4.8 7 4.4 4 4.8v13.4c3-.4 6 0 8 1.4 2-1.4 5-1.8 8-1.4V4.8c-3-.4-6 0-8 1.4zM12 6.2v13.4"/>',
+  route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.8"/>',
   gauge: '<path d="M3.8 16.5a8.2 8.2 0 1 1 16.4 0"/><path d="M12 16.5l4.2-5.2M6.3 12.2l1.2.7M12 8.3v1.4M17.7 12.2l-1.2.7"/><circle cx="12" cy="16.5" r="1.5" fill="currentColor"/>',
   simple: '<rect x="3" y="13.5" width="18" height="6" rx="2"/><path d="M6.5 16.5h2M11 16.5h2M15.5 16.5h2M8 5h8M10 9h4"/>',
   more: '<circle cx="5.5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor" stroke="none"/>',

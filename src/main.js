@@ -30,6 +30,8 @@ import { CameraDirector, fovFor } from './camera.js';
 import { PRESETS, detectTier, gpuName, AdaptiveResolution, forgetMeasured } from './quality.js';
 import { Hud } from './hud.js';
 import { zoneList } from './hud/picker.js';
+import { tourOf, stopTime } from './hud/tours.js';
+import { collection } from './hud/collection.js';
 import { speciesOf } from './creatures/species.js';
 import { WorkerPool } from './worker/pool.js';
 
@@ -98,7 +100,8 @@ if (SHADOWS) {
 const startRng = mulberry32(SEED ^ 0x51ed270b);
 // (one draw for both: a link with the seed and the zone, app.shareUrl, then starts at the same place as the dive it copies)
 const start0 = startRng();
-let START_KEY = BIOMES[qs.get('biome')] ? qs.get('biome') : BIOME_KEYS[Math.floor(start0 * BIOME_KEYS.length)];
+const TOUR = tourOf(qs.get('tour')); // ?tour=<id>: a hands-off tour (hud/tours.js) from its first stop
+let START_KEY = TOUR ? TOUR.stops[0].z : BIOMES[qs.get('biome')] ? qs.get('biome') : BIOME_KEYS[Math.floor(start0 * BIOME_KEYS.length)];
 const START_S = Math.floor(start0 * 1e6);
 const seq = new BiomeSequence(SEED, START_KEY, START_S);
 const shape = new WorldShape(seq);
@@ -293,10 +296,16 @@ function updateSightings(dt) {
     const d = Math.hypot(e.x - cam.x, e.y - cam.y, e.z - Oz - cam.z);
     if (d > 45) continue;
     const r = sightings.get(e.name);
-    if (!r) { sightings.set(e.name, { count: 1, first: simTime, last: simTime }); recent.unshift({ name: e.name, t: simTime, fact: e.fact || '' }); if (recent.length > 30) recent.pop(); }
-    else if (simTime - r.last > 20) { r.count++; r.last = simTime; }
+    if (!r) { collect(e.name); sightings.set(e.name, { count: 1, first: simTime, last: simTime }); recent.unshift({ name: e.name, t: simTime, fact: e.fact || '' }); if (recent.length > 30) recent.pop(); }
+    else if (simTime - r.last > 20) { r.count++; r.last = simTime; collect(e.name); } // (again: the viewer may have started a new collection)
     else r.last = simTime;
   }
+}
+
+// The lasting collection (hud/collection.js). `found` holds the species this visit added, for the deck's cards.
+const found = new Set();
+function collect(name) {
+  if (!BENCH && collection.add(name, seq.segs[seq.segAt(s)].key) && collection.listed(name)) found.add(name);
 }
 
 // ---------- the control API (used by the keyboard handler below and by hud.js) ----------
@@ -309,6 +318,7 @@ const statsEl = document.getElementById('stats'), helpEl = document.getElementBy
 let helpTimer = 0;
 const reloadWith = (params) => {
   const u = new URL(location.href);
+  u.searchParams.delete('tour'); // (it would place the dive at the tour's first stop again)
   for (const [k, v] of Object.entries(params)) { if (v === null) u.searchParams.delete(k); else u.searchParams.set(k, v); }
   location.href = u.toString();
 };
@@ -352,7 +362,30 @@ const app = {
   get tier() { return tier; }, get quality() { return QUALITY; }, get seed() { return SEED; },
   get fullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
   get canFullscreen() { const el = document.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen); },
-  sightings, recent,
+  sightings, recent, found,
+  // A picture of the view as it is, without names or controls: a JPEG Blob. It is drawn once more at up to twice the
+  // size (long side 1920 on low and medium, 2560 on high, 3840 on ultra, never less than the screen shows), then the canvas is put back.
+  photo() {
+    if (glLost || jumping) return Promise.resolve(null);
+    const el = renderer.domElement, dpr = renderer.getPixelRatio(), W = innerWidth, H = innerHeight;
+    const top = Math.min(renderer.capabilities.maxTextureSize, tier === 'low' || tier === 'medium' ? 1920 : tier === 'high' ? 2560 : 3840);
+    const pr = Math.max(dpr, Math.min(Math.max(2, dpr), top / Math.max(W, H)));
+    const shot = new Promise((done) => {
+      try {
+        if (pr > dpr) { renderer.setPixelRatio(pr); post.setSize(); }
+        // the temporal pass and the shafts settle over a few frames of the same moment
+        for (let i = tier === 'low' ? 2 : 8; i > 0; i--) post.render(time);
+        el.toBlob(done, 'image/jpeg', 0.93); // (copies the picture before it returns)
+      } catch (e) { console.error(e); done(null); }
+    });
+    if (pr > dpr) { renderer.setPixelRatio(dpr); post.setSize(); }
+    post.render(time);
+    return shot;
+  },
+  // something is happening in front of the camera that a tour should not cut short
+  get inMoment() { return !!(director.moment && director.moment.w > 0.3); },
+  // bring about one of the rare events here, if there is room (creatures/events.js, scenes/)
+  stage(kind) { if (creatures && !jumping) creatures.director.triggerEvent(kind); },
   onNote(fn) { noteListeners.push(fn); },
   togglePause() { paused = !paused; }, setPaused(v) { paused = !!v; },
   faster() { speed = Math.min(40, speed * 1.4); }, slower() { speed = Math.max(0.5, speed / 1.4); },
@@ -572,6 +605,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'n') { if (hud) hud.nextZone(); }   // not while loading: boot is priming the start
   else if (k === 'p') app.setHover(!hover);
   else if (k === 'b') { if (hud) hud.goBack(); }
+  else if (k === 'c') { if (hud) hud.takePhoto(); }
   else if (k === 'l') app.setLamp(lampMode === 'auto' ? 'on' : lampMode === 'on' ? 'off' : 'auto');
   else if (k === 'd') {   // no button shows this setting outside More, so say what the key did (not a narrative note: no listeners)
     app.setIdentify(!identifyOn);
@@ -852,7 +886,7 @@ async function bootSteps(it, a, b) {
   }
   bootProgress(b, null, 150);
 }
-let C = conditions.update(0), hud = null, startSeek = null, newMode = false;
+let C = conditions.update(0), hud = null, startSeek = null, newMode = false, startTour = TOUR;
 const timer = new THREE.Timer();
 let time = 0, simTime = 0, lastFrame = 0, causticFrame = 0;
 async function boot() {
@@ -871,9 +905,10 @@ async function boot() {
     for (const it = need(BIOME_KEYS); !go && !it.next().done;) if (performance.now() - t > 12) { await paint(); t = performance.now(); }
     go = await window.__start.choice;
     if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); s = sBegan = START_S + openAt(START_KEY); }
-    mode = go.mode; newMode = go.changed;
+    mode = go.mode; newMode = go.changed; startTour = tourOf(go.tour);
     startSeek = go.seek || null;
   }
+  if (startTour && stopTime(startTour, 0)) { conditions.setPhase(stopTime(startTour, 0)); C = conditions.update(0); }
   bootProgress(0.2, 'raising the scenery'); await paint();
   await bootSteps(need([START_KEY]), 0.2, 0.5);
   bootProgress(0.5, 'waking the sea life');
@@ -909,6 +944,7 @@ async function boot() {
   // (a mode just chosen sets all it stands for; otherwise the viewer's own later changes to alerts and look are kept)
   if (newMode) app.setMode(mode); else if (mode === 'explore') app.setLabels(true);
   hud = new Hud(app);
+  if (startTour) hud.startTour(startTour.id, true);
   const l = document.getElementById('loader');
   if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 2600); }
   requestAnimationFrame(frame);

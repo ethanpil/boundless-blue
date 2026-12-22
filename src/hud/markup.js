@@ -96,6 +96,8 @@ function essHTML() {
     ${essSheet('zones', 'zones', 'Zones')}
     ${essSheet('time', 'clock', 'Time', 'T skips ahead')}
     ${essSheet('weather', 'cloud', 'Weather', 'W changes it')}
+    ${essBtn('data-act="photo"', 'photo', 'Photo', 'C', 'C')}
+    ${essSheet('log', 'book', 'Species')}
     ${essBtn('data-act="sound" id="dk-esnd"', 'sound', 'Sound', 'A', 'A')}
     ${essBtn('data-act="full" id="dk-efull" aria-pressed="false"', 'full', 'Fullscreen', 'F', 'F')}
     ${essSheet('systems', 'more', 'More')}
@@ -189,6 +191,7 @@ export function deckHTML(app) {
 <section class="dk-p dk-quick" aria-label="Quick settings">
   ${quickBtn('dk-lampq', 'lampauto', 'Lamps auto', 'Lamps: auto. Tap to cycle auto, on and off', 'Lamps: auto, on or off (L)')}
   ${quickBtn('dk-snd', 'sound', 'Sound', 'Sound', 'Sound on or off (A)', 'data-act="sound"')}
+  ${quickBtn('dk-photo', 'photo', 'Photo', 'Take a photo', 'Take a photo of the view (C)', 'data-act="photo"')}
   ${quickBtn('dk-full', 'full', 'Fullscreen', 'Fullscreen', 'Fullscreen (F)', 'data-act="full" aria-pressed="false"')}
   ${quickBtn('dk-simple', 'simple', 'Simple', 'Simple controls', 'Back to the simple control bar (G)', 'data-act="simple"')}
 </section>
@@ -233,11 +236,15 @@ export function deckHTML(app) {
   </div>
 </div>
 
-<div class="dk-sheet" id="dk-sh-log" role="dialog" aria-label="Sightings log">
-  ${sheetHead('log', 'Sightings log')}
+<div class="dk-sheet" id="dk-sh-log" role="dialog" aria-label="Species seen">
+  ${sheetHead('book', 'Species seen')}
   <div class="dk-sh-b">
+    <div class="dk-seg dk-ltab" role="group" aria-label="Which list"><button type="button" data-ltab="all" aria-pressed="true">COLLECTION</button><button type="button" data-ltab="dive" aria-pressed="false">THIS DIVE</button></div>
+    <div id="dk-coll"></div>
+    <div id="dk-divelog" hidden>
     <div class="dk-logsum"><b id="dk-logn">0</b><span> species seen on this dive</span></div>
     <ol class="dk-loglist" id="dk-loglist"></ol>
+    </div>
   </div>
 </div>
 
@@ -247,7 +254,7 @@ export function deckHTML(app) {
     <div class="dk-seg dk-mode" role="group" aria-label="How to dive">
       <button type="button" data-dmode="watch" aria-pressed="false"><b>WATCH</b><small>the pilot shows you around</small></button>
       <button type="button" data-dmode="explore" aria-pressed="false"><b>EXPLORE</b><small>names on, look around freely</small></button></div>
-    <button type="button" class="dk-wbtn" data-sheet="log" aria-controls="dk-sh-log">${icon('log')}<span>Sightings log <small><b id="dk-mlogn">0</b> species seen on this dive</small></span></button>
+    <button type="button" class="dk-wbtn" data-sheet="log" aria-controls="dk-sh-log">${icon('log')}<span>Species seen <small><b id="dk-mlogn">0</b> on this dive, and your whole collection</small></span></button>
     ${grp('Sound')}
     <div class="dk-togs">
       ${tog('sound', 'sound', 'Sound', 'ambient sea sounds', 'A')}
@@ -284,7 +291,7 @@ export function deckHTML(app) {
       ${tog('identify', 'identify', 'Tap to identify', 'tap an animal or object for its name; tap the water for these controls', 'D')}
       ${tog('labels', 'eye', 'Names', 'label creatures and objects', 'I')}
       ${tog('captions', 'cc', 'Captions', 'zone titles and notes', 'H')}
-      ${tog('alerts', 'fish', 'New species alerts', 'a card when a species is first logged, rare ones too')}
+      ${tog('alerts', 'fish', 'New species alerts', 'a card when a species joins your collection, rare ones too')}
       ${tog('pin', 'pin', 'Keep controls open', 'do not hide them when idle')}
       ${tog('stats', 'stats', 'Stats overlay', 'frame rate and draw calls', 'S')}
     </div>
@@ -304,7 +311,7 @@ export function deckHTML(app) {
       </div>
       <button type="button" class="dk-wbtn dk-spt" data-act="speedtest">${icon('gauge')}<span>Run the speed test <small>about a minute · times six zones on this device</small></span></button>
     </details>
-    <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · P stay here · B go back · D tap to identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
+    <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · P stay here · B go back · C photo · D tap to identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
       </div>
     </details>
   </div>

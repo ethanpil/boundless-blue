@@ -5,6 +5,8 @@ import { icon } from './icons.js';
 import { ZONES } from '../zones/index.js';
 import { BIOMES, BIOME_KEYS } from '../biomes.js';
 import { ANIMALS } from './animals.js';
+import { TOURS, tourMinutes } from './tours.js';
+import { collection } from './collection.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -65,7 +67,7 @@ export function pickerHTML(zones, deck) {
   // first shows (loadThumbs); the zone's water gradient shows until it loads and stays if there is no picture.
   const tile = (z) => `<div class="dk-zt" data-zone="${esc(z.key)}" style="--zc:${z.color};--zd:${z.deep}">`
     + `<img class="dk-zi" alt="" decoding="async" draggable="false" data-src="thumbs/${esc(z.key)}.webp">`
-    + `<button type="button" class="dk-zb" data-zb="${esc(z.key)}"><b>${esc(z.label)}</b><small>${esc(z.subtitle || '')}</small></button>`
+    + `<button type="button" class="dk-zb" data-zb="${esc(z.key)}"><b>${esc(z.label)}</b><small>${esc(z.subtitle || '')}</small><i class="dk-zn" hidden></i></button>`
     + `<button type="button" class="dk-fav" data-fav="${esc(z.key)}" aria-pressed="false" aria-label="Favourite: ${esc(z.label)}">${icon('heart')}</button>`
     + (deck ? `<div class="dk-zgo"><button type="button" data-go="${esc(z.key)}">Dive now</button><button type="button" data-then="${esc(z.key)}">Next stop</button></div>` : '')
     + '</div>';
@@ -74,6 +76,8 @@ export function pickerHTML(zones, deck) {
     + `<button type="button" data-mood="fav" aria-pressed="false" hidden>${icon('heart')}Favourites</button>`
     + MOODS.map((m) => `<button type="button" data-mood="${m.id}" aria-pressed="false">${esc(m.label)}</button>`).join('') + '</div></div>'
     + '<div class="dk-animals" hidden></div><p class="dk-note dk-none" hidden>Nothing by that name. Try “turtle”, “shark” or “ice”.</p>';
+  h += `<section class="dk-tours" aria-label="Tours"><h3 class="dk-grp dk-zh">Tours <small>sit back and be taken along</small></h3><div class="dk-tgrid">`
+    + TOURS.map((t) => `<button type="button" class="dk-tr" data-tour="${t.id}"><img class="dk-zi" alt="" decoding="async" draggable="false" data-src="thumbs/${t.stops[0].z}.webp"><b>${esc(t.label)}</b><small>${esc(t.sub)}</small><i>${t.stops.length} stops · ${tourMinutes(t)} min</i></button>`).join('') + '</div></section>';
   for (const g of ZONE_GROUPS) {
     const zs = zones.filter((z) => zoneGroup(z) === g.id);
     if (zs.length) h += `<section class="dk-zsec" aria-label="${esc(g.label)}"><h3 class="dk-grp dk-zh">${esc(g.label)}</h3><div class="dk-zgrid">${zs.map(tile).join('')}</div></section>`;
@@ -84,7 +88,7 @@ export function pickerHTML(zones, deck) {
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export class Picker {
-  // root holds pickerHTML. on: { zone(key, tile), animal({ zone, key, name, night }) }; tapping a favourite's heart,
+  // root holds pickerHTML. on: { zone(key, tile), animal({ zone, key, name, night }), tour(id) }; tapping a favourite's heart,
   // a mood or typing is handled here.
   constructor(root, zones, on) {
     this.root = root; this.zones = zones; this.on = on; this.mood = ''; this.thumbs = false;
@@ -94,6 +98,7 @@ export class Picker {
     this.input = root.querySelector('.dk-search input');
     this.animals = root.querySelector('.dk-animals');
     this.none = root.querySelector('.dk-none');
+    this.tours = root.querySelector('.dk-tours');
     this.label = Object.fromEntries(zones.map((z) => [z.key, z.label]));
     const mood = (k) => MOODS.filter((m) => m.keys.includes(k)).map((m) => m.label).join(' ');
     this.text = Object.fromEntries(zones.map((z) => [z.key, plain(`${z.label} ${z.subtitle || ''} ${mood(z.key)}`)]));
@@ -104,10 +109,11 @@ export class Picker {
       const d = b.dataset;
       if (d.fav) { favs.toggle(d.fav); this.filter(); }
       else if (d.mood !== undefined) { this.mood = this.mood === d.mood ? '' : d.mood; this.filter(); }
+      else if (d.tour) this.on.tour(d.tour);
       else if (d.zb) this.on.zone(d.zb, b.parentNode);
       else if (d.az) this.on.animal({ zone: d.az, key: d.ak, name: d.an, night: d.nt === '1' });
     });
-    this.filter();
+    this.filter(); this.counts();
   }
   loadThumbs() {
     if (this.thumbs) return;
@@ -116,6 +122,14 @@ export class Picker {
       im.addEventListener('load', () => im.classList.add('ok'), { once: true });
       im.addEventListener('error', () => im.remove(), { once: true });
       im.src = im.dataset.src;
+    }
+  }
+  // how much of each zone's life is in the collection (nothing before the first find there)
+  counts() {
+    for (const t of this.tiles) {
+      const el = t.querySelector('.dk-zn'), [a, b] = collection.zone(t.dataset.zone);
+      el.hidden = !a; el.textContent = `${a} of ${b} species seen`;
+      el.classList.toggle('all', a === b);
     }
   }
   filter() {
@@ -130,6 +144,7 @@ export class Picker {
       t.querySelector('.dk-fav').setAttribute('aria-pressed', fav);
     }
     this.root.classList.toggle('dk-flat', !!(this.mood || words.length)); // (a filtered list is short: one grid, no groups)
+    this.tours.hidden = !!(this.mood || words.length);
     for (const s of this.secs) s.hidden = !s.querySelector('.dk-zt:not([hidden])');
     for (const b of this.moods) {
       b.setAttribute('aria-pressed', b.dataset.mood === this.mood);
