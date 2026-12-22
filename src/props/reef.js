@@ -1,5 +1,6 @@
 // Coral reef: a framework of knolls (low mounds whose surface is a mosaic of encrusting colonies, with raised
 // colonies of many growth forms), pavement between them, coral heads (bommies) and scattered life.
+import { each } from './units.js';
 import { Builder, Batch, T, TAU, fbm3, vn3, sat, sstep, lerp, floorSampler, presence, budgetK, bendSpots, rotX, rotY, rotZ, mul3, tierK, poi, pointsClear, placedPoints, ENV } from './core.js';
 import { rockInto, branchesInto, seaFan, tubeSponges, softCoral, leatherCoral, anemone, seaWhips, seastar, urchin } from './shapes.js';
 import { putAt, putFloor, pickW, tintFrom, spot, bendX, microDetail, microSteps, steps, clusterer, groundY } from './scatter.js';
@@ -601,43 +602,43 @@ function towerHead(sd) {
 }
 
 export function* initReef() {
-  const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(100 + i * 17 + o));
-  T.stag = R(12, staghorn); yield;
-  T.reefStag = R(16, (s) => acroThicket(s, ACRO_TIP[s % ACRO_TIP.length])); yield;
-  T.elkhorn = R(6, elkhorn); yield;
-  T.finger = R(8, fingerCoral); yield;
-  T.pillar = R(6, pillarCoral); yield;
-  T.table = R(10, tableCoral); yield;
-  T.plateC = R(8, plateCoral); yield;
-  T.mushroom = R(8, mushroomCoral); yield;
-  T.lettuce = R(6, lettuceCoral); yield;
-  T.brain = R(10, brainCoral); yield;
-  T.boulder = R(8, boulderCoral); yield;
-  T.coralMound = [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52].map(coralHead); yield;
-  T.reefHead = Array.from({ length: 16 }, (_, i) => reefHead(201 + i)); yield;
-  T.reefTower = Array.from({ length: 6 }, (_, i) => towerHead(251 + i)); yield;
+  const R = (n, f, o = 0) => each(n, (_, i) => f(100 + i * 17 + o));
+  T.stag = yield* R(12, staghorn); yield;
+  T.reefStag = yield* R(16, (s) => acroThicket(s, ACRO_TIP[s % ACRO_TIP.length])); yield;
+  T.elkhorn = yield* R(6, elkhorn); yield;
+  T.finger = yield* R(8, fingerCoral); yield;
+  T.pillar = yield* R(6, pillarCoral); yield;
+  T.table = yield* R(10, tableCoral); yield;
+  T.plateC = yield* R(8, plateCoral); yield;
+  T.mushroom = yield* R(8, mushroomCoral); yield;
+  T.lettuce = yield* R(6, lettuceCoral); yield;
+  T.brain = yield* R(10, brainCoral); yield;
+  T.boulder = yield* R(8, boulderCoral); yield;
+  T.coralMound = yield* each([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52], coralHead); yield;
+  T.reefHead = yield* each(16, (_, i) => reefHead(201 + i)); yield;
+  T.reefTower = yield* each(6, (_, i) => towerHead(251 + i)); yield;
   T.knoll = {};
-  for (const [f, o] of [['mixed', 300], ['branchy', 400], ['massive', 500], ['plating', 600]]) { T.knoll[f] = Array.from({ length: 9 }, (_, i) => knoll(o + i, f)); yield; }
-  T.knollLo = Array.from({ length: 9 }, (_, i) => knoll(700 + i, 'mixed', true)); yield; // far bands: fogged, ~340 triangles
-  T.reefPave = Array.from({ length: 8 }, (_, i) => pavement(900 + i)); yield;
-  T.fan = R(16, (s) => seaFan(s, { h: 0.8 + (s % 5) * 0.2 })); yield;
-  T.tubeSp = R(10, (s) => tubeSponges(s, { n: 1 + (s % 8), h: 0.5 + (s % 5) * 0.22, r: 0.07 + (s % 4) * 0.025, rings: 4 })); yield;
-  T.barrel = R(8, barrelSponge); yield;
-  T.vase = R(6, vaseSponge); yield;
-  T.soft = R(14, (s) => softCoral(s, { h: 0.5 + (s % 4) * 0.18 })); yield;
-  T.leather = R(6, leatherCoral); yield;
+  for (const [f, o] of [['mixed', 300], ['branchy', 400], ['massive', 500], ['plating', 600]]) { T.knoll[f] = yield* each(9, (_, i) => knoll(o + i, f)); yield; }
+  T.knollLo = yield* each(9, (_, i) => knoll(700 + i, 'mixed', true)); yield; // far bands: fogged, ~340 triangles
+  T.reefPave = yield* each(8, (_, i) => pavement(900 + i)); yield;
+  T.fan = yield* R(16, (s) => seaFan(s, { h: 0.8 + (s % 5) * 0.2 })); yield;
+  T.tubeSp = yield* R(10, (s) => tubeSponges(s, { n: 1 + (s % 8), h: 0.5 + (s % 5) * 0.22, r: 0.07 + (s % 4) * 0.025, rings: 4 })); yield;
+  T.barrel = yield* R(8, barrelSponge); yield;
+  T.vase = yield* R(6, vaseSponge); yield;
+  T.soft = yield* R(14, (s) => softCoral(s, { h: 0.5 + (s % 4) * 0.18 })); yield;
+  T.leather = yield* R(6, leatherCoral); yield;
   // anemones open, drawn in, long-armed or squeezed into a crevice
   const AF = ['open', 'retracted', 'open', 'long', 'oval', 'open'];
-  T.anem = R(12, (k) => anemone(k, k % 2
+  T.anem = yield* R(12, (k) => anemone(k, k % 2
     ? { form: AF[(k * 5) % 6], tent: [0.75, 0.85, 0.55], tipC: [1.3, 1.2, 1.1], tentacles: 22 + (k % 7) * 4, thick: 0.035 + 0.003 * (k % 4), tlen: 0.32 + 0.05 * (k % 5), tseg: 2 }
     : { form: AF[(k * 5 + 3) % 6], tent: [0.85, 0.55, 0.8], tipC: [1.25, 1.1, 1.3], tlen: 0.28 + 0.05 * (k % 5), tentacles: 26 + (k % 6) * 4, thick: 0.036, tseg: 2 })); yield;
-  T.whip = R(12, (s) => seaWhips(s, { n: 1 + (s % 8), h: 0.8 + (s % 4) * 0.3 })); yield;
+  T.whip = yield* R(12, (s) => seaWhips(s, { n: 1 + (s % 8), h: 0.8 + (s % 4) * 0.3 })); yield;
   const M = [[0.08, 0.35, 0.75], [0.06, 0.5, 0.5], [0.35, 0.45, 0.12], [0.4, 0.15, 0.55], [0.6, 0.5, 0.12], [0.15, 0.25, 0.6], [0.3, 0.2, 0.1], [0.05, 0.6, 0.35]];
-  T.clam = M.map((m, i) => giantClam(i + 1, m)); yield;
-  T.star = R(10, (s) => seastar(s, { arms: s % 7 === 0 ? 6 : 5, fat: 1.2 + (s % 5) * 0.4, curl: 0.03 + (s % 4) * 0.03 })); yield;
-  T.linckia = R(4, (s) => seastar(s, { arms: 5, fat: 5, thin: 0.6, curl: 0.02, col: [0.25, 0.45, 1.2] })); yield;
-  T.cots = R(4, (s) => seastar(s, { arms: 13 + (s % 4), fat: 3.5, thin: 0.8, curl: 0.05, spines: 70, col: [0.65, 0.45, 0.5] })); yield;
-  T.urchin = R(8, (s) => urchin(s, { len: 0.6 + (s % 5) * 0.5, spines: 30 + (s % 4) * 10, body: s % 3 ? [0.16, 0.13, 0.17] : [0.32, 0.26, 0.34] })); yield;
+  T.clam = yield* each(M, (m, i) => giantClam(i + 1, m)); yield;
+  T.star = yield* R(10, (s) => seastar(s, { arms: s % 7 === 0 ? 6 : 5, fat: 1.2 + (s % 5) * 0.4, curl: 0.03 + (s % 4) * 0.03 })); yield;
+  T.linckia = yield* R(4, (s) => seastar(s, { arms: 5, fat: 5, thin: 0.6, curl: 0.02, col: [0.25, 0.45, 1.2] })); yield;
+  T.cots = yield* R(4, (s) => seastar(s, { arms: 13 + (s % 4), fat: 3.5, thin: 0.8, curl: 0.05, spines: 70, col: [0.65, 0.45, 0.5] })); yield;
+  T.urchin = yield* R(8, (s) => urchin(s, { len: 0.6 + (s % 5) * 0.5, spines: 30 + (s % 4) * 10, body: s % 3 ? [0.16, 0.13, 0.17] : [0.32, 0.26, 0.34] })); yield;
   segPools();
 }
 

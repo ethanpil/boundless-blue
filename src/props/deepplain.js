@@ -3,6 +3,7 @@
 // dropstones, burrow mounds, brittle stars, sea pigs at the end of their feeding tracks.
 // Set pieces: a whale fall (skull, jaws, ribs, vertebral chain, bacterial mats, bone-eating worms) and
 // brine pools - mirror-like lakes filling the terrain's basins, ringed by mussels.
+import { each } from './units.js';
 import { Builder, Batch, TAU, vn3, fbm3, sat, sstep, lerp, rotY, rotX, rotZ, mul3, presence, budgetK, CHUNK } from './core.js';
 import { MAT } from './materials.js';
 import { rockInto, stoneInto, anemone } from './shapes.js';
@@ -295,23 +296,23 @@ function seismometer(seed) { // lost ocean-bottom seismometer: frame, instrument
 }
 
 export function* initDeepplain() {
-  const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(1700 + i * 23 + o));
-  D.pen = R(6, seaPen); yield;
-  D.umb = R(4, umbellula); yield;
-  D.lily = R(5, stalkedCrinoid); yield;
-  D.basket = R(5, venusBasket); yield;
-  D.cloud = R(4, cloudSponge); yield;
-  D.xeno = R(6, xeno); yield;
-  D.mound = R(5, burrowMound); yield;
-  D.brittle = R(6, brittleStar); yield;
-  D.pig = R(3, seaPig); yield;
-  D.stone = R(5, dropstone); yield;
-  D.anem = [1, 2].map((k) => anemone(k + 300, { tentacles: 20, tlen: 0.12, rows: 2, disc: 0.06, height: 0.05, thick: 0.008, body: [0.9, 0.8, 0.75], tent: [0.95, 0.85, 0.8] })); yield;
-  D.mussel = R(5, (s) => cheapMussels(s, { n: 26, r: 0.45, L: 0.1, col: [0.32, 0.25, 0.14], edge: [0.55, 0.45, 0.25] })); yield;
-  D.vert = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map((s, i) => vertebra(1800 + i, s)); yield;
-  D.rib = [1.4, 1.7, 2.0, 2.3].map((L, i) => rib(1900 + i, L)); yield;
+  const R = (n, f, o = 0) => each(n, (_, i) => f(1700 + i * 23 + o));
+  D.pen = yield* R(6, seaPen); yield;
+  D.umb = yield* R(4, umbellula); yield;
+  D.lily = yield* R(5, stalkedCrinoid); yield;
+  D.basket = yield* R(5, venusBasket); yield;
+  D.cloud = yield* R(4, cloudSponge); yield;
+  D.xeno = yield* R(6, xeno); yield;
+  D.mound = yield* R(5, burrowMound); yield;
+  D.brittle = yield* R(6, brittleStar); yield;
+  D.pig = yield* R(3, seaPig); yield;
+  D.stone = yield* R(5, dropstone); yield;
+  D.anem = yield* each([1, 2], (k) => anemone(k + 300, { tentacles: 20, tlen: 0.12, rows: 2, disc: 0.06, height: 0.05, thick: 0.008, body: [0.9, 0.8, 0.75], tent: [0.95, 0.85, 0.8] })); yield;
+  D.mussel = yield* R(5, (s) => cheapMussels(s, { n: 26, r: 0.45, L: 0.1, col: [0.32, 0.25, 0.14], edge: [0.55, 0.45, 0.25] })); yield;
+  D.vert = yield* each([0.5, 0.6, 0.7, 0.8, 0.9, 1.0], (s, i) => vertebra(1800 + i, s)); yield;
+  D.rib = yield* each([1.4, 1.7, 2.0, 2.3], (L, i) => rib(1900 + i, L)); yield;
   // the same ribs fallen flat: both ends rest on the ooze
-  D.ribFlat = [1.4, 1.7, 2.0, 2.3].map((L, i) => { const t = rib(1900 + i, L), tp = t.nbTips[0]; return setBase(t, [0, -0.02, 0, tp[0], tp[1], tp[2]]); }); yield;
+  D.ribFlat = yield* each([1.4, 1.7, 2.0, 2.3], (L, i) => { const t = rib(1900 + i, L), tp = t.nbTips[0]; return setBase(t, [0, -0.02, 0, tp[0], tp[1], tp[2]]); }); yield;
   D.jaw = [mandible(1950, 1), mandible(1950, -1)]; yield;
   D.skull = [skull(1960), skull(1961)]; yield;
   D.anchor = anchor(1970); yield;

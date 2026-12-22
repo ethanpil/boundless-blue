@@ -1,6 +1,7 @@
 // Soft Coral Garden (Red Sea style): pinnacles smothered in translucent Dendronephthya tree corals
 // that glow when backlit, with sea fans, whip corals, leather corals, feather stars, table corals and
 // encrusting colour. One coral bommie per segment hosts a cleaning station.
+import { each } from './units.js';
 import { Builder, Batch, TAU, vn3, sat, sstep, lerp, rotY, presence, budgetK, CHUNK, T } from './core.js';
 import { MAT } from './materials.js';
 import { seaFan, seaWhips, leatherCoral, anemone, branchesInto, rockInto } from './shapes.js';
@@ -115,17 +116,17 @@ function bommieTpl(seed) {
 }
 
 export function* initSoftcoral() {
-  const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(1300 + i * 19 + o));
-  S.bommie = R(6, bommieTpl, 3); yield;
+  const R = (n, f, o = 0) => each(n, (_, i) => f(1300 + i * 19 + o));
+  S.bommie = yield* R(6, bommieTpl, 3); yield;
   // adults of several habits, a few recruits and colonies deflated at slack water among them
-  S.dNear = [...R(10, (s) => dendro(s, { h: 0.6 + (s % 5) * 0.12 })), ...R(2, (s) => dendro(s, { h: 0.5 + (s % 3) * 0.1, form: 'young' }), 401), ...R(2, (s) => dendro(s, { h: 0.7 + (s % 3) * 0.1, form: 'slack' }), 503)]; yield;
-  S.dMid = R(8, (s) => dendroFar(s, { h: 0.6 + (s % 5) * 0.12 }), 7); yield;
-  S.fan = R(8, (s) => seaFan(s + 40, { h: 1.0 + (s % 4) * 0.25 })); yield;
-  S.whip = R(5, (s) => seaWhips(s + 40, { n: 2 + (s % 5), h: 1.1 + (s % 3) * 0.3 })); yield;
-  S.leather = R(5, (s) => leatherCoral(s + 40)); yield;
-  S.crin = R(5, (s) => featherStar(s + 77, { arms: 8 + (s % 3) * 2, L: 0.2 + (s % 3) * 0.05, up: 0.5 + (s % 3) * 0.15 })); yield;
-  S.enc = R(8, (s) => encrust(s + 55, { r: 0.22 + (s % 4) * 0.08, h: 0.05 + (s % 3) * 0.03, lobes: 0.7, detail: 1, elong: 1 + (s % 3) * 0.4 })); yield;
-  S.anem = [1, 2, 3].map((k) => anemone(k + 80, { tentacles: 48, tlen: 0.32, rows: 3, disc: 0.28, height: 0.18, thick: 0.03, body: [0.75, 0.2, 0.25], tent: [0.75, 0.82, 0.5], tipC: [1.3, 1.1, 1.0] })); yield;
+  S.dNear = [...yield* R(10, (s) => dendro(s, { h: 0.6 + (s % 5) * 0.12 })), ...yield* R(2, (s) => dendro(s, { h: 0.5 + (s % 3) * 0.1, form: 'young' }), 401), ...yield* R(2, (s) => dendro(s, { h: 0.7 + (s % 3) * 0.1, form: 'slack' }), 503)]; yield;
+  S.dMid = yield* R(8, (s) => dendroFar(s, { h: 0.6 + (s % 5) * 0.12 }), 7); yield;
+  S.fan = yield* R(8, (s) => seaFan(s + 40, { h: 1.0 + (s % 4) * 0.25 })); yield;
+  S.whip = yield* R(5, (s) => seaWhips(s + 40, { n: 2 + (s % 5), h: 1.1 + (s % 3) * 0.3 })); yield;
+  S.leather = yield* R(5, (s) => leatherCoral(s + 40)); yield;
+  S.crin = yield* R(5, (s) => featherStar(s + 77, { arms: 8 + (s % 3) * 2, L: 0.2 + (s % 3) * 0.05, up: 0.5 + (s % 3) * 0.15 })); yield;
+  S.enc = yield* R(8, (s) => encrust(s + 55, { r: 0.22 + (s % 4) * 0.08, h: 0.05 + (s % 3) * 0.03, lobes: 0.7, detail: 1, elong: 1 + (s % 3) * 0.4 })); yield;
+  S.anem = yield* each([1, 2, 3], (k) => anemone(k + 80, { tentacles: 48, tlen: 0.32, rows: 3, disc: 0.28, height: 0.18, thick: 0.03, body: [0.75, 0.2, 0.25], tent: [0.75, 0.82, 0.5], tipC: [1.3, 1.1, 1.0] })); yield;
   lab(S.fan, 'Gorgonian sea fan', 'Sea fans grow across the current to sieve plankton from the passing water');
   lab(S.whip, 'Whip coral', null);
   lab(S.leather, 'Leather coral', 'Leather corals shed a waxy skin now and then to clean themselves');

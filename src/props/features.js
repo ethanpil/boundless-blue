@@ -1,5 +1,6 @@
 // Feature templates shared by several biomes: natural rock arches (swim-throughs), overhanging ledges,
 // retracting tube worms, treasure, ship's bells, bottles, shipping containers, stalked kelp.
+import { each } from './units.js';
 import { Builder, T, TAU, vn3, fbm3, sat, sstep, lerp, rotX, rotY, rotZ, mul3 } from './core.js';
 import { rockInto, stoneInto } from './shapes.js';
 import { mulberry32 } from '../noise.js';
@@ -241,15 +242,15 @@ export function seaPalm(seed) {
 }
 
 export function* initFeatures() {
-  T.arch = [1, 2, 3, 4, 5, 6].map((s) => rockArch(s, { legR: 1.8 + (s % 3) * 0.3, topR: 1.1 + (s % 2) * 0.35 })); yield;
-  T.archSmall = [11, 12, 13].map((s) => rockArch(s, { clear: 1.4, legR: 0.8, topR: 0.55, depth: 4 })); yield;
-  T.ledge = [1, 2, 3, 4, 5].map(rockLedge); yield;
-  T.xmas = [1, 2, 3, 4, 5, 6].map(xmasWorms); yield;
-  T.duster = [1, 2, 3, 4, 5].map(featherDusters); yield;
-  T.chest = [1, 2, 3].map(treasureChest); yield;
-  T.coinSpill = [1, 2, 3].map(coinSpill); yield;
-  T.bell = [1, 2].map(shipBell); yield;
-  T.bottle = [1].map(bottle); yield;
-  T.container = [1, 2, 3, 4, 5, 6].map((s) => container(s)); yield;
-  T.seaPalm = [1, 2, 3, 4, 5, 6, 7, 8].map(seaPalm);
+  T.arch = yield* each([1, 2, 3, 4, 5, 6], (s) => rockArch(s, { legR: 1.8 + (s % 3) * 0.3, topR: 1.1 + (s % 2) * 0.35 })); yield;
+  T.archSmall = yield* each([11, 12, 13], (s) => rockArch(s, { clear: 1.4, legR: 0.8, topR: 0.55, depth: 4 })); yield;
+  T.ledge = yield* each([1, 2, 3, 4, 5], rockLedge); yield;
+  T.xmas = yield* each([1, 2, 3, 4, 5, 6], xmasWorms); yield;
+  T.duster = yield* each([1, 2, 3, 4, 5], featherDusters); yield;
+  T.chest = yield* each([1, 2, 3], treasureChest); yield;
+  T.coinSpill = yield* each([1, 2, 3], coinSpill); yield;
+  T.bell = yield* each([1, 2], shipBell); yield;
+  T.bottle = yield* each([1], bottle); yield;
+  T.container = yield* each([1, 2, 3, 4, 5, 6], (s) => container(s)); yield;
+  T.seaPalm = yield* each([1, 2, 3, 4, 5, 6, 7, 8], seaPalm);
 }

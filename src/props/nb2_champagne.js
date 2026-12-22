@@ -4,6 +4,7 @@
 // mark the seeps. Around the vents the water is more acidic: hard corals give way to bare rock, algal
 // turf and sponges, then the reef returns a few metres away (brain, boulder and pillar corals, sea fans,
 // sea rods, tube and vase sponges, anemones). POI 'champagne-vent' at each big cluster.
+import { each } from './units.js';
 import { Batch, TAU, presence, budgetK, CHUNK, T, Builder, sstep, lerp } from './core.js';
 import { MAT } from './materials.js';
 import { sv } from '../biomes.js';
@@ -20,12 +21,12 @@ export const CH_ROCKS = [
   { r: 'boulder', litho: 'basalt', kind: 'wedge', growth: 0.7 }, { r: 'boulder', litho: 'basalt', kind: 'facet', growth: 0.7 },
 ];
 export function* initChampagne() {
-  const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(5100 + i * 29 + o));
-  C.scoria = R(6, (s) => scoria(s, { s: 0.6 + (s % 4) * 0.25 })); yield;
-  C.rock = R(4, (s) => drain(rockJob(CH_ROCKS[s % CH_ROCKS.length], s)), 1); yield;
-  C.enc = R(6, (s) => encrust(s, { r: 0.16 + (s % 4) * 0.06, h: 0.06 + (s % 3) * 0.03, lobes: 0.6, detail: 1, elong: 1 + (s % 3) * 0.3 }), 2); yield;
-  C.turf = R(5, (s) => polypMat(s, { n: 10 + (s % 3) * 4, r: 0.18 + (s % 3) * 0.08, size: 0.02, zoanthid: true }), 3); yield;
-  C.crin = R(4, (s) => featherStar(s, { arms: 10 + (s % 3) * 3, L: 0.18 + (s % 3) * 0.05, up: 0.5 }), 4); yield;
+  const R = (n, f, o = 0) => each(n, (_, i) => f(5100 + i * 29 + o));
+  C.scoria = yield* R(6, (s) => scoria(s, { s: 0.6 + (s % 4) * 0.25 })); yield;
+  C.rock = yield* R(4, (s) => drain(rockJob(CH_ROCKS[s % CH_ROCKS.length], s)), 1); yield;
+  C.enc = yield* R(6, (s) => encrust(s, { r: 0.16 + (s % 4) * 0.06, h: 0.06 + (s % 3) * 0.03, lobes: 0.6, detail: 1, elong: 1 + (s % 3) * 0.3 }), 2); yield;
+  C.turf = yield* R(5, (s) => polypMat(s, { n: 10 + (s % 3) * 4, r: 0.18 + (s % 3) * 0.08, size: 0.02, zoanthid: true }), 3); yield;
+  C.crin = yield* R(4, (s) => featherStar(s, { arms: 10 + (s % 3) * 3, L: 0.18 + (s % 3) * 0.05, up: 0.5 }), 4); yield;
   lab(C.enc, 'Encrusting sponge', null);
   lab(C.turf, 'Zoanthids', 'Soft-bodied zoanthids cope with the acid water near the seeps better than stony corals do.');
   lab(C.crin, 'Feather star', null);

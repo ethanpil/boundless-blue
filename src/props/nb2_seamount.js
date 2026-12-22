@@ -5,6 +5,7 @@
 // stars on top, basalt crags and columns. Every segment picks a regional community (Indo-Pacific,
 // temperate Atlantic or eastern Pacific) and its own palette. POI 'pinnacle' on every summit the path
 // passes; some summits are manta cleaning stations.
+import { each } from './units.js';
 import { Batch, TAU, rotY, rotX, mul3, presence, budgetK, T, Builder, lerp } from './core.js';
 import { MAT } from './materials.js';
 import { sv } from '../biomes.js';
@@ -27,22 +28,22 @@ export const SM_ROCKS = ROCKS;
 export const SM_FAN = ['Giant gorgonian sea fan', 'Fans grow broadside to the current; on a seamount the current never stops, and neither does the food.'];
 
 export function* initSeamount() {
-  const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(2600 + i * 23 + o));
-  S.fan = R(6, (s) => giantFan(s, { h: 1.7 + (s % 5) * 0.22, lobes: 1 + (s % 3 === 0 ? 1 : 0), cup: 0.04 + (s % 4) * 0.03 })); yield;
-  S.black = [...R(3, (s) => blackCoral(s, { h: 1.0 + (s % 3) * 0.3 }), 1), ...R(4, (s) => xmasBlackCoral(s, { h: 1.0 + (s % 4) * 0.3 }), 2)]; yield;
-  S.wire = R(5, (s) => wireCoral(s, { L: 1.2 + (s % 4) * 0.35 }), 3); yield;
-  S.whip = R(4, (s) => seaWhips(s + 300, { n: 3 + (s % 4), h: 1.2 + (s % 3) * 0.4 }), 4); yield;
-  S.ear = R(4, (s) => elephantEar(s, { H: 0.8 + (s % 3) * 0.25, W: 0.8 + (s % 4) * 0.15, detail: 2 }), 5); yield;
-  S.soft = [...R(5, (s) => softTree(s, { h: 0.6 + (s % 4) * 0.15 }), 6), ...R(3, (s) => softTree(s, { h: 0.5 + (s % 3) * 0.15, form: 'cauli' }), 7)]; yield;
-  S.jewel = R(5, (s) => polypMat(s, { n: 10 + (s % 4) * 3, r: 0.16 + (s % 3) * 0.06, size: 0.026 }), 8); yield;
-  S.zoan = R(4, (s) => polypMat(s, { n: 14 + (s % 3) * 4, r: 0.2 + (s % 3) * 0.05, size: 0.024, zoanthid: true }), 9); yield;
+  const R = (n, f, o = 0) => each(n, (_, i) => f(2600 + i * 23 + o));
+  S.fan = yield* R(6, (s) => giantFan(s, { h: 1.7 + (s % 5) * 0.22, lobes: 1 + (s % 3 === 0 ? 1 : 0), cup: 0.04 + (s % 4) * 0.03 })); yield;
+  S.black = [...yield* R(3, (s) => blackCoral(s, { h: 1.0 + (s % 3) * 0.3 }), 1), ...yield* R(4, (s) => xmasBlackCoral(s, { h: 1.0 + (s % 4) * 0.3 }), 2)]; yield;
+  S.wire = yield* R(5, (s) => wireCoral(s, { L: 1.2 + (s % 4) * 0.35 }), 3); yield;
+  S.whip = yield* R(4, (s) => seaWhips(s + 300, { n: 3 + (s % 4), h: 1.2 + (s % 3) * 0.4 }), 4); yield;
+  S.ear = yield* R(4, (s) => elephantEar(s, { H: 0.8 + (s % 3) * 0.25, W: 0.8 + (s % 4) * 0.15, detail: 2 }), 5); yield;
+  S.soft = [...yield* R(5, (s) => softTree(s, { h: 0.6 + (s % 4) * 0.15 }), 6), ...yield* R(3, (s) => softTree(s, { h: 0.5 + (s % 3) * 0.15, form: 'cauli' }), 7)]; yield;
+  S.jewel = yield* R(5, (s) => polypMat(s, { n: 10 + (s % 4) * 3, r: 0.16 + (s % 3) * 0.06, size: 0.026 }), 8); yield;
+  S.zoan = yield* R(4, (s) => polypMat(s, { n: 14 + (s % 3) * 4, r: 0.2 + (s % 3) * 0.05, size: 0.024, zoanthid: true }), 9); yield;
   // small cushions and lumps (the broad colour on the rock is the crust skin): rounded outlines
-  S.enc = R(8, (s) => encrust(s, { r: 0.1 + (s % 4) * 0.035, h: 0.05 + (s % 3) * 0.025, lobes: 0.5, detail: s % 2 ? 1 : 2, ridges: s % 3 === 0 ? 0.3 : 0, elong: 1 + (s % 3) * 0.25 }), 10); yield;
-  S.sun = R(4, (s) => sunCorals(s, { n: 7 + (s % 4) * 3 }), 11); yield;
-  S.crin = R(5, (s) => featherStar(s, { arms: 10 + (s % 3) * 3, L: 0.2 + (s % 3) * 0.05, up: 0.4 + (s % 4) * 0.15 }), 12); yield;
-  S.ledge = R(5, (s) => shelf(s, { w: 2.2 + (s % 4) * 0.6, d: 1.3 + (s % 3) * 0.35, th: 0.45 + (s % 3) * 0.12, col: [0.42, 0.4, 0.4] }), 13); yield;
-  S.rock = R(6, (s) => drain(rockJob(ROCKS[s % ROCKS.length], s)), 14); yield;
-  S.tubes = R(6, (s) => tubeCluster(s, { n: 2 + (s % 4), h: 0.12 + (s % 3) * 0.06 }), 15); yield;
+  S.enc = yield* R(8, (s) => encrust(s, { r: 0.1 + (s % 4) * 0.035, h: 0.05 + (s % 3) * 0.025, lobes: 0.5, detail: s % 2 ? 1 : 2, ridges: s % 3 === 0 ? 0.3 : 0, elong: 1 + (s % 3) * 0.25 }), 10); yield;
+  S.sun = yield* R(4, (s) => sunCorals(s, { n: 7 + (s % 4) * 3 }), 11); yield;
+  S.crin = yield* R(5, (s) => featherStar(s, { arms: 10 + (s % 3) * 3, L: 0.2 + (s % 3) * 0.05, up: 0.4 + (s % 4) * 0.15 }), 12); yield;
+  S.ledge = yield* R(5, (s) => shelf(s, { w: 2.2 + (s % 4) * 0.6, d: 1.3 + (s % 3) * 0.35, th: 0.45 + (s % 3) * 0.12, col: [0.42, 0.4, 0.4] }), 13); yield;
+  S.rock = yield* R(6, (s) => drain(rockJob(ROCKS[s % ROCKS.length], s)), 14); yield;
+  S.tubes = yield* R(6, (s) => tubeCluster(s, { n: 2 + (s % 4), h: 0.12 + (s % 3) * 0.06 }), 15); yield;
   lab(S.fan, SM_FAN[0], SM_FAN[1]);
   lab(S.black, 'Black coral', 'Named for its black skeleton; the living tissue is white, green or orange. Some colonies are over 4,000 years old.');
   lab(S.wire, 'Wire coral', 'Wire corals are single unbranched whips of black coral, often twisted into a corkscrew.');

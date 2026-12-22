@@ -27,7 +27,7 @@ import { obstacles } from './obstacles.js';
 import { Labels } from './labels.js';
 import { Conditions, WEATHER_KEYS, TIME_KEYS } from './conditions.js';
 import { CameraDirector, fovFor } from './camera.js';
-import { PRESETS, detectTier, gpuName, AdaptiveResolution } from './quality.js';
+import { PRESETS, detectTier, gpuName, AdaptiveResolution, forgetMeasured } from './quality.js';
 import { Hud } from './hud.js';
 import { zoneList } from './hud/picker.js';
 import { speciesOf } from './creatures/species.js';
@@ -445,7 +445,7 @@ const app = {
   lookEnd(t, cancel = false) { director.lookEnd(t, cancel); },
   lookRecentre() { director.lookRecentre(true); },
   setWakeLock(v) { wakeWanted = !!v; wakeError = ''; if (wakeWanted) acquireWake(true); else if (wakeLock) { wakeLock.release(); wakeLock = null; } },
-  setQuality(t) { reloadWith({ quality: t === 'auto' ? null : t, seed: SEED, biome: seq.segs[seq.segAt(s)].key, start: null }); },
+  setQuality(t) { if (t === 'auto') forgetMeasured(); reloadWith({ quality: t === 'auto' ? null : t, seed: SEED, biome: seq.segs[seq.segAt(s)].key, start: null }); },
   // The speed test (src/bench.js): reloads with ?bench=1 and the current quality setting; done, back to the dive.
   speedTest(on = true) {
     const K = 'boundlessBlue.benchFrom';
@@ -857,7 +857,8 @@ async function boot() {
   if (window.__start) {
     let go = null;
     window.__start.choice.then((c) => { go = c; });
-    for (const it = need(BIOME_KEYS); !go && !it.next().done;) await paint();
+    let t = performance.now();
+    for (const it = need(BIOME_KEYS); !go && !it.next().done;) if (performance.now() - t > 12) { await paint(); t = performance.now(); }
     go = await window.__start.choice;
     if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); }
     mode = go.mode; newMode = go.changed;

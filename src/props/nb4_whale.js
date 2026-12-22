@@ -2,6 +2,7 @@
 // near the surface: drifting clouds of copepods, larvae and fish eggs catching the sun (cheap additive particle
 // volumes; whale sharks feed at them, see the 'plankton' POIs) and tufts of sargassum adrift at the surface.
 // Far below, sparse coral bommies rise from rubble and pale sand.
+import { each } from './units.js';
 import { Builder, Batch, T, TAU, presence, budgetK, CHUNK, sat, sstep, rotY, rotX, rotZ, mul3 } from './core.js';
 import { MAT } from './materials.js';
 import { sv } from '../biomes.js';
@@ -27,7 +28,7 @@ export const recipeOf = (g) => recipe(g, 'nb4ws', (g) => {
   };
 });
 export function* initWhale(tier) {
-  W.sarg = [0, 1].map((i) => drainG(sargClump(5100 + i * 7, { R: 0.35 + i * 0.15, hang: 0.4, pal: SARG[i], detail: 1, tier }))); yield;
+  W.sarg = yield* each([0, 1], (i) => drainG(sargClump(5100 + i * 7, { R: 0.35 + i * 0.15, hang: 0.4, pal: SARG[i], detail: 1, tier }))); yield;
   W.rock = [drain(rockJob(tiered(WS_ROCK[0], tier), 5150))]; yield;
   for (const t of W.rock) warmTpl(t); yield;
   return W;

@@ -3,6 +3,7 @@
 // meadows; upside-down jellyfish rest in the sandy hollows; fallen leaves drift on the surface and settle on the
 // bottom. The light comes from life: sea pens and sea pansies glow in fields, and the sediment twinkles with
 // dinoflagellates that flare brighter where the camera passes close.
+import { each } from './units.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, sat, sstep, lerp, rotY } from './core.js';
 import { MAT } from './materials.js';
 import { sv } from '../biomes.js';
@@ -100,18 +101,18 @@ export const recipeOf = (g) => recipe(g, 'nb4bb', (g) => {
   };
 });
 export function* initBay(tier) {
-  B.root = DROPS.map((d, i) => [rootTpl(6100 + i * 7, d, false)]); yield;
-  B.rootFar = DROPS.map((d, i) => [rootTpl(6150 + i * 7, d, true)]); yield;
+  B.root = yield* each(DROPS, (d, i) => [rootTpl(6100 + i * 7, d, false)]); yield;
+  B.rootFar = yield* each(DROPS, (d, i) => [rootTpl(6150 + i * 7, d, true)]); yield;
   B.trunk = [trunkTpl(6200), trunkTpl(6201)]; yield;
-  B.pen = [0, 1, 2, 3, 4].map((i) => glowPen(6300 + i)); yield;
-  B.pansy = [0, 1, 2, 3].map((i) => seaPansy(6400 + i)); yield;
-  B.cassio = [0, 1, 2].map((i) => lab(cassiopea(6500 + i), 'Upside-down jellyfish (Cassiopea)', 'It lies bell-down on the bottom so the algae living in its frilly arms can soak up the light.')); yield;
+  B.pen = yield* each([0, 1, 2, 3, 4], (i) => glowPen(6300 + i)); yield;
+  B.pansy = yield* each([0, 1, 2, 3], (i) => seaPansy(6400 + i)); yield;
+  B.cassio = yield* each([0, 1, 2], (i) => lab(cassiopea(6500 + i), 'Upside-down jellyfish (Cassiopea)', 'It lies bell-down on the bottom so the algae living in its frilly arms can soak up the light.')); yield;
   B.leaves = [leafPatch(6601, 16, 0.4), leafPatch(6602, 24, 0.55), leafPatch(6603, 10, 0.3)]; yield;
   B.floatLeaves = [leafPatch(6611, 12, 0.7, true), leafPatch(6612, 8, 0.5, true)]; yield;
   lab(B.leaves, 'Fallen mangrove leaves', 'Fallen mangrove leaves feed crabs and microbes, the base of the whole lagoon food web.');
   lab(B.floatLeaves, 'Floating mangrove leaves', null);
   for (const t of [...B.leaves, ...B.floatLeaves]) t.solid = false;
-  B.grass = [0, 1, 2].map((i) => turtleGrass(6700 + i, i, [L(0x123010), L(0x2e6a1c), L(0x6a6a2a)])); yield;
+  B.grass = yield* each([0, 1, 2], (i) => turtleGrass(6700 + i, i, [L(0x123010), L(0x2e6a1c), L(0x6a6a2a)])); yield;
   return B;
 }
 function turtleGrass(seed, k, pal) {

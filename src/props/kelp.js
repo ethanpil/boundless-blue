@@ -1,5 +1,6 @@
 // Giant kelp forest: stipes rise from holdfasts to the surface, carrying blades on gas bladders,
 // and spread into a floating canopy. Sway (style 1) grows with height so bases stay anchored.
+import { each } from './units.js';
 import { Builder, Batch, T, TAU, vn3, sat, sstep, lerp, floorSampler, presence, tubeClear, orient, budgetK, bendSpots, LENS, rotY, tierK, poi } from './core.js';
 import { grassPatch } from './shapes.js';
 import { putFloor, pickW, tintFrom, spot, putBend, microDetail, microSteps, steps, clusterer, groundY } from './scatter.js';
@@ -180,7 +181,7 @@ export function* initKelp() {
     T.kelp.push(kelpPlant(10 + i * 7, H), kelpPlant(11 + i * 7, H * (0.93 + 0.1 * (i % 3))), ...(i % 2 ? [kelpPlant(12 + i * 7, H * 0.97, 0, true)] : []));
     if (i % 2) yield;
   }
-  T.kelpLo = HS.map((H, i) => kelpPlant(500 + i * 7, H, 1)); yield;
+  T.kelpLo = yield* each(HS, (H, i) => kelpPlant(500 + i * 7, H, 1)); yield;
   // true horizontal reach of each plant below its canopy (stipe drift + blades), for the tube test
   for (const t of [...T.kelp, ...T.kelpLo]) {
     let r = 0;
@@ -189,12 +190,12 @@ export function* initKelp() {
   }
   yield;
   // juveniles: first-blade recruits and young tufts (many small, a few big)
-  T.kelpJuv = [0.4, 0.55, 0.7, 1.0, 1.3, 1.7, 2.2].map((H, i) => kelpJuvenile(700 + i * 11, H)); yield;
+  T.kelpJuv = yield* each([0.4, 0.55, 0.7, 1.0, 1.3, 1.7, 2.2], (H, i) => kelpJuvenile(700 + i * 11, H)); yield;
   // brown understory weeds: a tall loose tuft, a dense low clump, a few broad straps, a sparse young patch
-  T.understory = [[7, 0.35, 0.5, 0.05], [11, 0.3, 0.32, 0.035], [4, 0.25, 0.65, 0.07], [5, 0.4, 0.38, 0.045]].map(([n, r, h, w], s) => grassPatch(41 + s, { n, r, h, w, segs: 3, base: [0.12, 0.09, 0.03], mid: [0.35, 0.26, 0.07], tipc: [0.45, 0.36, 0.1], sway: 0.25 })); yield;
+  T.understory = yield* each([[7, 0.35, 0.5, 0.05], [11, 0.3, 0.32, 0.035], [4, 0.25, 0.65, 0.07], [5, 0.4, 0.38, 0.045]], ([n, r, h, w], s) => grassPatch(41 + s, { n, r, h, w, segs: 3, base: [0.12, 0.09, 0.03], mid: [0.35, 0.26, 0.07], tipc: [0.45, 0.36, 0.1], sway: 0.25 })); yield;
   // low red seaweeds of the understory: short, broad, frilly fronds in wine red to coral pink (a tight cushion, a
   // spread patch, a few tall fronds, a sparse young patch)
-  T.kelpRed = [[9, 0.18, 0.3, 0.045, 2], [12, 0.26, 0.22, 0.04, 2], [6, 0.14, 0.42, 0.05, 3], [5, 0.2, 0.2, 0.035, 2]].map(([n, r, h, w, segs], s) => grassPatch(61 + s, { n, r, h, w, segs, base: [0.2, 0.03, 0.04], mid: [0.5, 0.09, 0.1], tipc: [0.66, 0.22, 0.2], sway: 0.2 }));
+  T.kelpRed = yield* each([[9, 0.18, 0.3, 0.045, 2], [12, 0.26, 0.22, 0.04, 2], [6, 0.14, 0.42, 0.05, 3], [5, 0.2, 0.2, 0.035, 2]], ([n, r, h, w, segs], s) => grassPatch(61 + s, { n, r, h, w, segs, base: [0.2, 0.03, 0.04], mid: [0.5, 0.09, 0.1], tipc: [0.66, 0.22, 0.2], sway: 0.2 }));
 }
 
 const S = {};

@@ -8,6 +8,7 @@
 // The depiction is a composite (a ~21 m rorqual); on-screen text describes the documented events (see
 // docs/SOURCES.md), never this carcass. The carcass template is generated per segment through the rock_gen providers
 // (<= 2 ms slices ahead of the camera; a layout that finds none builds it itself in slices).
+import { each } from './units.js';
 import * as THREE from 'three';
 import { Builder, Batch, TAU, CHUNK, T, vn3, sat, sstep, lerp, rotY, pointsClear, placedPoints, presence, budgetK } from './core.js';
 import { MAT } from './materials.js';
@@ -552,8 +553,8 @@ function scrap(seed, kind, K, k0 = 0.4) { // 0 flesh lump, 1 blubber strip (skin
 export function* initWhaleFall(tier) {
   if (H.mat) return H;
   H.mat = { flesh: fleshMaterial() }; yield;
-  H.scrap = [0, 1, 2, 3, 4, 5].map((k) => scrap(7301 + k, k % 3 === 2 ? 0 : k % 3, PAL_SUN, 0.7)); yield; // (fresh, on clean sand)
-  H.bone = [0, 1, 2].map((k) => lab(scrap(7311 + k, 2, PAL_FRAG), WF.ribs[0], WF.ribs[1])); yield;
+  H.scrap = yield* each([0, 1, 2, 3, 4, 5], (k) => scrap(7301 + k, k % 3 === 2 ? 0 : k % 3, PAL_SUN, 0.7)); yield; // (fresh, on clean sand)
+  H.bone = yield* each([0, 1, 2], (k) => lab(scrap(7311 + k, 2, PAL_FRAG), WF.ribs[0], WF.ribs[1])); yield;
   return H;
 }
 // (dev tools: one carcass as a mesh in template space, with its trailing strands, e.g. for a contact sheet)

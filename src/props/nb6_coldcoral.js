@@ -6,6 +6,7 @@
 // trawl-scarred patch (flattened framework, parallel furrows, crushed rubble). Darwin-Mounds style segments are
 // low sand mounds with sparser coral and xenophyophores in their tails.
 // Chain A: colonies, dead framework, rubble, squat lobsters, summit. Chain B: rubble life, tails, trawl scar.
+import { each } from './units.js';
 import { Batch, Builder, TAU, presence, budgetK, CHUNK } from './core.js';
 import { MAT } from './materials.js';
 import { sv, coldCoral, ccSample } from '../biomes.js';
@@ -47,16 +48,16 @@ export const recipeOf = (g) => recipe(g, 'nb6cc', (g) => {
 });
 export function* initColdCoral(tier) {
   CC.mat = lopheliaMaterial(); yield;
-  CC.white = [0, 1].map((i) => labelLive(warmTpl(drainJob(colonyJob(9100 + i, colOpts(tier, 1.0 + 0.3 * i, false))), [0]), false)); yield;
-  CC.orange = [0, 1].map((i) => labelLive(warmTpl(drainJob(colonyJob(9110 + i, colOpts(tier, 0.9 + 0.35 * i, true))), [0]), true)); yield;
-  CC.dead = [0, 1].map((i) => lab(warmTpl(drainJob(colonyJob(9120 + i, deadOpts(tier, 1.0 + 0.4 * i))), [0]), NAME.dead, CC_FACTS.dead)); yield;
-  CC.bush = [0, 1, 2, 3].map((i) => labelLive(bush(9190 + i, i < 2 ? LIVE_WHITE : LIVE_ORANGE), i >= 2)); yield; // white, white, salmon, salmon
-  CC.rubble = [0, 1].map((i) => lab(rubble(9130 + i), 'Coral rubble', CC_FACTS.rubble)); yield;
-  CC.lobster = [0, 1].map((i) => lab(squatLobster(9140 + i), 'Squat lobster (Munida)', CC_FACTS.rubble)); yield;
-  CC.brittle = [0, 1].map((i) => lab(brittleStar(9150 + i), 'Brittle star', null)); yield;
-  CC.urchin = [0, 1].map((i) => lab(pencilUrchin(9160 + i), 'Pencil urchin (Cidaris)', null)); yield;
-  CC.anemone = [0, 1].map((i) => lab(anemone(9170 + i), 'Sea anemone', null)); yield;
-  CC.xeno = [0, 1, 2].map((i) => { const t = xeno(9180 + i, i % 3); return lab(t, 'Xenophyophore', null); }); yield;
+  CC.white = yield* each([0, 1], (i) => labelLive(warmTpl(drainJob(colonyJob(9100 + i, colOpts(tier, 1.0 + 0.3 * i, false))), [0]), false)); yield;
+  CC.orange = yield* each([0, 1], (i) => labelLive(warmTpl(drainJob(colonyJob(9110 + i, colOpts(tier, 0.9 + 0.35 * i, true))), [0]), true)); yield;
+  CC.dead = yield* each([0, 1], (i) => lab(warmTpl(drainJob(colonyJob(9120 + i, deadOpts(tier, 1.0 + 0.4 * i))), [0]), NAME.dead, CC_FACTS.dead)); yield;
+  CC.bush = yield* each([0, 1, 2, 3], (i) => labelLive(bush(9190 + i, i < 2 ? LIVE_WHITE : LIVE_ORANGE), i >= 2)); yield; // white, white, salmon, salmon
+  CC.rubble = yield* each([0, 1], (i) => lab(rubble(9130 + i), 'Coral rubble', CC_FACTS.rubble)); yield;
+  CC.lobster = yield* each([0, 1], (i) => lab(squatLobster(9140 + i), 'Squat lobster (Munida)', CC_FACTS.rubble)); yield;
+  CC.brittle = yield* each([0, 1], (i) => lab(brittleStar(9150 + i), 'Brittle star', null)); yield;
+  CC.urchin = yield* each([0, 1], (i) => lab(pencilUrchin(9160 + i), 'Pencil urchin (Cidaris)', null)); yield;
+  CC.anemone = yield* each([0, 1], (i) => lab(anemone(9170 + i), 'Sea anemone', null)); yield;
+  CC.xeno = yield* each([0, 1, 2], (i) => { const t = xeno(9180 + i, i % 3); return lab(t, 'Xenophyophore', null); }); yield;
   return CC;
 }
 export function coldCoralProviders(provide) {

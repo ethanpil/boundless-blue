@@ -5,6 +5,7 @@
 //
 // Each prop root is its own template instance: its yaw, reach and vertical stretch are solved per
 // placement so that every root tip enters the exact floor mesh.
+import { each } from './units.js';
 import { Builder, Batch, TAU, vn3, sat, sstep, lerp, rotY, presence, budgetK, CHUNK } from './core.js';
 import { MAT } from './materials.js';
 import { grassPatch, anemone } from './shapes.js';
@@ -238,8 +239,8 @@ export function* initMangrove() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(700 + i * 13 + o));
   // per drop: six adult roots, two young ones, two crusted old ones (far: three adults, a young and a crusted one)
   const RV = ['adult', 'adult', 'young', 'adult', 'crusted', 'adult', 'adult', 'young', 'crusted', 'adult'];
-  M.root = DROPS.map((d, i) => R(10, (s) => rootTpl(s, d, false, RV[((s - 700 - i * 101) / 13) % 10]), i * 101)); yield;
-  M.rootFar = DROPS.map((d, i) => R(5, (s) => rootTpl(s, d, true, ['adult', 'young', 'adult', 'crusted', 'adult'][((s - 750 - i * 103) / 13) % 5]), i * 103 + 50)); yield;
+  M.root = yield* each(DROPS, (d, i) => R(10, (s) => rootTpl(s, d, false, RV[((s - 700 - i * 101) / 13) % 10]), i * 101)); yield;
+  M.rootFar = yield* each(DROPS, (d, i) => R(5, (s) => rootTpl(s, d, true, ['adult', 'young', 'adult', 'crusted', 'adult'][((s - 750 - i * 103) / 13) % 5]), i * 103 + 50)); yield;
   M.trunk = R(6, trunkTpl); yield;
   M.drop = R(5, dropRootTpl); yield;
   M.pneu = [pneuPatch(1, 26, 0.45), pneuPatch(2, 38, 0.6), pneuPatch(3, 16, 0.3), pneuPatch(4, 30, 0.55)]; yield;

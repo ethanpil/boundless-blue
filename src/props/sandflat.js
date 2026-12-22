@@ -1,7 +1,8 @@
 // Sand flats: rippled turquoise plain with dense small life (shells, sand dollars, sea pens, stars,
 // cucumbers, conchs, grass tufts, coral rubble, shell grit, garden-eel burrow colonies), occasional
 // coral heads / rocks, and rock outcrops or big coral heads on the outside of bends to steer around.
-import { Builder, Batch, T, TAU, sat, lerp, vn3, floorSampler, presence, budgetK, bendSpots, vary, tierK, poi } from './core.js';
+import { each } from './units.js';
+import { Builder, Batch, T, TAU, sat, lerp, vn3, floorSampler, presence, budgetK, bendSpots, vary, varyG, tierK, poi } from './core.js';
 import { grassPatch } from './shapes.js';
 import { putFloor, putAt, pickW, tintFrom, spot, putBend, bendX, microDetail, microSteps, steps, clusterer } from './scatter.js';
 import { bommie } from './reef.js';
@@ -40,9 +41,9 @@ function burrows(seed, { n = 9, r = 1.4 } = {}) {
 }
 
 export function* initSandflat() {
-  T.seaPen = vary([1, 2, 3, 4, 5, 6, 7, 8].map(seaPen), 2, 51, { disp: 0.05, bend: 0.2, twist: 0.3 }); yield;
-  T.burrows = vary([1, 2, 3, 4].map((s) => burrows(s, { n: 4 + s * 3, r: 0.8 + s * 0.4 })), 2, 61, { disp: 0.05, bend: 0, twist: 0.6 }); yield;
-  T.tuft = [1, 2, 3, 4, 5, 6].map((k) => grassPatch(900 + k, { n: 4 + k, r: 0.12 + 0.03 * k, h: 0.22 + 0.05 * k, w: 0.025 + 0.003 * k, segs: 2, base: [0.1, 0.18, 0.05], mid: [0.3, 0.55, 0.15], tipc: [0.6, 0.6, 0.25], sway: 0.25 }));
+  T.seaPen = yield* varyG(yield* each([1, 2, 3, 4, 5, 6, 7, 8], seaPen), 2, 51, { disp: 0.05, bend: 0.2, twist: 0.3 }); yield;
+  T.burrows = yield* varyG([1, 2, 3, 4].map((s) => burrows(s, { n: 4 + s * 3, r: 0.8 + s * 0.4 })), 2, 61, { disp: 0.05, bend: 0, twist: 0.6 }); yield;
+  T.tuft = yield* each([1, 2, 3, 4, 5, 6], (k) => grassPatch(900 + k, { n: 4 + k, r: 0.12 + 0.03 * k, h: 0.22 + 0.05 * k, w: 0.025 + 0.003 * k, segs: 2, base: [0.1, 0.18, 0.05], mid: [0.3, 0.55, 0.15], tipc: [0.6, 0.6, 0.25], sway: 0.25 }));
 }
 
 const S = {};

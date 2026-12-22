@@ -1,6 +1,7 @@
 // Seagrass meadow: thousands of swaying blades as two instanced patch LODs (near / far), sandy gaps
 // from noise, plus shells, sea cucumbers, scallops, sand dollars, cushion stars and rocks.
-import { Builder, Batch, Inst, T, TAU, sat, sstep, lerp, vn3, floorSampler, presence, tubeClear, orient, budgetK, bendSpots, vary, tierK, LENS } from './core.js';
+import { each } from './units.js';
+import { Builder, Batch, Inst, T, TAU, sat, sstep, lerp, vn3, floorSampler, presence, tubeClear, orient, budgetK, bendSpots, vary, varyG, tierK, LENS } from './core.js';
 import { seastar } from './shapes.js';
 import { putFloor, pickW, tintFrom, spot, putBend, microDetail, microSteps, steps, clusterer, groundY } from './scatter.js';
 import { MAT } from './materials.js';
@@ -125,19 +126,19 @@ function bedPatch(seed, r) {
 export function* initSeagrass() {
   // near patches (<= 9 m from the path): narrow, long ribbons on 3-4 segments; far patches: fewer, wider blades
   const MID = [0.22, 0.46, 0.12], BASE = [0.07, 0.15, 0.05];
-  T.grassNear = [501, 503, 505].map((sd, i) => meadowPatch(sd, { n: 20 + i * 2, r: 0.6 + i * 0.05, h: 0.8 + i * 0.1, w: 0.022 + i * 0.002, segs: 3 })); yield;
-  T.grassFar = [502, 504].map((sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 1.1 + i * 0.1, h: 0.85 + i * 0.12, w: 0.04 + i * 0.005, segs: 2 })); yield;
+  T.grassNear = yield* each([501, 503, 505], (sd, i) => meadowPatch(sd, { n: 20 + i * 2, r: 0.6 + i * 0.05, h: 0.8 + i * 0.1, w: 0.022 + i * 0.002, segs: 3 })); yield;
+  T.grassFar = yield* each([502, 504], (sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 1.1 + i * 0.1, h: 0.85 + i * 0.12, w: 0.04 + i * 0.005, segs: 2 })); yield;
   // turtle grass: shorter, strap-like; eelgrass: long, very narrow ribbons
-  T.turtleNear = [601, 603, 605].map((sd, i) => meadowPatch(sd, { n: 22 + i * 2, r: 0.6, h: 0.65 + i * 0.06, w: 0.026 + i * 0.002, segs: 3, base: BASE, mid: MID, tipc: [0.36, 0.47, 0.17], epi: 0.45 })); yield;
-  T.turtleFar = [602, 604].map((sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 1.1, h: 0.68, w: 0.045, segs: 2, base: BASE, mid: MID, tipc: [0.36, 0.47, 0.17], epi: 0.45 })); yield;
-  T.eelNear = [701, 703, 705].map((sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 0.6, h: 1.05 + i * 0.12, w: 0.016 + i * 0.002, segs: 4, base: [0.06, 0.14, 0.05], mid: [0.18, 0.42, 0.14], tipc: [0.35, 0.5, 0.2], epi: 0.25, sway: 0.28 })); yield;
-  T.eelFar = [702, 704].map((sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 1.1, h: 1.15, w: 0.032, segs: 2, base: [0.06, 0.14, 0.05], mid: [0.18, 0.42, 0.14], tipc: [0.35, 0.5, 0.2], epi: 0.25, sway: 0.28 })); yield;
-  T.grassBed = [1, 2, 3, 4].map((k) => bedPatch(k, 1.5 + 0.15 * k)); yield;
-  T.conch = vary([conch(1), conch(2)], 4, 11, { disp: 0.1 }); yield;
-  T.cucumber = vary([cucumber(1), cucumber(2), cucumber(3)], 3, 21, { disp: 0.12, bend: 0.25, twist: 0.4 }); yield;
-  T.scallop = vary([scallop(1), scallop(2)], 4, 31, { disp: 0.06, bend: 0.05 }); yield;
-  T.sandDollar = vary([sandDollar(1), sandDollar(2)], 3, 41, { disp: 0.04, bend: 0.04, twist: 0 }); yield;
-  T.cushion = [5, 6, 7, 8, 9].map((s) => seastar(s, { arms: 5, fat: 0.7 + (s % 3) * 0.25, curl: 0.02 }));
+  T.turtleNear = yield* each([601, 603, 605], (sd, i) => meadowPatch(sd, { n: 22 + i * 2, r: 0.6, h: 0.65 + i * 0.06, w: 0.026 + i * 0.002, segs: 3, base: BASE, mid: MID, tipc: [0.36, 0.47, 0.17], epi: 0.45 })); yield;
+  T.turtleFar = yield* each([602, 604], (sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 1.1, h: 0.68, w: 0.045, segs: 2, base: BASE, mid: MID, tipc: [0.36, 0.47, 0.17], epi: 0.45 })); yield;
+  T.eelNear = yield* each([701, 703, 705], (sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 0.6, h: 1.05 + i * 0.12, w: 0.016 + i * 0.002, segs: 4, base: [0.06, 0.14, 0.05], mid: [0.18, 0.42, 0.14], tipc: [0.35, 0.5, 0.2], epi: 0.25, sway: 0.28 })); yield;
+  T.eelFar = yield* each([702, 704], (sd, i) => meadowPatch(sd, { n: 16 + i * 2, r: 1.1, h: 1.15, w: 0.032, segs: 2, base: [0.06, 0.14, 0.05], mid: [0.18, 0.42, 0.14], tipc: [0.35, 0.5, 0.2], epi: 0.25, sway: 0.28 })); yield;
+  T.grassBed = yield* each([1, 2, 3, 4], (k) => bedPatch(k, 1.5 + 0.15 * k)); yield;
+  T.conch = yield* varyG([conch(1), conch(2)], 4, 11, { disp: 0.1 }); yield;
+  T.cucumber = yield* varyG([cucumber(1), cucumber(2), cucumber(3)], 3, 21, { disp: 0.12, bend: 0.25, twist: 0.4 }); yield;
+  T.scallop = yield* varyG([scallop(1), scallop(2)], 4, 31, { disp: 0.06, bend: 0.05 }); yield;
+  T.sandDollar = yield* varyG([sandDollar(1), sandDollar(2)], 3, 41, { disp: 0.04, bend: 0.04, twist: 0 }); yield;
+  T.cushion = yield* each([5, 6, 7, 8, 9], (s) => seastar(s, { arms: 5, fat: 0.7 + (s % 3) * 0.25, curl: 0.02 }));
 }
 
 const S = {};

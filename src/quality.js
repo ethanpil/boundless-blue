@@ -68,10 +68,13 @@ export function tierFor(g, ua = '', touchMac = false, cores = 4) {
 
 // What earlier visits measured on this device: names say little about a phone (every iPhone is "Apple GPU"), so a device
 // that ran the low tier at full rate and full density for 45 s starts as medium next time, and one that could not keep
-// up with every saving made starts a tier lower, for good. { gpu, tier, low: true once it failed }
+// up with every saving made starts a tier lower. A device that was moved up goes back as soon as medium needs a coarse
+// picture for 20 s. Kept for 30 days, or until the viewer picks Auto (forgetMeasured).
+// { gpu, tier, up: it was moved up, low: it failed, at: when }
 const LEARN = 'boundlessBlue.measured', BELOW = { medium: 'low', high: 'medium', ultra: 'high' };
-const learned = (gpu) => { try { const L = JSON.parse(localStorage.getItem(LEARN)); return L && L.gpu === gpu && PRESETS[L.tier] ? L : null; } catch (e) { return null; } };
-const learn = (o) => { try { localStorage.setItem(LEARN, JSON.stringify(o)); } catch (e) { /* storage blocked */ } };
+const learned = (gpu) => { try { const L = JSON.parse(localStorage.getItem(LEARN)); return L && L.gpu === gpu && PRESETS[L.tier] && Date.now() - L.at < 30 * 864e5 ? L : null; } catch (e) { return null; } };
+const learn = (o) => { try { localStorage.setItem(LEARN, JSON.stringify({ ...o, at: Date.now() })); } catch (e) { /* storage blocked */ } };
+export const forgetMeasured = () => { try { localStorage.removeItem(LEARN); } catch (e) { /* storage blocked */ } };
 
 export function detectTier(renderer, requested = 'auto') {
   let t = requested;
@@ -148,7 +151,7 @@ export class AdaptiveResolution {
   // Pixel ratio at scale 1 (capped by the preset) and how far a phone may climb past it, from the screen's density.
   _dpr() {
     const dpr = window.devicePixelRatio || 1;
-    this.baseDPR = Math.min(dpr, this.phone ? 1 : this.preset.dprMax);
+    this.baseDPR = Math.min(dpr, this.phone && this.enabled ? 1 : this.preset.dprMax);
     this.scaleMax = this.phone && this.enabled && !this.saver ? Math.max(1, Math.min(dpr, 2) / this.baseDPR) : 1;
   }
   // Follow the window to a screen of another density (or a browser zoom): otherwise a window moved from a 1x to a
@@ -169,10 +172,11 @@ export class AdaptiveResolution {
   _measure(slow, room, win) {
     if (this.saver || (this.fpsCap > 0 && this.fpsCap < 50)) return;
     this.topFor = room && this.level === 0 && this.scale >= this.scaleMax - 1e-3 ? this.topFor + win : slow ? 0 : this.topFor;
-    this.floorFor = slow && this.level === this.ladder.length - 1 && this.scale <= this.resMin + 1e-3 ? this.floorFor + win : 0;
-    const gpu = gpuName(this.renderer), L = learned(gpu);
-    if (this.floorFor > 15 && BELOW[TIER]) { this.floorFor = 0; learn({ gpu, tier: BELOW[TIER], low: true }); }
-    else if (this.topFor > 45 && TIER === 'low' && !(L && L.low)) { this.topFor = 0; learn({ gpu, tier: 'medium' }); }
+    const gpu = gpuName(this.renderer), L = learned(gpu), up = !!(L && L.up && L.tier === TIER);
+    const floor = up ? this.scale < 0.8 : slow && this.level === this.ladder.length - 1 && this.scale <= this.resMin + 1e-3;
+    this.floorFor = floor ? this.floorFor + win : 0;
+    if (this.floorFor > (up ? 20 : 15) && BELOW[TIER]) { this.floorFor = 0; learn({ gpu, tier: BELOW[TIER], low: true }); }
+    else if (this.topFor > 45 && TIER === 'low' && !(L && L.low)) { this.topFor = 0; learn({ gpu, tier: 'medium', up: true }); }
   }
   get fps() { return 1000 / this.frameAvg; }
   get gpuMs() { return this.post && this.post.gpuValid ? this.post.gpuMs : 0; }

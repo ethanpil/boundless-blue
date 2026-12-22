@@ -13,6 +13,7 @@
 // Beehive diffusers are ochre and rust oxide crust riddled with dark pores. Around them: Riftia thickets
 // (splayed white tubes, red plumes that pull back as the camera passes), vent mussels and clams, patchy
 // bacterial mats, sulphide rubble and pillow lava.
+import { each } from './units.js';
 import * as THREE from 'three';
 import { Builder, Batch, T, TAU, TUBE, sat, sstep, lerp, vn3, fbm3, floorSampler, presence, tubeClear, rotY, rotZ, budgetK, bendSpots, tierK, poi } from './core.js';
 import { musselBed } from './shapes.js';
@@ -984,10 +985,10 @@ export function* initVents() {
     t.label = 'Vent mussel bed'; t.fact = 'Vent mussels carry bacteria in their gills that turn sulphide or methane into food.'; t.drape = true;
     return t;
   }); yield;
-  T.ventClams = [1, 2, 3].map((s) => clamBed(70 + s, { n: 10 + s * 5, L: 1 + s * 0.5 })); yield;
-  T.ventShells = [1, 2].map((s) => clamBed(80 + s, { n: 12 + s * 6, L: 1.4 + s * 0.4, dead: true })); yield;
-  T.mat = [0, 1, 2, 0, 1, 0].map((c, i) => bacterialMat(90 + i, { col: c })); yield;
-  T.ventRubble = [1, 2, 3].map((s) => { const b = new Builder(), rng = mulberry32(s * 31); drain(rubbleG(b, fb, rng, 5 + s * 2, 0, 0.6 + s * 0.2, 0.18 + s * 0.04)); const t = b.build(); t.label = 'Chimney rubble'; t.fact = 'Sulphide chimneys are brittle: rubble from collapsed spires piles up around every vent.'; return t; }); yield;
+  T.ventClams = yield* each([1, 2, 3], (s) => clamBed(70 + s, { n: 10 + s * 5, L: 1 + s * 0.5 })); yield;
+  T.ventShells = yield* each([1, 2], (s) => clamBed(80 + s, { n: 12 + s * 6, L: 1.4 + s * 0.4, dead: true })); yield;
+  T.mat = yield* each([0, 1, 2, 0, 1, 0], (c, i) => bacterialMat(90 + i, { col: c })); yield;
+  T.ventRubble = yield* each([1, 2, 3], (s) => { const b = new Builder(), rng = mulberry32(s * 31); drain(rubbleG(b, fb, rng, 5 + s * 2, 0, 0.6 + s * 0.2, 0.18 + s * 0.04)); const t = b.build(); t.label = 'Chimney rubble'; t.fact = 'Sulphide chimneys are brittle: rubble from collapsed spires piles up around every vent.'; return t; }); yield;
   T.ventRock = makePool('vents', 'ventRock', 5, 7); yield;
   // per-segment palettes: fresh chimneys and thickets for every vents segment
   provide('vents', 'chimney', PLAN_N, (seg, k, tier) => {

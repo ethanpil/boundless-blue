@@ -1227,6 +1227,7 @@ export function variants(tpl, n, seed, { disp = 0.08, freq = 1.6, scale = 0.22, 
 }
 // expand every template in a list into n variants each
 export const vary = (list, n, seed, opts) => list.flatMap((t, i) => variants(t, n, seed + i * 101, opts));
+export function* varyG(list, n, seed, opts) { const out = []; for (let i = 0; i < list.length; i++) { out.push(...variants(list[i], n, seed + i * 101, opts)); yield; } return out; } // (for the init generators)
 
 
 // ---------- quality tier ----------

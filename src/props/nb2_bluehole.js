@@ -5,6 +5,7 @@
 // 30-60 m, ice-age caves left galleries of stalactites under great limestone roofs, with stalagmites
 // and columns on the shelves below, mostly on the far wall so the camera sees them as it crosses.
 // Light shafts fall into the hole. POIs: 'bluehole' at the centre, 'stalactites' at each gallery.
+import { each } from './units.js';
 import { Batch, TAU, rotY, rotX, mul3, presence, budgetK, CHUNK, T, lerp } from './core.js';
 import { MAT } from './materials.js';
 import { sv, blueHoleOf } from '../biomes.js';
@@ -30,22 +31,22 @@ export const BH_ROCKS = [
 ];
 const LIMEC = [0.68, 0.64, 0.56];
 export function* initBluehole() {
-  const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(6100 + i * 31 + o));
-  B.fan = R(5, (s) => giantFan(s, { h: 1.4 + (s % 4) * 0.25, lobes: 1 + (s % 4 === 0 ? 1 : 0), cup: 0.05 + (s % 3) * 0.03 })); yield;
-  B.ear = R(5, (s) => elephantEar(s, { H: 0.8 + (s % 3) * 0.25, W: 0.8 + (s % 4) * 0.15, detail: 2 }), 1); yield;
-  B.black = [...R(3, (s) => blackCoral(s, { h: 1.0 + (s % 3) * 0.3 }), 2), ...R(3, (s) => xmasBlackCoral(s, { h: 1.2 + (s % 3) * 0.3 }), 3)]; yield;
-  B.plate = R(6, (s) => shelfPlate(s, { R: 0.6 + (s % 4) * 0.2 }), 4); yield;
-  B.enc = R(8, (s) => encrust(s, { r: 0.18 + (s % 4) * 0.06, h: 0.06 + (s % 3) * 0.03, lobes: 0.6, detail: 1, elong: 1 + (s % 3) * 0.35 }), 5); yield;
-  B.sun = R(3, (s) => sunCorals(s, { n: 8 + (s % 3) * 3 }), 6); yield;
-  B.crin = R(4, (s) => featherStar(s, { arms: 10 + (s % 3) * 3, L: 0.2 + (s % 3) * 0.05, up: 0.5 }), 7); yield;
-  B.ledge = R(5, (s) => shelf(s, { w: 2.2 + (s % 3) * 0.7, d: 1.3 + (s % 3) * 0.4, th: 0.5 + (s % 3) * 0.12, col: LIMEC }), 8); yield;
-  B.rib = R(4, (s) => ribTpl(s, s % 6), 16); yield;
-  B.cave = R(3, (s) => caveMouth(s, { W: 11 + (s % 3) * 2.5, H: 5.5 + (s % 2) * 1.5, D: 3.2 + (s % 3) * 0.6 }), 9); yield;
-  B.mites = R(6, (s) => stalactites(s, { n: 1 + (s % 6), L: 1.8 + (s % 4) * 0.7, r: 0.28 + (s % 3) * 0.08, curtain: s % 4 === 1 }), 11); yield;
-  B.mite = R(5, (s) => stalagmite(s, { H: 1.2 + (s % 4) * 0.6, r: 0.3 + (s % 3) * 0.1 }), 12); yield;
-  B.column = R(3, (s) => speleoColumn(s, { r: 0.45 + (s % 3) * 0.12 }), 13); yield;
-  B.rock = R(4, (s) => drain(rockJob(BH_ROCKS[s % BH_ROCKS.length], s)), 14); yield;
-  B.soft = R(4, (s) => softTree(s, { h: 0.6 + (s % 3) * 0.15 }), 15); yield;
+  const R = (n, f, o = 0) => each(n, (_, i) => f(6100 + i * 31 + o));
+  B.fan = yield* R(5, (s) => giantFan(s, { h: 1.4 + (s % 4) * 0.25, lobes: 1 + (s % 4 === 0 ? 1 : 0), cup: 0.05 + (s % 3) * 0.03 })); yield;
+  B.ear = yield* R(5, (s) => elephantEar(s, { H: 0.8 + (s % 3) * 0.25, W: 0.8 + (s % 4) * 0.15, detail: 2 }), 1); yield;
+  B.black = [...yield* R(3, (s) => blackCoral(s, { h: 1.0 + (s % 3) * 0.3 }), 2), ...yield* R(3, (s) => xmasBlackCoral(s, { h: 1.2 + (s % 3) * 0.3 }), 3)]; yield;
+  B.plate = yield* R(6, (s) => shelfPlate(s, { R: 0.6 + (s % 4) * 0.2 }), 4); yield;
+  B.enc = yield* R(8, (s) => encrust(s, { r: 0.18 + (s % 4) * 0.06, h: 0.06 + (s % 3) * 0.03, lobes: 0.6, detail: 1, elong: 1 + (s % 3) * 0.35 }), 5); yield;
+  B.sun = yield* R(3, (s) => sunCorals(s, { n: 8 + (s % 3) * 3 }), 6); yield;
+  B.crin = yield* R(4, (s) => featherStar(s, { arms: 10 + (s % 3) * 3, L: 0.2 + (s % 3) * 0.05, up: 0.5 }), 7); yield;
+  B.ledge = yield* R(5, (s) => shelf(s, { w: 2.2 + (s % 3) * 0.7, d: 1.3 + (s % 3) * 0.4, th: 0.5 + (s % 3) * 0.12, col: LIMEC }), 8); yield;
+  B.rib = yield* R(4, (s) => ribTpl(s, s % 6), 16); yield;
+  B.cave = yield* R(3, (s) => caveMouth(s, { W: 11 + (s % 3) * 2.5, H: 5.5 + (s % 2) * 1.5, D: 3.2 + (s % 3) * 0.6 }), 9); yield;
+  B.mites = yield* R(6, (s) => stalactites(s, { n: 1 + (s % 6), L: 1.8 + (s % 4) * 0.7, r: 0.28 + (s % 3) * 0.08, curtain: s % 4 === 1 }), 11); yield;
+  B.mite = yield* R(5, (s) => stalagmite(s, { H: 1.2 + (s % 4) * 0.6, r: 0.3 + (s % 3) * 0.1 }), 12); yield;
+  B.column = yield* R(3, (s) => speleoColumn(s, { r: 0.45 + (s % 3) * 0.12 }), 13); yield;
+  B.rock = yield* R(4, (s) => drain(rockJob(BH_ROCKS[s % BH_ROCKS.length], s)), 14); yield;
+  B.soft = yield* R(4, (s) => softTree(s, { h: 0.6 + (s % 3) * 0.15 }), 15); yield;
   lab(B.fan, 'Giant gorgonian sea fan', 'Fans at the lip catch plankton carried up the wall by the current.');
   lab(B.ear, 'Elephant ear sponge', 'A single large sponge can filter thousands of litres of water a day.');
   lab(B.black, 'Black coral', 'Black corals grow below the reach of strong light, on deep walls and under overhangs.');

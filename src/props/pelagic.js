@@ -1,5 +1,5 @@
 // Open ocean: rare rafts of drifting sargassum just beneath the surface (abyss stays empty).
-import { Builder, Batch, T, TAU, sat, orient, tubeClear, presence, rotY, budgetK, vary } from './core.js';
+import { Builder, Batch, T, TAU, sat, orient, tubeClear, presence, rotY, budgetK, vary, varyG } from './core.js';
 import { branchesInto } from './shapes.js';
 import { MAT } from './materials.js';
 import { mulberry32 } from '../noise.js';
@@ -33,7 +33,7 @@ function sargassum(seed) {
 export function* initPelagic() {
   const raw = [];
   for (let k = 1; k <= 8; k++) { raw.push(sargassum(k)); if (!(k % 3)) yield; }
-  T.sargassum = vary(raw, 2, 131, { disp: 0.1, bend: 0.1, twist: 0.6 }); yield;
+  T.sargassum = yield* varyG(raw, 2, 131, { disp: 0.1, bend: 0.1, twist: 0.6 }); yield;
   for (const t of T.sargassum) t.fact = 'Floating sargassum rafts are nurseries: young sea turtles hide and feed in them for years.';
 }
 

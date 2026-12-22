@@ -5,6 +5,7 @@
 // crowd its edges and hang beneath it, swaying and riding the swell. Between rafts drift scattered single
 // clumps; the wind herds some stretches into long parallel windrows. Rarely a piece of flotsam drifts
 // by: a log trailing gooseneck barnacles, a coconut, a lost fishing float.
+import { each } from './units.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, sat, sstep, lerp, rotY, mul3, rotX, rotZ } from './core.js';
 import { sv, sargassumCover } from '../biomes.js';
 import { pathCache, clearBox, SOFT, SOLID, put, segFor, recipe, lowK, slice, builderMesh } from './nb_common.js';
@@ -188,9 +189,9 @@ export const recipeOf = (g) => recipe(g, 'nb3sg', (g) => {
   };
 });
 export function* initSargassum(tier) {
-  S.near = [0, 1, 2, 3].map((i) => drainG(sargClump(9100 + i * 7, { R: 0.4 + i * 0.1, hang: 0.4 + i * 0.12, pal: PAL[i % PAL.length], natans: i !== 2, detail: 1, tier }))); yield;
-  S.far = [0, 1, 2].map((i) => drainG(sargClump(9200 + i * 7, { R: 0.6 + i * 0.15, hang: 0.5, pal: PAL[(i + 1) % PAL.length], detail: 0, tier }))); yield;
-  S.hang = [0, 1, 2].map((i) => drainG(sargClump(9300 + i * 7, { R: 0.3 + i * 0.08, hang: 0.8 + i * 0.3, pal: PAL[(i + 2) % PAL.length], puffs: 1, strands: 4 + i, detail: 1, tier }))); yield;
+  S.near = yield* each([0, 1, 2, 3], (i) => drainG(sargClump(9100 + i * 7, { R: 0.4 + i * 0.1, hang: 0.4 + i * 0.12, pal: PAL[i % PAL.length], natans: i !== 2, detail: 1, tier }))); yield;
+  S.far = yield* each([0, 1, 2], (i) => drainG(sargClump(9200 + i * 7, { R: 0.6 + i * 0.15, hang: 0.5, pal: PAL[(i + 1) % PAL.length], detail: 0, tier }))); yield;
+  S.hang = yield* each([0, 1, 2], (i) => drainG(sargClump(9300 + i * 7, { R: 0.3 + i * 0.08, hang: 0.8 + i * 0.3, pal: PAL[(i + 2) % PAL.length], puffs: 1, strands: 4 + i, detail: 1, tier }))); yield;
   S.flot = { log: [1, 2, 3].map(driftLog), coco: [1, 2].map(coconut), float: [1, 2, 3].map(fishFloat) }; yield;
   return S;
 }

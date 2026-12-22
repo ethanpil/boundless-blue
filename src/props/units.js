@@ -46,6 +46,12 @@ for (const k in USES) USES[k] = [...new Set([...FAR, ...USES[k]])];
 const usesOf = (zone) => USES[zone] || ALL;
 let ALL = [];
 export const unitsDone = () => { ALL = [...LIST.keys()]; }; // (once all are registered: a zone without a line gets everything)
+// list.map(f) inside an init: a pause after every item, so that one template is the longest step. (A number: that many.)
+export function* each(list, f) {
+  const L = typeof list === 'number' ? Array.from({ length: list }) : list, out = [];
+  for (let i = 0; i < L.length; i++) { out.push(f(L[i], i, L)); yield; }
+  return out;
+}
 export const ready = (zone) => usesOf(zone).every((n) => { const u = LIST.get(n); return !u || u.done; });
 // Finish the units of these zones (segments or keys), yielding the fraction done between steps.
 export function* need(zones) {
@@ -57,9 +63,11 @@ export function* need(zones) {
     }
   }
 }
-// One step of what a zone ahead still needs; true if there was one.
-export function ahead(zone) {
-  for (const n of usesOf(zone)) { const u = LIST.get(n); if (u && !u.done) { step(u, n); return true; } }
-  return false;
+// A few milliseconds of what a zone ahead still needs; true if there was something.
+export function ahead(zone, ms = 3) {
+  if (ready(zone)) return false;
+  const t0 = performance.now();
+  for (const it = need([zone]); !it.next().done && performance.now() - t0 < ms;);
+  return true;
 }
 export function drainUnits(zones) { for (const it = need(zones); !it.next().done;); }

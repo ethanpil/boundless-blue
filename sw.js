@@ -2,7 +2,7 @@
 // The page itself comes from the network when that answers within 4 s, so an update shows on the next visit; scripts
 // carry their version in the address, so a stored one is never out of date; pictures are shown from the store and
 // refreshed behind it.
-const FILES = ["dist/start.js?v=485a23fee7","dist/main.js?v=b7b17b207b","dist/worker.js?v=5528f11110"];
+const FILES = ["dist/start.js?v=485a23fee7","dist/main.js?v=7040bc0f9a","dist/worker.js?v=5528f11110"];
 const CODE = 'bb-code', MEDIA = 'bb-media', PAGE = './';
 
 self.addEventListener('install', (e) => {
@@ -22,7 +22,8 @@ async function page(req) {
   if (!saved) return net;
   return Promise.race([net.catch(() => saved), new Promise((r) => setTimeout(r, 4000, saved))]);
 }
-async function code(req) { return (await caches.match(req)) || fetch(req).then((r) => store(CODE, req, r)); }
+// (cache 'reload': the load guard in index.html repairs a bad copy)
+async function code(req) { return req.cache !== 'reload' && (await caches.match(req)) || fetch(req).then((r) => store(CODE, req, r)); }
 async function media(req, e) {
   const saved = await caches.match(req), net = fetch(req).then((r) => store(MEDIA, req, r));
   if (!saved) return net;
@@ -32,9 +33,9 @@ async function media(req, e) {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request, u = new URL(req.url), root = new URL(self.registration.scope);
-  if (req.method !== 'GET' || u.origin !== root.origin || !u.pathname.startsWith(root.pathname) || req.cache === 'reload') return;
+  if (req.method !== 'GET' || u.origin !== root.origin || !u.pathname.startsWith(root.pathname)) return;
   const f = u.pathname.slice(root.pathname.length);
   if (req.mode === 'navigate') { if (f === '' || f === 'index.html') e.respondWith(page(req)); }
   else if (f.startsWith('dist/') && u.search) e.respondWith(code(req));
-  else if (/^(textures|thumbs|icons)\//.test(f) || f === 'manifest.webmanifest') e.respondWith(media(req, e));
+  else if (/^(textures|thumbs|icons)\//.test(f) || f === 'manifest.webmanifest') { if (req.cache !== 'reload') e.respondWith(media(req, e)); }
 });

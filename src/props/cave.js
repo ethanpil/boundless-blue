@@ -1,7 +1,8 @@
 // Cenote caves: speleothems hanging from / rising to the rock, columns where floor and ceiling meet,
 // breakdown boulders, drowned trees beneath the sky openings, and soft animated light shafts.
+import { each } from './units.js';
 import * as THREE from 'three';
-import { Builder, Batch, T, TAU, sat, sstep, lerp, vn3, floorSampler, presence, tubeClear, pointsClear, placedPoints, orient, rotY, rotZ, mul3, budgetK, bendSpots, TUBE, vary, tierK, poi, ceilSampler } from './core.js';
+import { Builder, Batch, T, TAU, sat, sstep, lerp, vn3, floorSampler, presence, tubeClear, pointsClear, placedPoints, orient, rotY, rotZ, mul3, budgetK, bendSpots, TUBE, vary, varyG, tierK, poi, ceilSampler } from './core.js';
 import { branchesInto, stoneInto } from './shapes.js';
 import { putFloor, putAt, pickW, tintFrom, spot, bendX, microDetail, clusterer, groundY, hangAt, microSteps, steps } from './scatter.js';
 import { MAT } from './materials.js';
@@ -94,12 +95,12 @@ export function* initCave() {
     stalactite(1, [[1, 0, 0, 1]]), stalactite(2, [[1, 0, 0, 1], [0.55, 0.12, 0.05, 0.7], [0.35, -0.08, 0.1, 0.6]]),
     stalactite(3, [[1, 0, 0, 1.2], [0.7, -0.15, -0.05, 0.8]]),
   ]; yield;
-  T.stalactite = vary([...T.stalactite, stalactite(4, [[1, 0, 0, 0.8], [0.8, 0.1, 0, 0.7], [0.6, 0.2, 0.02, 0.6], [0.4, 0.3, 0.03, 0.5]]), stalactite(5, [[1, 0, 0, 1.5]])], 3, 7, { disp: 0.12, bend: 0.08, twist: 0.5 }); yield;
-  T.stalagmite = vary([1, 2, 3, 4, 5].map(stalagmite), 3, 17, { disp: 0.15, bend: 0.1, twist: 0.5 }); yield;
-  T.flowstone = vary([1, 2, 3].map(flowstone), 3, 27, { disp: 0.1, twist: 0.6 }); yield;
-  T.caveColumn = vary([1, 2, 3].map(column), 2, 37, { disp: 0.1, bend: 0.06, twist: 0.6 }); yield;
-  T.deadTree = vary([1, 2, 3, 4, 5, 6].map(deadTree), 2, 47, { disp: 0.05, bend: 0.15, twist: 0.4 }); yield;
-  T.deadTreeLying = T.deadTree.flatMap((t, i) => [lyingTree(t, 1.3 + (i % 3) * 0.05), lyingTree(t, 1.48 - (i % 2) * 0.04)]); yield;
+  T.stalactite = yield* varyG([...T.stalactite, stalactite(4, [[1, 0, 0, 0.8], [0.8, 0.1, 0, 0.7], [0.6, 0.2, 0.02, 0.6], [0.4, 0.3, 0.03, 0.5]]), stalactite(5, [[1, 0, 0, 1.5]])], 3, 7, { disp: 0.12, bend: 0.08, twist: 0.5 }); yield;
+  T.stalagmite = yield* varyG(yield* each([1, 2, 3, 4, 5], stalagmite), 3, 17, { disp: 0.15, bend: 0.1, twist: 0.5 }); yield;
+  T.flowstone = yield* varyG(yield* each([1, 2, 3], flowstone), 3, 27, { disp: 0.1, twist: 0.6 }); yield;
+  T.caveColumn = yield* varyG(yield* each([1, 2, 3], column), 2, 37, { disp: 0.1, bend: 0.06, twist: 0.6 }); yield;
+  T.deadTree = yield* varyG(yield* each([1, 2, 3, 4, 5, 6], deadTree), 2, 47, { disp: 0.05, bend: 0.15, twist: 0.4 }); yield;
+  T.deadTreeLying = (yield* each(T.deadTree, (t, i) => [lyingTree(t, 1.3 + (i % 3) * 0.05), lyingTree(t, 1.48 - (i % 2) * 0.04)])).flat(); yield;
   const b = new Builder(); stoneInto(b, { sx: 1.6, sy: 0.9, sz: 1.2, p: 4, rough: 0.12, seed: 5, detail: 2, col: LIME, growth: 0.05, mode: stoneKey(5) });
   b.xform(0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0, 0.4, 0); T.caveBlock = [b.build()]; yield;
   T.caveBlock[0].label = 'Breakdown block';

@@ -2,7 +2,8 @@
 // crates, cannons, cannonball piles, ballast stones, anchors, chain, timbers, bent plates, hull fragments
 // with frames, a fallen broken mast with its heel in the sand, loose yards, boilers, fallen cowl ventilators,
 // girders, tyres, bottles, gas bottles.
-import { Builder, T, TAU, vn3, rotX, rotY, rotZ, mul3, vary } from './core.js';
+import { each } from './units.js';
+import { Builder, T, TAU, vn3, rotX, rotY, rotZ, mul3, vary, varyG } from './core.js';
 import { mulberry32 } from '../noise.js';
 import { cyl, pipe, disc, ring, beam } from './wreck_geo.js';
 import { cowl as cowlPart, anchor as anchorPart, chainAlong, cannonBarrel, WIN } from './wreck_parts.js';
@@ -202,14 +203,14 @@ function gasBottles(seed) {
 
 export function* initDebris() {
   T.debris = {
-    barrel: vary([barrel(1, false), barrel(3, false)], 4, 71, { disp: 0.08, bend: 0.06, twist: 0.2 }), drum: vary([barrel(2, true), barrel(5, true)], 4, 72, { disp: 0.1, bend: 0.08 }),
-    crate: vary([1, 2, 3, 4].map((s) => crate(s, s % 2 === 0)), 2, 73, { disp: 0.03, bend: 0.05, twist: 0.1, smooth: false }),
-    cannon: vary([cannon(1), cannon(2)], 3, 74, { disp: 0.03, scale: 0.15, bend: 0.03, twist: 0 }),
-    frag: [1, 2, 5, 6].map((s) => hullFragment(s, false)), fragSteel: [3, 4, 7, 8].map((s) => hullFragment(s, true)), mast: [1, 2, 3, 4].map(mastStump), spar: [7, 12, 4].map(spar),
-    anchor: [anchorLying(1, 'admiralty'), anchorLying(2, 'admiralty'), anchorLying(3, 'stockless'), anchorLying(4, 'stockless')], chain: [1, 2, 3, 4, 5].map(chainTrail),
-    plank: [1, 2, 5, 6].map((s) => plank(s, false)), plate: [3, 4, 7, 8].map((s) => plank(s, true)),
-    shot: [1, 2, 3].map(shotPile), ballast: [1, 2, 3, 4].map(ballastPile), boiler: [1, 2, 3].map(boiler), cowl: [1, 2, 3].map(cowlFallen),
-    girder: [1, 2, 3].map(girders), tyre: [1, 2, 3].map(tyres), bottles: [1, 2].map(bottles), gas: [1, 2].map(gasBottles),
+    barrel: yield* varyG([barrel(1, false), barrel(3, false)], 4, 71, { disp: 0.08, bend: 0.06, twist: 0.2 }), drum: yield* varyG([barrel(2, true), barrel(5, true)], 4, 72, { disp: 0.1, bend: 0.08 }),
+    crate: yield* varyG([1, 2, 3, 4].map((s) => crate(s, s % 2 === 0)), 2, 73, { disp: 0.03, bend: 0.05, twist: 0.1, smooth: false }),
+    cannon: yield* varyG([cannon(1), cannon(2)], 3, 74, { disp: 0.03, scale: 0.15, bend: 0.03, twist: 0 }),
+    frag: yield* each([1, 2, 5, 6], (s) => hullFragment(s, false)), fragSteel: yield* each([3, 4, 7, 8], (s) => hullFragment(s, true)), mast: yield* each([1, 2, 3, 4], mastStump), spar: yield* each([7, 12, 4], spar),
+    anchor: [anchorLying(1, 'admiralty'), anchorLying(2, 'admiralty'), anchorLying(3, 'stockless'), anchorLying(4, 'stockless')], chain: yield* each([1, 2, 3, 4, 5], chainTrail),
+    plank: yield* each([1, 2, 5, 6], (s) => plank(s, false)), plate: yield* each([3, 4, 7, 8], (s) => plank(s, true)),
+    shot: yield* each([1, 2, 3], shotPile), ballast: yield* each([1, 2, 3, 4], ballastPile), boiler: yield* each([1, 2, 3], boiler), cowl: yield* each([1, 2, 3], cowlFallen),
+    girder: yield* each([1, 2, 3], girders), tyre: yield* each([1, 2, 3], tyres), bottles: yield* each([1, 2], bottles), gas: yield* each([1, 2], gasBottles),
   }; yield;
   const D = T.debris;
   for (const k in D) for (const t of D[k]) growthFilm(t.fx); // a faint growth film, like the hulls

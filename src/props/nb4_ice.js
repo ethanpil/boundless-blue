@@ -2,6 +2,7 @@
 // Under the ice (only where there is ice overhead: the ceiling mesh below the surface) hang brinicles, fringes of
 // icicles along the floe edges, curtains of golden-brown ice-algae strands (Melosira) and clusters of platelet ice. Far below, dropstones carry soft corals (sea strawberries),
 // sponges and sea stars; brittle stars and sea spiders roam the mud. Every hanging thing is seated in the ice.
+import { each } from './units.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, sat, sstep, lerp, rotY, rotX, rotZ, mul3 } from './core.js';
 import { MAT } from './materials.js';
 import { sv } from '../biomes.js';
@@ -156,17 +157,17 @@ export const recipeOf = (g) => recipe(g, 'nb4ie', (g) => {
   };
 });
 export function* initIce(tier) {
-  I.brin = [1.2, 2.2, 3.4].map((Lb, i) => brinicle(7100 + i, Lb)); yield;
-  I.fringe = [1.6, 2.4, 3.2].map((len, i) => icicleFringe(7150 + i, len)); yield;
-  I.strands = [0, 1, 2].map((i) => algaeStrands(7200 + i, { n: tier === 'low' ? 8 + i * 3 : 12 + i * 5, R: 0.2 + i * 0.12, Lmax: 0.9 + i * 0.8 })); yield;
-  I.plate = [0, 1].map((i) => platelets(7250 + i, { n: tier === 'low' ? 12 : 18 + i * 10, R: 0.25 + i * 0.15, H: 0.2 + i * 0.12 })); yield;
+  I.brin = yield* each([1.2, 2.2, 3.4], (Lb, i) => brinicle(7100 + i, Lb)); yield;
+  I.fringe = yield* each([1.6, 2.4, 3.2], (len, i) => icicleFringe(7150 + i, len)); yield;
+  I.strands = yield* each([0, 1, 2], (i) => algaeStrands(7200 + i, { n: tier === 'low' ? 8 + i * 3 : 12 + i * 5, R: 0.2 + i * 0.12, Lmax: 0.9 + i * 0.8 })); yield;
+  I.plate = yield* each([0, 1], (i) => platelets(7250 + i, { n: tier === 'low' ? 12 : 18 + i * 10, R: 0.25 + i * 0.15, H: 0.2 + i * 0.12 })); yield;
   I.stone = [drain(rockJob(tiered(IE_ROCKS[0], tier), 7300)), drain(rockJob(tiered(IE_ROCKS[1], tier), 7301))]; yield;
   for (const t of I.stone) warmTpl(t); yield;
-  I.soft = [0, 1, 2].map((i) => { const t = softTree(7350 + i, { h: 0.25 + i * 0.1, form: 'cauli' }); return lab(t, 'Sea strawberry (Gersemia)', 'Arctic sea strawberries are soft corals: they swell with water to feed and shrink when the current dies.'); }); yield;
-  I.sponge = [0, 1, 2, 3].map((i) => sponge(7400 + i, i)); yield;
-  I.star = [0, 1, 2].map((i) => lab(seastar(7450 + i, { arms: i === 2 ? 6 : 5, fat: 1.6 + i * 0.3, curl: 0.05, thin: 1.1 }), 'Sea star', 'Polar sea stars grow and move slowly in the cold, and can live for decades.')); yield;
-  I.brittle = [0, 1, 2, 3, 4].map((i) => brittleStar(7500 + i)); yield;
-  I.spider = [0, 1, 2].map((i) => seaSpider(7550 + i)); yield;
+  I.soft = yield* each([0, 1, 2], (i) => { const t = softTree(7350 + i, { h: 0.25 + i * 0.1, form: 'cauli' }); return lab(t, 'Sea strawberry (Gersemia)', 'Arctic sea strawberries are soft corals: they swell with water to feed and shrink when the current dies.'); }); yield;
+  I.sponge = yield* each([0, 1, 2, 3], (i) => sponge(7400 + i, i)); yield;
+  I.star = yield* each([0, 1, 2], (i) => lab(seastar(7450 + i, { arms: i === 2 ? 6 : 5, fat: 1.6 + i * 0.3, curl: 0.05, thin: 1.1 }), 'Sea star', 'Polar sea stars grow and move slowly in the cold, and can live for decades.')); yield;
+  I.brittle = yield* each([0, 1, 2, 3, 4], (i) => brittleStar(7500 + i)); yield;
+  I.spider = yield* each([0, 1, 2], (i) => seaSpider(7550 + i)); yield;
   return I;
 }
 export function iceProviders(provide) {

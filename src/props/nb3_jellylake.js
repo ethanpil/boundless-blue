@@ -6,6 +6,7 @@
 // beside the route, limestone boulders carry little gardens of algae and white anemones, and the sunlit
 // floor is carpeted with green algae (turf, cushions, streaming filaments, Halimeda, sea grapes, bubble
 // algae) with leaf litter and sunken branches. Jellyfish are creatures (director.js).
+import { each } from './units.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, sat, sstep, lerp, rotY, TUBE, LOW_GAP } from './core.js';
 import { MAT } from './materials.js';
 import { sv } from '../biomes.js';
@@ -294,23 +295,23 @@ export const recipeOf = (g) => recipe(g, 'nb3jl', (g) => {
 });
 export const JL_ROCKS = [{ r: 'boulder', litho: 'limestone', kind: 'tafoni', growth: 1, detail: 3 }, { r: 'boulder', litho: 'limestone', growth: 1, detail: 3 }, { r: 'cracked', litho: 'limestone', growth: 1 }, { r: 'eroded', litho: 'limestone', growth: 1, detail: 3 }, { r: 'ledge', litho: 'limestone', growth: 1 }, { r: 'boulder', litho: 'limestone', kind: 'shelf', growth: 1, detail: 3 }];
 export function* initJellyLake(tier) {
-  J.wall = [0, 1].map((i) => drainG(limestoneWall(8300 + i * 11, { Lw: 11 + i * 4, D: 4 + i, yN: 6, up: 2.5 + i, notch: 1.3 + i * 0.4, lip: 0.4 + i * 0.2, tier }))); yield;
-  J.rock = [0, 1, 2].map((i) => drain(rockJob(JL_ROCKS[i], 8400 + i * 13))); yield;
+  J.wall = yield* each([0, 1], (i) => drainG(limestoneWall(8300 + i * 11, { Lw: 11 + i * 4, D: 4 + i, yN: 6, up: 2.5 + i, notch: 1.3 + i * 0.4, lip: 0.4 + i * 0.2, tier }))); yield;
+  J.rock = yield* each([0, 1, 2], (i) => drain(rockJob(JL_ROCKS[i], 8400 + i * 13))); yield;
   const TP = [[L(0x2a5a18), L(0x7a9a30)], [L(0x405a16), L(0x9a9a38)], [L(0x1e4a1c), L(0x5a8a2a)], [L(0x4a5018), L(0x8a8a3a)], [L(0x2a5a2a), L(0x80b048)]];
   J.tuft = TP.flatMap((p, i) => [0, 1].map((q) => algaeTuft(8550 + i * 13 + q, { n: tier === 'low' ? 22 : 32 + q * 16, R: 0.07 + q * 0.07, h: 0.18 + i * 0.04 + q * 0.12, col: p[0], tip: p[1] }))); yield;
   J.cushion = TP.flatMap((p, i) => [0, 1].map((q) => algaeCushion(8580 + i * 11 + q, { R: 0.3 + q * 0.3 + i * 0.04, H: 0.1 + q * 0.06, n: tier === 'low' ? 70 : 110 + q * 60, col: p[0], tip: p[1] }))); yield;
-  J.turf = [0, 1, 2, 3, 4].map((i) => turfCarpet(8500 + i * 7, { R: 0.8 + i * 0.2, n: tier === 'low' ? 110 : 170 + i * 15, tall: i % 2 ? 8 : 16, col: TP[i][0], tip: TP[i][1] })); yield;
-  J.halimeda = [0, 1, 2, 3].map((i) => halimeda(8600 + i * 5)); yield;
-  J.grapes = [0, 1, 2].map((i) => seaGrapes(8700 + i * 9, { R: 0.35 + i * 0.12 })); yield;
-  J.valonia = [0, 1, 2].map((i) => valonia(8800 + i * 3)); yield;
-  J.branch = [0, 1, 2, 3].map((i) => sunkenBranch(8900 + i * 3)); yield;
-  J.litter = [0, 1, 2].map((i) => leaves(9000 + i, { n: 12 + i * 6, R: 0.35 + i * 0.15 })); yield;
-  J.floatLeaf = [0, 1].map((i) => leaves(9050 + i, { n: 10 + i * 6, R: 0.5 + i * 0.3, floating: true })); yield;
+  J.turf = yield* each([0, 1, 2, 3, 4], (i) => turfCarpet(8500 + i * 7, { R: 0.8 + i * 0.2, n: tier === 'low' ? 110 : 170 + i * 15, tall: i % 2 ? 8 : 16, col: TP[i][0], tip: TP[i][1] })); yield;
+  J.halimeda = yield* each([0, 1, 2, 3], (i) => halimeda(8600 + i * 5)); yield;
+  J.grapes = yield* each([0, 1, 2], (i) => seaGrapes(8700 + i * 9, { R: 0.35 + i * 0.12 })); yield;
+  J.valonia = yield* each([0, 1, 2], (i) => valonia(8800 + i * 3)); yield;
+  J.branch = yield* each([0, 1, 2, 3], (i) => sunkenBranch(8900 + i * 3)); yield;
+  J.litter = yield* each([0, 1, 2], (i) => leaves(9000 + i, { n: 12 + i * 6, R: 0.35 + i * 0.15 })); yield;
+  J.floatLeaf = yield* each([0, 1], (i) => leaves(9050 + i, { n: 10 + i * 6, R: 0.5 + i * 0.3, floating: true })); yield;
   const hues = [[0.86, 0.84, 0.8], [0.9, 0.82, 0.78], [0.8, 0.82, 0.8], [0.88, 0.86, 0.74]];
-  J.anem = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => drainG(lakeAnemones(9100 + i * 7, { n: 6 + i, Rp: 0.14 + i * 0.035, R0: 0.03, tier, hue: hues[i % 4] }))); yield;
-  J.rootAnem = [0, 1, 2].map((i) => drainG(lakeAnemones(9200 + i * 7, { n: 2 + (i % 2), Rp: 0.018, tier, hue: hues[i] }))); yield;
-  J.sponge = [0, 1, 2, 3].map((i) => encrust(9300 + i, { r: 0.025 + (i % 2) * 0.008, h: 0.03 + (i % 3) * 0.01, lobes: 0.5, detail: 1 })); yield;
-  J.tunic = [0, 1].map((i) => tunicates(9400 + i, { n: 3 + i, H: 0.035, R: 0.009, spread: 0.02 })); yield;
+  J.anem = yield* each([0, 1, 2, 3, 4, 5, 6, 7], (i) => drainG(lakeAnemones(9100 + i * 7, { n: 6 + i, Rp: 0.14 + i * 0.035, R0: 0.03, tier, hue: hues[i % 4] }))); yield;
+  J.rootAnem = yield* each([0, 1, 2], (i) => drainG(lakeAnemones(9200 + i * 7, { n: 2 + (i % 2), Rp: 0.018, tier, hue: hues[i] }))); yield;
+  J.sponge = yield* each([0, 1, 2, 3], (i) => encrust(9300 + i, { r: 0.025 + (i % 2) * 0.008, h: 0.03 + (i % 3) * 0.01, lobes: 0.5, detail: 1 })); yield;
+  J.tunic = yield* each([0, 1], (i) => tunicates(9400 + i, { n: 3 + i, H: 0.035, R: 0.009, spread: 0.02 })); yield;
   for (const t of J.sponge) { t.label = 'Root sponge'; t.fact = 'Sponges crust the submerged mangrove roots in reds, oranges and purples.'; t.solid = false; } yield;
   for (const t of J.tunic) { t.label = 'Sea squirts'; t.solid = false; } yield;
   return J;

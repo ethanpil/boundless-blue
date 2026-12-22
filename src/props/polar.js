@@ -1,6 +1,7 @@
 // Polar sea ice: keels of broken ice slabs and icebergs hanging from the ice ceiling, brinicles, sparse benthos
 // on the far floor. Ice uses the static material's translucent ice mode (5).
-import { Builder, Batch, T, TAU, sat, sstep, vn3, fbm3, floorSampler, presence, tubeClear, pointsClear, placedPoints, rotY, rotX, rotZ, mul3, budgetK, bendSpots, vary, tierK, poi, ceilSampler } from './core.js';
+import { each } from './units.js';
+import { Builder, Batch, T, TAU, sat, sstep, vn3, fbm3, floorSampler, presence, tubeClear, pointsClear, placedPoints, rotY, rotX, rotZ, mul3, budgetK, bendSpots, vary, varyG, tierK, poi, ceilSampler } from './core.js';
 import { putFloor, pickW, tintFrom, spot, bendX, clusterer, ceilY, hangAt, steps } from './scatter.js';
 import { MAT } from './materials.js';
 import { mulberry32 } from '../noise.js';
@@ -97,10 +98,10 @@ function brinicle(seed) {
 }
 
 export function* initPolar() {
-  T.keel = [[1, 10, 5], [2, 14, 7], [3, 8, 4], [4, 12, 9], [5, 6, 3], [6, 16, 6], [7, 11, 6], [8, 9, 5]].map(([s, L, D]) => blockKeel(s, L, D, { n: Math.round(L * 3.2) })); yield;
+  T.keel = yield* each([[1, 10, 5], [2, 14, 7], [3, 8, 4], [4, 12, 9], [5, 6, 3], [6, 16, 6], [7, 11, 6], [8, 9, 5]], ([s, L, D]) => blockKeel(s, L, D, { n: Math.round(L * 3.2) })); yield;
   T.keel.push(...[[11, 9, 5], [12, 13, 7], [13, 7, 4], [14, 15, 8], [15, 10, 6]].map(([s, L, D]) => blockKeel(s, L, D, { n: Math.round(L * 1.6), size: [1.2, 3.2], big: true })));
-  T.berg = vary([1, 2, 3, 4, 5].map(iceberg), 2, 111, { disp: 0.1, bend: 0.05, twist: 0.3 }); yield;
-  T.brinicle = vary([1, 2, 3, 4, 5, 6].map(brinicle), 2, 121, { disp: 0.15, bend: 0.2, twist: 0.6 });
+  T.berg = yield* varyG(yield* each([1, 2, 3, 4, 5], iceberg), 2, 111, { disp: 0.1, bend: 0.05, twist: 0.3 }); yield;
+  T.brinicle = yield* varyG(yield* each([1, 2, 3, 4, 5, 6], brinicle), 2, 121, { disp: 0.15, bend: 0.2, twist: 0.6 });
 }
 
 const S = {};

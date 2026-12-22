@@ -6,7 +6,8 @@
 // ruins_mon.js, ruins_gate.js on the ruins_kit.js masonry kit), fitted to the terrain, decayed, silted and
 // overgrown, so no two are alike. This module keeps the shared startup templates (column orders, drums,
 // amphorae, fragments, paving) and runs the per-chunk layout as budgeted continuation steps.
-import { Builder, Batch, T, TAU, TUBE, sat, sstep, vn3, fbm3, floorSampler, presence, pointsClear, placedPoints, rotY, rotZ, mul3, orient, budgetK, vary, tierK, poi } from './core.js';
+import { each } from './units.js';
+import { Builder, Batch, T, TAU, TUBE, sat, sstep, vn3, fbm3, floorSampler, presence, pointsClear, placedPoints, rotY, rotZ, mul3, orient, budgetK, vary, varyG, tierK, poi } from './core.js';
 import { stoneInto } from './shapes.js';
 import { statue, STATUES } from './statues.js';
 import { groundY, putFloor, pickW, tintFrom, spot, clusterer, microSteps, steps as inSteps } from './scatter.js';
@@ -272,23 +273,23 @@ export function* initRuins() {
   T.column = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].intact); yield;
   T.columnBroken = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].broken); yield;
   T.drum = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].drum); yield;
-  T.head = vary([1, 2, 3, 4, 5, 6].map(head), 2, 81, { disp: 0.04, bend: 0.04, twist: 0.1 }); yield;
+  T.head = yield* varyG(yield* each([1, 2, 3, 4, 5, 6], head), 2, 81, { disp: 0.04, bend: 0.04, twist: 0.1 }); yield;
   T.figure = [];
-  for (let i = 1; i <= STATUES; i++) { T.figure.push(statue(i)); if (!(i % 6)) yield; }
-  T.amphora = [1, 2, 3, 4, 5, 6].map(amphora); yield;
+  for (let i = 1; i <= STATUES; i++) { T.figure.push(statue(i)); yield; }
+  T.amphora = yield* each([1, 2, 3, 4, 5, 6], amphora); yield;
   T.amphoraLying = T.amphora.map(lyingAmphora); yield;
-  T.urn = [1, 2, 3].map(urn); yield;
-  T.pithos = [1, 2].map(pithos); yield;
-  T.steps = [1, 2, 3, 4].map(steps); yield;
+  T.urn = yield* each([1, 2, 3], urn); yield;
+  T.pithos = yield* each([1, 2], pithos); yield;
+  T.steps = yield* each([1, 2, 3, 4], steps); yield;
   T.pave = [slab(1, 1.1, 0.8), slab(2, 0.8, 0.8), slab(3, 1.4, 0.7), slab(4, 1.25, 0.9), slab(5, 0.95, 0.95)]; yield; // unlabelled: no overlay noise
-  T.polySlab = [1, 2, 3, 4, 5, 6].map(polySlab); yield;
-  T.kerb = [1, 2, 3].map((s) => slab(10 + s, 1.3 + s * 0.15, 0.32)); yield;
-  T.block = [1, 2].map((sd) => { const b = new Builder(); stoneInto(b, { sx: 1.2, sy: 0.7, sz: 0.9, p: 5, rough: 0.08, seed: sd, detail: 2, col: STONE, growth: GROW }); b.xform(0, I3, 0, 0.3, 0); return b.build(); }); yield;
+  T.polySlab = yield* each([1, 2, 3, 4, 5, 6], polySlab); yield;
+  T.kerb = yield* each([1, 2, 3], (s) => slab(10 + s, 1.3 + s * 0.15, 0.32)); yield;
+  T.block = yield* each([1, 2], (sd) => { const b = new Builder(); stoneInto(b, { sx: 1.2, sy: 0.7, sz: 0.9, p: 5, rough: 0.08, seed: sd, detail: 2, col: STONE, growth: GROW }); b.xform(0, I3, 0, 0.3, 0); return b.build(); }); yield;
   T.ruinsFurniture = {
-    lantern: [1, 2, 3].map((s) => furniture('lantern', s, STYLES.pagoda)),
-    stela: [1, 2, 3, 4].map((s) => furniture('stela', s * 7, STYLES.maya)),
-    orb: [1, 2].map((s) => furniture('orb', s * 5, STYLES.atlantis)),
-    horns: [1, 2].map((s) => { const B = new Bld(FLAT, s, STYLES.minoan, { tier: 'high', decay: 0, grow: 0.8, silt: 0 }); B.pier(2.4, 0.7, 0, 0, 0.9, null, B.tone(B.stone, 0.05), 0.03, 0.02); horns(B, 0, 0.9, 0, 1.0 + s * 0.15, 0); B.cap(-1, 0.6, 0, 1, 0.6, 0, 0.55); return B.finish('Horns of consecration', 'Stone "horns of consecration", probably bull horns, crowned Minoan shrines.', { support: false }); }),
+    lantern: yield* each([1, 2, 3], (s) => furniture('lantern', s, STYLES.pagoda)),
+    stela: yield* each([1, 2, 3, 4], (s) => furniture('stela', s * 7, STYLES.maya)),
+    orb: yield* each([1, 2], (s) => furniture('orb', s * 5, STYLES.atlantis)),
+    horns: yield* each([1, 2], (s) => { const B = new Bld(FLAT, s, STYLES.minoan, { tier: 'high', decay: 0, grow: 0.8, silt: 0 }); B.pier(2.4, 0.7, 0, 0, 0.9, null, B.tone(B.stone, 0.05), 0.03, 0.02); horns(B, 0, 0.9, 0, 1.0 + s * 0.15, 0); B.cap(-1, 0.6, 0, 1, 0.6, 0, 0.55); return B.finish('Horns of consecration', 'Stone "horns of consecration", probably bull horns, crowned Minoan shrines.', { support: false }); }),
   };
 }
 
