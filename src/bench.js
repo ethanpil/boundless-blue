@@ -37,7 +37,6 @@ export async function runBench(o, { fps: cap, bootMs }) {
   if (ctl) ctl.enabled = false;
   app.setTime('day'); app.setWeather('clear'); app.setSound(false); app.setCaptions(false); app.setAlerts(false, true);
   const rows = [];
-  // the test only means something on a visible page: a hidden tab gets no frames
   for (const [key, at] of ZONES) {
     el.textContent = `Speed test: ${BIOMES[key].label} (${rows.length + 1} of ${ZONES.length}). Leave this page in front.`;
     await app.jumpTo(key, null, at);
@@ -45,7 +44,11 @@ export async function runBench(o, { fps: cap, bootMs }) {
     const settle = t + SETTLE_S * 1000;
     while (performance.now() < settle) await raf();
     const dts = []; t = await raf();
-    for (const end = t + LIVE_S * 1000; t < end;) { const n = await raf(); if (!document.hidden) dts.push(n - t); t = n; }
+    let away = document.hidden;     // (no frames run in a hidden tab: the interval that spans the absence does not count)
+    const onVis = () => { away = true; };
+    document.addEventListener('visibilitychange', onVis);
+    for (let left = LIVE_S * 1000; left > 0;) { const n = await raf(); if (!away) { dts.push(n - t); left -= n - t; } away = document.hidden; t = n; }
+    document.removeEventListener('visibilitychange', onVis);
     dts.sort((a, b) => a - b);
     const mean = dts.reduce((a, b) => a + b, 0) / Math.max(1, dts.length);
     const ms = flatOut(o), i = o.renderer.info.render;

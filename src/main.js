@@ -388,7 +388,19 @@ const app = {
   setWakeLock(v) { wakeWanted = !!v; wakeError = ''; if (wakeWanted) acquireWake(true); else if (wakeLock) { wakeLock.release(); wakeLock = null; } },
   setQuality(t) { reloadWith({ quality: t === 'auto' ? null : t }); },
   // The speed test (src/bench.js): reloads with ?bench=1 and the current quality setting; done, back to the dive.
-  speedTest(on = true) { reloadWith({ bench: on ? '1' : null, seed: on ? '7' : null, biome: on ? 'reef' : null }); },
+  speedTest(on = true) {
+    const K = 'boundlessBlue.benchFrom';
+    if (on) {   // (this dive's own address, to come back to)
+      const u = new URL(app.shareUrl());
+      for (const [k, v] of qs) if (!u.searchParams.has(k) && k !== 'start' && k !== 'bench') u.searchParams.set(k, v);
+      try { sessionStorage.setItem(K, u.toString()); } catch (e) { /* storage blocked: a new dive afterwards */ }
+      reloadWith({ bench: '1', seed: '7', biome: 'reef', start: null });
+    } else {
+      let back = null;
+      try { back = sessionStorage.getItem(K); } catch (e) { /* same */ }
+      if (back) location.href = back; else reloadWith({ bench: null, seed: null, biome: null });
+    }
+  },
   // The world only: seed and starting zone (plus start, if set). Quality, wake, fps and the time/weather locks
   // are this viewer's settings and stay out of a shared link.
   shareUrl() {
@@ -474,7 +486,7 @@ addEventListener('keydown', (e) => {
   if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone (Ctrl+F, Ctrl+S, ...)
   // Space/Enter on a focused control-deck button press that button (hud.js), not the pause shortcut
-  if ((e.key === ' ' || e.key === 'Enter') && e.target && e.target.closest && e.target.closest('#deck')) return;
+  if ((e.key === ' ' || e.key === 'Enter') && e.target && e.target.closest && e.target.closest('#deck, button')) return;
   helpTimer = 4;
   const k = e.key.toLowerCase();
   if (k === 'h') app.toggleCaptions();
@@ -810,7 +822,7 @@ function frame(now) {
   if (FPS_CAP > 0 && now - lastFrame < 1000 / FPS_CAP - 1.5) return;
   // A paused dive is a still picture: redraw it twice a second once nobody has touched anything for a while, and only
   // keep the deck alive in between (it was drawn at the full rate, which kept a phone warm for a frozen view).
-  if (paused && !jumping && now - lastInput > STILL_MS && !director.look.w && !director.look.back) {
+  if (paused && !jumping && now - lastInput > STILL_MS && !looking()) {
     if (now - lastFrame < 500) { if (hud) hud.update(0); return; }
     still = true;
   } else still = false;
@@ -819,6 +831,8 @@ function frame(now) {
   tick(Math.min(timer.getDelta(), 0.1), true);
 }
 const STILL_MS = 1500;
+// the viewer's look is moving (a view left turned in 'hold' mode is still)
+const looking = () => { const L = director.look; return L.drag || !!L.back || (L.w > 0 && L.mode !== 'hold'); };
 let lastInput = 0, still = false;
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize']) addEventListener(t, () => { lastInput = performance.now(); }, { passive: true });
 document.addEventListener('visibilitychange', () => { lastInput = performance.now(); });

@@ -465,7 +465,8 @@
     /* upright phones: the zone title fills the width at the bottom, so the hint sits at the top */
     @media (max-width: 899px) and (orientation: portrait) {
       #dk-hint { left: 50%; right: auto; bottom: auto; top: calc(14px + var(--sa-t)); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; transform: translateX(-50%); text-align: center; text-wrap: balance; }
-      #caption, #note { max-width: calc(100vw - 132px); }
+      #note { max-width: calc(100vw - 132px); }
+      #caption { bottom: max(9vh, calc(72px + var(--sa-b))); }
     }
     #dk-hint kbd { font: 700 10px/1 var(--dk-mono); padding: 3px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(98, 240, 220, .55); color: var(--dk-teal); }
     #dk-fade { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: #021826; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
