@@ -200,7 +200,7 @@ const OPENING = {
   polar: { S: ['leopardSeal', 'weddellSeal'], N: ['beluga', 'narwhal'] }, iceedge: ['beluga', 'harpSeal', 'ringedSeal'],
   abyss: ['siphonophore', 'atolla', 'vampireSquid'], vents: ['siphonophore', 'chimaera'], deepplain: ['dumbo', 'chimaera'], hadal: ['snailfish'],
   brinepool: ['chimaera', 'vampireSquid'], lostcity: ['wreckfish'],
-  dolphinbay: ['spinner'], mobulas: ['mobulaPair'],
+  dolphinbay: ['spinner'], mobulas: ['mobulaPair'], parrotreef: ['napoleon', 'greenTurtle'],
 };
 // activity by time of day: diurnal fish thin out after dark, nocturnal ones only come out at night
 export const dielW = (k, night) => { const d = DIEL[k] ?? (k.startsWith('proc:') ? 'day' : null); return d === 'day' ? 1 - 0.75 * night : d === 'sun' ? Math.max(0, 1 - 2.5 * night) : d === 'night' ? night : 1; }; // ('sun': gone after dark)
@@ -1059,7 +1059,7 @@ export class Director {
     if (sp.key === 'humpback' && !lead && rng() < 0.35) { plan.calf = true; plan.n = n = 2; plan.kind = 'pod'; plan.spacing = 0.45; plan.interest = 1; }
     if (sp.key === 'spinyLobster' && rng() < 0.3) { plan.walk = 'queue'; plan.n = n = 5 + Math.floor(rng() * 8); } // migrating in single file
     if (kind === 'shoal' && !plan.sleepy && !beh.loose && sz * (n >= 20 ? 75 : 24) >= 7 && (lead || rng() < 0.55)) { kind = 'school'; plan.kind = 'school'; }
-    const eye = () => rr([-1, 0.6]);        // camera height (relative to the path)
+    const eye = () => rr(beh.eye || [-1, 0.6]);        // camera height (relative to the path)
     if (kind === 'shoal' || kind === 'hover' || kind === 'colony' || kind === 'peek' || kind === 'octo' || kind === 'rest' || kind === 'walk' || kind === 'bed') {
       // bottom life right under / beside the path: reef fish picking at the bottom, rays on the sand, octopus
       plan.l0 = latLim(side * rr([0, kind === 'rest' && sz > 1.5 ? 5 : 3.5]));

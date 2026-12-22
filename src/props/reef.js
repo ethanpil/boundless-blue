@@ -923,7 +923,7 @@ const FRAME_BANDS = [
   { d: [0.5, 4], cell: 4.2, k: 0.8, col: 2 }, { d: [4, 12], cell: 4.8, k: 1.0, col: 3 },
   { d: [12, 22], cell: 6.0, k: 1.0, col: 1, lo: true }, { d: [22, 34], cell: 7.4, k: 1.15, col: 0, lo: true },
 ];
-function spurs(x, s) { // > 0 on a spur; crests run across the valley about every 11 m, wandering
+export function spurs(x, s) { // > 0 on a spur; crests run across the valley about every 11 m, wandering
   const w = noise2(x / 30, s / 30, 913) * 6;
   return Math.sin((s + w) * TAU / 11 + noise2(x / 17, s / 9, 911) * 2.2) * 0.6 + noise2(x / 7, s / 7, 912) * 0.9;
 }

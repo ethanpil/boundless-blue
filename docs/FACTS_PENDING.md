@@ -176,3 +176,5 @@ from general knowledge; no page has been opened for any of these, so none is sho
 | `spinnerPod` | Spinner dolphins rest in shallow sandy bays by day and hunt offshore at night. | none yet |
 | `mobulaRun` | Pygmy devil rays gather in schools that can number in the thousands. | none yet |
 | `mobulaLeap` | Devil rays leap from the water and land flat with a loud slap; nobody knows for certain why. | none yet |
+| `bumphead` | Male bumphead parrotfish ram each other head-on, and the crack can be heard underwater. | none yet |
+| `ppConvict` | Convict tangs graze in swarms that overwhelm the damselfish guarding their patches of algae. | none yet |

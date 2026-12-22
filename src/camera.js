@@ -557,7 +557,7 @@ export class CameraDirector {
     this.yaw.update(yawT * lw, HEAD, dt, cr.H.v, cr.H.a, VIEW_V, VIEW_A);
     this.pitch.update(pitchT * lw, HEAD_P, dt, cr.P.v, cr.P.a, VIEW_V, VIEW_A);
     // (a macro moment has to stop the craft at a stage it found 8-18 m ahead: a quicker throttle while it runs)
-    spring(this.speedMul, speedT, mo && mo.macro ? 0.8 : 0.45, dt);
+    spring(this.speedMul, speedT, mo && (mo.macro || mo.brake) ? 0.8 : 0.45, dt);
 
     // ---- orientation: the craft (heading, pitch, bank), then the head turn and the viewer's look inside it ----
     const e = this._e;

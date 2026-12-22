@@ -13,6 +13,7 @@ import sardinerun from './sardinerun.js';
 import squidrun from './squidrun.js';
 import dolphinbay from './dolphinbay.js';
 import mobulas from './mobulas.js';
+import parrotreef from './parrotreef.js';
 
 export const SPECIES_PACKS = [blackwater, brinepool, galapagos, rockyreef, groups, events, macro];
 SPECIES_PACKS.push(bluechase);
@@ -22,3 +23,4 @@ SPECIES_PACKS.push(squidrun);
 SPECIES_PACKS.push(ctpass);
 SPECIES_PACKS.push(dolphinbay);
 SPECIES_PACKS.push(mobulas);
+SPECIES_PACKS.push(parrotreef);

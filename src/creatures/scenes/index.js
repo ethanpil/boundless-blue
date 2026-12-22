@@ -18,6 +18,7 @@ import sardinerun from './sardinerun.js';
 import squidrun from './squidrun.js';
 import dolphinbay from './dolphinbay.js';
 import mobulas from './mobulas.js';
+import parrotreef from './parrotreef.js';
 
 export const SCENES = [react, animals, macro];
 SCENES.push(bluechase);
@@ -26,8 +27,9 @@ SCENES.push(sardinerun);
 SCENES.push(squidrun);
 SCENES.push(dolphinbay);
 SCENES.push(mobulas);
+SCENES.push(parrotreef);
 
-export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, zoom: 1, kind: '' }); // (zoom: lens factor at full weight, 1 = the zone's own lens)
+export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, zoom: 1, brake: false, kind: '' }); // (zoom: lens factor at full weight, 1 = the zone's own lens; brake: the craft slows sooner, for animals that stay at one place)
 // True while a signature moment or another scene module holds (or is still easing) a camera request. Ask this, not
 // CameraDirector.moment: the director writes the winning request there only after every scene has ticked, so during
 // a tick that field shows the signature moment alone.
@@ -38,6 +40,6 @@ export function camBusy(dir, cam, min = 0.01) {
 }
 // about 2 s in and 3 s out, as the signature moments
 export function easeCam(cam, dt) {
-  cam.w += (cam.wT - cam.w) * Math.min(1, dt * (cam.wT > cam.w ? 0.55 : 0.35));
+  cam.w += (cam.wT - cam.w) * Math.min(1, dt * (cam.wT > cam.w ? (cam.brake ? 1.3 : 0.55) : 0.35));
   if (cam.w < 0.002 && cam.wT === 0) cam.w = 0;
 }

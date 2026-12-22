@@ -162,7 +162,7 @@ export class Stage {
     const sh = this.dir.sys.shape;
     if (A.end) A.end(A);
     for (const a of A.actors) a.release(sh);
-    this.cam.wT = 0; this.cam.pmax = 0.45; this.cam.alt = 0; this.act = null;
+    this.cam.wT = 0; this.cam.pmax = 0.45; this.cam.alt = 0; this.cam.brake = false; this.act = null;
     this.next = this.zt + this.rr(this.o.gap[0], this.o.gap[1]);
   }
   mark() { this.dir.pace.mark(); }

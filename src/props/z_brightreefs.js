@@ -1,11 +1,12 @@
 // The coral of the brighter reef zones: each is the Coral Reef's own layout (reef.js layoutReefKind) with its own
 // communities, colours, cover and showpieces. A colony kind's colours can be replaced per community (tints), written as
 // the corals look in air, like every reef palette: reef.js grades them for the water.
+//   parrotreef   candy-coloured branching corals packed on low spurs, anemones along the route
 //   dolphinbay   islands of small coral heads on white sand (zones/dolphinbay.js bayPatch), sand-flat life between them
-import { Batch, presence, budgetK, tierK, floorSampler, staged } from './core.js';
+import { Batch, Builder, TAU, presence, budgetK, tierK, floorSampler, staged, poi } from './core.js';
 import { MAT } from './materials.js';
-import { layoutReefKind, layoutReefMicroKind } from './reef.js';
-import { putFloor, pickW, microSteps, clusterer, steps } from './scatter.js';
+import { layoutReefKind, layoutReefMicroKind, reefTint, spurs, REEF } from './reef.js';
+import { putFloor, tintFrom, pickW, microSteps, clusterer, steps } from './scatter.js';
 import { sandSpecs } from './sandflat.js';
 import { mulberry32 } from '../noise.js';
 import { statWrap } from './nb_common.js';
@@ -41,7 +42,77 @@ function layoutBaySand(ctx) {
   return { batches: [st, sw], more };
 }
 
-const ZS = [BAY];
+// the reef's framework (knolls and pavement) takes a zone's own soft tints too, so the ground is not all one brown
+const pastel = (pal) => { const t = tintFrom(pal, 0.08), o = { knollLo: t, pave: t }; for (const f of ['branchy', 'plating', 'massive', 'mixed']) o['knoll_' + f] = t; return o; };
+
+// ---- cushions: palm-sized to bucket-sized branching corals (cauliflower corals, young staghorns), pale at the tips,
+// growing in patches of one colour all over the reef beside the route
+function cushion(seed) {
+  const b = new Builder(), rng = mulberry32(seed * 977 + 5), n = 15 + Math.floor(rng() * 7), W = 0.4 + 0.12 * rng(), H = 0.42 + 0.2 * rng(), fat = 0.8 + 0.5 * rng();
+  for (let k = 0; k < n; k++) {
+    // branches fan out from the middle over a dome (golden-angle spacing, jittered)
+    const e = Math.acos(1 - (k + 0.5) / n * 0.86), a = k * 2.39996 + rng() * 0.5, d = [Math.sin(e) * Math.cos(a), Math.cos(e), Math.sin(e) * Math.sin(a)], L = 0.86 + 0.28 * rng();
+    const p0 = [d[0] * W * 0.25, 0, d[2] * W * 0.25], p1 = [d[0] * W * L, Math.max(0.07, d[1] * H * L), d[2] * W * L];
+    b.tube([p0, p1], [0.05 * fat, 0.062 * fat], 4, (v, an, x, y, z, o) => { const q = 0.48 + 0.56 * v; o[3] = o[4] = o[5] = q; o[7] = 2; }, { tip: true });
+    // (the growing tip is pale)
+    const i = b.vc - 1; b.C[i * 3] = b.C[i * 3 + 1] = b.C[i * 3 + 2] = 1.5; b.P[i * 3] += d[0] * 0.03; b.P[i * 3 + 1] += d[1] * 0.03; b.P[i * 3 + 2] += d[2] * 0.03;
+  }
+  const t = b.build(); t.solid = false; t.label = 'Cauliflower coral'; return t;
+}
+let CUSH = null;
+const cushions = () => CUSH || (CUSH = [1, 2, 3, 4, 5, 6, 7, 8].map(cushion));
+// pal: colours; per: patches per chunk at full budget; reach: metres to the sides
+const layoutCushions = (key, seed, pal, per, reach, thr = -9) => (ctx) => {
+  if (presence(ctx, key) <= 0) return null;
+  const rng = mulberry32((ctx.s0 * 2654435761) ^ seed), fs = floorSampler(ctx), tk = tierK(ctx), C = cushions(), st = new Batch(MAT.static, 90000 * budgetK(ctx, key) * tk, 'mid');
+  const more = steps(Math.round(per * tk), 2, () => {
+    const s0 = ctx.s0 + rng() * 64, x0 = ctx.pathX(s0) + (rng() < 0.5 ? -1 : 1) * reach * Math.pow(rng(), 1.3), n = 4 + Math.floor(rng() * 7), c = pal[Math.floor(rng() * pal.length)], tpl = C[Math.floor(rng() * C.length)], R = 0.5 + 0.8 * rng(), big = 0.7 + 0.7 * rng();
+    if (rng() > ctx.weightOf(s0, key) || spurs(x0, s0) < thr) return;
+    const spec = { tpl, scale: [0.3, 0.8], follow: 0.75, embed: true, tint: reefTint([c], 0.1) };
+    for (let k = 0; k < n; k++) { const a = rng() * TAU, r = R * Math.sqrt(rng()); putFloor(ctx, fs, st, spec, x0 + Math.cos(a) * r, s0 + Math.sin(a) * r, rng, big); }
+  });
+  return { batches: [st], more };
+};
+
+// ---------------------------------------------------------------- Parrotfish Parade
+// bright pinks, lilacs, limes and blues: Pocillopora, Acropora tips and fire corals of a sunlit reef top
+const CANDY = [[1.05, 0.42, 0.62], [0.78, 0.5, 1.05], [0.62, 0.95, 0.42], [1.1, 0.8, 0.3], [0.5, 0.72, 1.1], [1.08, 0.56, 0.36], [1.0, 0.66, 0.86]];
+const candy = { stag: reefTint(CANDY, 0.16), finger: reefTint(CANDY, 0.16), lettuce: reefTint([[1.02, 0.5, 0.5], [0.72, 0.95, 0.36], [0.9, 0.6, 1.0]], 0.15), plateC: reefTint([[0.98, 0.52, 0.56], [0.66, 0.8, 1.0], [1.0, 0.8, 0.36]], 0.15),
+  ...pastel([[1.12, 0.8, 1.12], [0.9, 0.88, 1.4], [0.84, 1.16, 0.92], [1.14, 1.06, 0.82], [0.74, 1.02, 1.36]]),
+  table: reefTint([[0.9, 0.62, 0.98], [0.62, 0.92, 0.6], [1.0, 0.7, 0.5], [0.6, 0.74, 1.05]], 0.14), brain: reefTint([[0.72, 0.95, 0.4], [1.02, 0.8, 0.4], [0.95, 0.56, 0.6]], 0.14) };
+const PARROT = {
+  key: 'parrotreef', thr: -0.42, arches: false, rows: 1.0, shows: ['bommie', 'tables', 'bommie', 'fans'],
+  comms: [
+    { name: 'candy thicket', w: { stag: 6, finger: 4, elkhorn: 1.5 }, rows: 1.15, tint: [1.04, 1.0, 1.0], kn: { branchy: 3, mixed: 1 }, tints: candy },
+    { name: 'plates and lettuce', w: { plateC: 4, lettuce: 4, table: 3 }, rows: 1.1, tint: [1.04, 1.0, 0.98], kn: { plating: 3, mixed: 1 }, tints: candy },
+    { name: 'bouquet', w: { soft: 4, anem: 3, brain: 2.5, vase: 2, tubeSp: 2 }, rows: 1.1, tint: [1.04, 0.98, 1.02], kn: { mixed: 2, branchy: 1 }, tints: candy },
+  ],
+  patches: [
+    { name: 'thicket', w: { stag: 5, finger: 3 }, kn: { branchy: 4 } },
+    { name: 'heads', w: { brain: 3, boulder: 2, anem: 2.5 }, kn: { massive: 4 }, rows: 1.2 },
+    { name: 'garden', w: { soft: 4, leather: 2, anem: 3, tubeSp: 2, vase: 1.5 }, kn: { mixed: 3 } },
+    { name: 'fans', w: { fan: 4, whip: 2, soft: 3 }, kn: { mixed: 2, plating: 1 } },
+  ],
+};
+// Host anemones beside the route, a bouquet every 11-19 m, each a POI: a clownfish family moves in (director.js)
+const HOSTS = ['clownfish', 'pinkSkunkClown', 'tomatoClown', 'clarkClown'];
+const layoutHosts = (key, seed) => (ctx) => {
+  if (presence(ctx, key) <= 0) return null;
+  const rng = mulberry32((ctx.s0 * 2654435761) ^ seed), fs = floorSampler(ctx), sw = new Batch(MAT.sway, 14000 * budgetK(ctx, key), 'mid'), more = [];
+  for (let s = ctx.s0 + rng() * 9; s < ctx.s1; s += 11 + rng() * 8) more.push(() => {
+    if (rng() > ctx.weightOf(s, key)) return;
+    const side = rng() < 0.5 ? -1 : 1, x = ctx.pathX(s) + side * (1.6 + rng() * 2.6), n = 2 + Math.floor(rng() * 3);
+    let r = 0;
+    for (let k = 0; k < n; k++) {
+      const a = rng() * 6.283, d = k ? 0.35 + rng() * 0.35 : 0;
+      if (putFloor(ctx, fs, sw, REEF.anem, x + Math.cos(a) * d, s + Math.sin(a) * d, rng, 1.35)) r = Math.max(r, d + 0.3);
+    }
+    if (r) poi(ctx, 'anemone', x, fs.at(x, s) + 0.25, s, r, { clown: HOSTS[Math.floor(rng() * HOSTS.length)], cd: 4 });
+  });
+  return { batches: [sw], more };
+};
+
+const ZS = [BAY, PARROT];
 const addStaged = (terrain, name, layout, n) => staged(layout, n).forEach((p, i) => terrain.populators.push(statWrap(name + i, p)));
 export function register(terrain) {
   for (const Z of ZS) {
@@ -49,4 +120,6 @@ export function register(terrain) {
     addStaged(terrain, Z.key + 'M', (ctx) => layoutReefMicroKind(Z, ctx), 40);
   }
   addStaged(terrain, 'dolphinbayS', layoutBaySand, 48);
+  addStaged(terrain, 'parrotreefA', layoutHosts('parrotreef', 0x3b1), 12);
+  addStaged(terrain, 'parrotreefC', layoutCushions('parrotreef', 0x5e3, CANDY, 78, 9, -0.6), 48);
 }
