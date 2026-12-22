@@ -425,6 +425,41 @@ export async function turnTest(secs = 60, minSize = 0.9, clearCam = 0) {
   return stat;
 }
 
+// Lift test: how much of an animal's rise or fall is not swum. For every swimmer >= minSize within `range` of the camera and
+// in view, each step's vertical speed is compared with what its forward speed and pitch account for; the rest is the body
+// going up or down like a lift. p95 / max in m/s per species (share: part of the time above 0.25 m/s), the jumps (steps that
+// moved it over 3 cm more than its pitch does), and the least distance lens to body (m).
+export async function liftTest(secs = 60, minSize = 0.9, range = 14) {
+  const o = window.__ocean, c = o.creatures, prev = new Map(), stat = {}, step = 1 / 30;
+  for (let k0 = 0, t = 0; t < secs; t += step, k0++) {
+    o.advance(step);
+    for (const e of c.enc) {
+      if (e.done || e.baseSize < minSize || !e.elong || ['walk', 'attach', 'drift', 'rest', 'bed', 'octo'].includes(e.kind) || !e.visible || e.dist > range + 12) continue;
+      for (let i = 0; i < e.n; i++) {
+        const k = e.uid * 1000 + i, i3 = i * 3, F = e.F, P = e.P, L = e.SZ[i], x = P[i3], y = P[i3 + 1], z = e.anchorZ + P[i3 + 2], p = prev.get(k), bs = e.entry.shape;
+        const ax = c.ctx.x - x, ay = c.ctx.y - y, az = c.ctx.z - z, tq = Math.max((bs.c - bs.h) * L, Math.min((bs.c + bs.h) * L, ax * F[i3] + ay * F[i3 + 1] + az * F[i3 + 2]));
+        const d = Math.hypot(ax - F[i3] * tq, ay - F[i3 + 1] * tq, az - F[i3 + 2] * tq) - bs.r * L;
+        if (p && p.k === k0 - 1 && d < range) {
+          const hf = Math.max(Math.hypot(F[i3], F[i3 + 2]), 0.3), fw = ((x - p.x) * F[i3] + (z - p.z) * F[i3 + 2]) / hf, ex = (y - p.y) - Math.max(0, fw) * F[i3 + 1] / hf;
+          const key = e.sp.key + (e.HOLD && e.HOLD[13] > 0 ? ' (posed)' : ''), s = stat[key] || (stat[key] = { L: +e.baseSize.toFixed(1), how: {}, v: [], max: 0, jumps: 0, minD: 99, n: 0 });
+          const a = Math.abs(ex) / step; s.n++; if (s.v.length < 9000) s.v.push(a);
+          if (a > s.max) { s.max = a; s.at = [e.kind, e.route || '-', e.event ? e.event.type : '-', +d.toFixed(1), +(k0 * step).toFixed(1)].join(' '); }
+          if (Math.abs(ex) > 0.03) s.jumps++;
+          s.minD = Math.min(s.minD, d); s.how[e.kind + ':' + (e.route || '-')] = 1;
+        }
+        prev.set(k, { x, y, z, k: k0 });
+      }
+    }
+    if (k0 % 30 === 0) await yieldUI();
+  }
+  for (const k in stat) {
+    const s = stat[k], v = s.v.sort((a, b) => a - b); delete s.v;
+    s.p50 = +v[v.length >> 1].toFixed(2); s.p95 = +v[Math.floor(v.length * 0.95)].toFixed(2); s.share = +(v.filter((q) => q > 0.25).length / v.length).toFixed(3);
+    s.max = +s.max.toFixed(2); s.minD = +s.minD.toFixed(1); s.how = Object.keys(s.how).join(' ');
+  }
+  return stat;
+}
+
 // Terrain + spacing audit in one go (stores the result in window.__audit as well).
 export async function audit(secs = 60) {
   const t = await terrainTest(secs), s = await spacingTest(secs * 0.5);

@@ -432,8 +432,7 @@ export class Encounter {
     // head to tail (_orient). Small fish keep the quick direct response.
     const swimPlan = sp.plan === 'fish' || sp.plan === 'squid';
     this.smooth = swimPlan && this.elong && this.baseSize >= 0.45 && this.kind !== 'bait' && this.kind !== 'attach' && this.kind !== 'walk';
-    // big swimmers keep the lens off their body (geometry capsule), not out of a sphere of their size: a whale passing the
-    // camera sinks or rises clear of it when it must, instead of being shoved sideways (_camClear)
+    // (the biggest keep further off the lens, see _steer)
     this.camCap = this.smooth && this.kind !== 'mill' && this.baseSize >= 4;
     const turn = mot.turn || TURN[mot.mode] || TURN0;
     this.kap = turn[0]; this.flex = turn[1]; this.flexV = turn[2]; this.bankMax = turn[3];
@@ -1682,7 +1681,14 @@ export class Encounter {
       for (let j = 0; j < K; j++) {
         const i = this.rr = (this.rr + 1) % n;
         const x = P[i * 3], s = -(P[i * 3 + 2] + az);
-        const fl = sh.floorAt(x, s), ce = ceil ? Math.min(sh.ceilingAt(x, s), 0) : 0, m = this.mFloor * 0.5 + SZ[i] * 0.15;
+        let fl = sh.floorAt(x, s), ce = ceil ? Math.min(sh.ceilingAt(x, s), 0) : 0;
+        const m = this.mFloor * 0.5 + SZ[i] * 0.15;
+        if (steered) { // a big swimmer sees the slope it is swimming toward, and pitches up in time (it can only climb by swimming)
+          const V3 = i * 3, x2 = x + V[V3] * 1.6 + F[V3] * SZ[i] * 0.5, s2 = s - V[V3 + 2] * 1.6 - F[V3 + 2] * SZ[i] * 0.5;
+          const f2 = sh.floorAt(x2, s2), c2 = ceil ? Math.min(sh.ceilingAt(x2, s2), 0) : 0;
+          if (f2 > fl && f2 + m * 2 < ce) fl = f2;
+          if (c2 < ce && c2 - m * 2 > fl) ce = c2;
+        }
         FLO[i] = fl + m; CEI[i] = Math.min(ce - this.mCeil * 0.6, this.surfY);
         // low rocks and coral heads under it count as floor too (a school holding at the bottom sat inside them)
         OTP[i] = this.obs.length ? this._obsTop(x, P[i * 3 + 1], P[i * 3 + 2], this.rbU * SZ[i] + 0.05, this._obsList(x, P[i * 3 + 2])) + m : -1e4;
@@ -1825,20 +1831,23 @@ export class Encounter {
           dvx += oax; dvy += oay; dvz += oaz;
         }
       }
-      if (this.camCap) {
-        // a big swimmer sees the camera's path ahead and changes depth (and a little course) early, through its heading,
-        // aiming to keep its body 6 m + 0.15 length off the lens (passes measure 4-10 m): close, but nothing has to shove it
-        const L = SZ[i], bs = this.entry.shape, cpx = cx + sgx * tq, cpz = cz + sgz * tq;
-        let t = (cpx - px) * f0x + (py2 - py) * f0y + (cpz - pz) * f0z; t = clamp(t, (bs.c - bs.h) * L, (bs.c + bs.h) * L);
-        const bx = px + f0x * t - cpx, by = py + f0y * t - py2, bz = pz + f0z * t - cpz, bd = h3(bx, by, bz) || 1e-4;
-        const want = 6 + 0.15 * L, clr = bd - bs.r * L;
+      if (steered && i !== this.inspect) {
+        // A big swimmer sees where it and the camera are going and changes course and depth early, through its heading:
+        // the pass is judged at the moment of closest approach (up to 5 s ahead) by the lens's distance to its body. It
+        // aims to keep 6 m + 0.15 length off from 4 m up (passes measure 4-10 m), and less the smaller it is.
+        const L = SZ[i], bs = this.entry.shape, wx = V[i3] - c.vx, wz = V[i3 + 2] - c.vz, wy = V[i3 + 1], w2 = wx * wx + wy * wy + wz * wz;
+        const tc = w2 > 0.01 ? clamp(-((px - cx) * wx + (py - cy) * wy + (pz - cz) * wz) / w2, 0, 5) : 0;
+        const rx = px + wx * tc - cx, ry = py + wy * tc - cy, rz = pz + wz * tc - cz;
+        const t = clamp(-(rx * f0x + ry * f0y + rz * f0z), (bs.c - bs.h) * L, (bs.c + bs.h) * L);
+        const bx = rx + f0x * t, by = ry + f0y * t, bz = rz + f0z * t, bd = h3(bx, by, bz) || 1e-4;
+        const want = (this.camCap ? 6 + 0.15 * L : 1.8 + L * 1.1) + this.alertR, clr = bd - bs.r * L;
         if (clr < want) {
-          const push = (want - clr) / want * (2.5 + spd0 * 2) * 1.3;
-          dvx += bx / bd * push * 0.5; dvz += bz / bd * push * 0.5; dvy += (by / bd + (by >= 0 ? 0.6 : -0.6)) * push;
+          const push = (want - clr) / want * (2.5 + spd0 * 2) * 1.3 * (1 - tc * 0.12) * (1 + STL[i]), up = by + f0y * 2 >= 0 ? 0.6 : -0.6;
+          dvx += bx / bd * push * 0.5; dvz += bz / bd * push * 0.5; dvy += (by / bd + (this.camCap ? up : up * 0.4)) * push;
+          if (tc < 1 && clr < want * 0.4 && this.baseSize < 2) STL[i] = 1; // startle: a quick dart away
         }
       } else if (ed < avR && ed > 1e-4 && i !== this.inspect) {
-        // (a big animal mostly turns away: its push only sets the direction it turns to, see the sideslip below)
-        const push = (avR - ed) / avR * (2.5 + spd0 * 2) * (flock ? 1.6 : 2.4) * (1 + STL[i]) * (steered ? 0.8 : this.smooth ? 0.4 : 1);
+        const push = (avR - ed) / avR * (2.5 + spd0 * 2) * (flock ? 1.6 : 2.4) * (1 + STL[i]) * (this.smooth ? 0.4 : 1);
         dvx += ex / ed * push; dvy += ey / ed * push * 0.7; dvz += ez / ed * push;
         if (ed < avR * 0.75 && this.baseSize < 2) STL[i] = 1; // startle: a quick dart away
       }
@@ -1853,6 +1862,8 @@ export class Encounter {
       } else { // inside a wall: head back toward the path centre
         const s = -(pz + az); vx += (sh.pathX(s) - px) * 0.5 * dts; vy += (sh.pathY(s) - py) * 0.5 * dts;
       }
+      // (what the soft floor and roof ask of a big swimmer: a climb or a dive it swims)
+      if (steered && hi > lo) { if (py < lr) dvy = Math.max(dvy, Math.min(lr - py, 2) * 1.2 + 0.2); else if (py > hi) dvy = Math.min(dvy, -Math.min(py - hi, 2) * 1.2 - 0.2); }
       if (this.smooth) {
         // A big swimmer is steered like a body, not a point: its heading turns toward the wanted velocity (slot, wander,
         // camera, rocks) at its own pace, it only drives itself along that heading, and sideways motion (pushes) dies
@@ -1864,9 +1875,11 @@ export class Encounter {
         // sideways velocity and crab, the heading catching up later); a rock dodge may add a little sideways slip.
         if (kind !== 'mill') {
           const oa = OA[i3] !== 0 || OA[i3 + 1] !== 0 || OA[i3 + 2] !== 0;
-          const cs = Math.max(h3(V[i3], V[i3 + 1], V[i3 + 2]), STL[i] * this.speed), dl2 = h3(dvx, dvy, dvz) || 1, k = cs / dl2; // wanted direction, current speed
+          // wanted direction, current speed. The pitch is the one that gives the wanted climb at the way it has on: it
+          // rises and sinks by swimming up and down, never like a lift
+          const cs = Math.max(h3(V[i3], V[i3 + 1], V[i3 + 2]), STL[i] * this.speed), dh = h2(dvx, dvz), dy2 = dvy * Math.max(1, dh / Math.max(h2(V[i3], V[i3 + 2]), 0.3 * this.speed)), dl2 = h3(dvx, dy2, dvz) || 1, k = cs / dl2;
           const oh = h2(f0x, f0z) || 1, ox = f0x / oh, oz = f0z / oh;
-          this._orientFor(i, dts, dvx * k + V[i3] * 0.2, dvy * k + V[i3 + 1] * 0.2, dvz * k + V[i3 + 2] * 0.2, dt, kind);
+          this._orientFor(i, dts, dvx * k + V[i3] * 0.2, dy2 * k + V[i3 + 1] * 0.2, dvz * k + V[i3 + 2] * 0.2, dt, kind);
           const fh = h2(F[i3], F[i3 + 2]) || 1, ux = F[i3] / fh, uz = F[i3 + 2] / fh;
           // the way on turns with the body (the turn is the fins' and the body's lateral force), it is not left behind as
           // sideways drift: at 35 deg/s that alone was ~10 deg of sideslip
@@ -1880,7 +1893,14 @@ export class Encounter {
           lt *= Math.exp(-this.slip * dts);
           if (oa) { const ls = this.speed * 0.3; lt += (clamp((dvx * uz - dvz * ux) * 0.35, -ls, ls) - lt) * ka2; }
           vx = ux * fw + uz * lt; vz = uz * fw - ux * lt;
-        } else this._orientFor(i, dts, vx, vy, vz, dt, kind);
+          // Up and down it goes where the body points; anything else dies away, but for a little trim (swim bladder, fins)
+          const cv = Math.max(fw, 0) * F[i3 + 1] / fh, ls = 0.04 + 0.06 * this.speed;
+          vy = V[i3 + 1] + (cv + clamp((dvy - cv) * 0.5, -ls, ls) - V[i3 + 1]) * Math.min(1, this.slip * dts);
+        } else { // (a mill: round its ring as before, up and down by pitching too)
+          this._orientFor(i, dts, vx, vy, vz, dt, kind);
+          const fh = h2(F[i3], F[i3 + 2]) || 1, cv = Math.max(vx * F[i3] + vz * F[i3 + 2], 0) / fh * F[i3 + 1] / fh, ls = 0.04 + 0.06 * this.speed;
+          vy = V[i3 + 1] + (cv + clamp((dvy - cv) * 0.5, -ls, ls) - V[i3 + 1]) * Math.min(1, this.slip * dts);
+        }
       }
       let nx = px + vx * dt, ny = py + vy * dt, nz = pz + vz * dt;
       if (hi > lo) { if (ny < lo - 0.4) { ny = lo - 0.4; if (vy < 0) vy = 0; } if (ny > hi + 0.3) { ny = hi + 0.3; if (vy > 0) vy = 0; } }
@@ -1896,7 +1916,7 @@ export class Encounter {
       ex = nx - (cx + sgx * tq); ey = ny - cy; ez = nz - (cz + sgz * tq);
       ed = h3(ex, ey, ez);
       const hr = this.hardR + SZ[i] * 0.2;
-      if (ed < hr && !this.camCap) {
+      if (ed < hr && !steered) {
         const f = (ed > 1e-4 ? 1 / ed : 0);
         const ux = ed > 1e-4 ? ex * f : 0, uy = ed > 1e-4 ? ey * f : 1, uz = ed > 1e-4 ? ez * f : 0;
         nx = cx + sgx * tq + ux * hr; ny = cy + uy * hr; nz = cz + sgz * tq + uz * hr;
@@ -1905,7 +1925,7 @@ export class Encounter {
       }
       V[i3] = vx; V[i3 + 1] = vy; V[i3 + 2] = vz;
       P[i3] = nx; P[i3 + 1] = ny; P[i3 + 2] = nz;
-      if (this.camCap) { this._camClear(i); if (P[i3 + 1] > ctop) { P[i3 + 1] = ctop; if (V[i3 + 1] > 0) V[i3 + 1] = 0; } }
+      if (steered) { this._camClear(i, dt); if (P[i3 + 1] > ctop) { P[i3 + 1] = ctop; if (V[i3 + 1] > 0) V[i3 + 1] = 0; } }
       if (!this.smooth) this._orientFor(i, dts, vx, vy, vz, dt, kind);
       if (this.cork) { // sea lions: playful corkscrew rolls
         if (this.SPIN[i] > 0 || (this.speed > 0.5 && this.rng() < dts * 0.06)) {
@@ -2822,18 +2842,18 @@ export class Encounter {
   }
 
   // Apply the separation pass's correction (sep.js) and re-establish the hard constraints for moved animals.
-  // Big swimmer i (camCap) against the lens (this._cx, _cy, _cz): the lens stays 1.6 m off its body capsule. A breach is
-  // resolved by sinking (or rising, with the camera below) just far enough, keeping its heading and way on; a whale that
-  // the camera bubble shoved sideways crabbed past the lens. Returns the distance moved.
-  _camClear(i) {
-    const P = this.P, F = this.F, V = this.V, i3 = i * 3, L = this.SZ[i], bs = this.entry.shape;
+  // Big swimmer i against the lens (this._cx, _cy, _cz): the last resort, when its own steering (_steer) left the lens
+  // nearer than 1.6 m to its body capsule. It eases off along the shortest way, slowly at first (0.15 m/s) and faster the
+  // closer the lens is; only within 0.7 m is it moved at once. It keeps its heading and way on. (It used to be lifted or
+  // sunk by the whole overlap in one frame.) dt = 0: the 0.7 m rule only. Returns the distance moved.
+  _camClear(i, dt) {
+    const P = this.P, F = this.F, i3 = i * 3, L = this.SZ[i], bs = this.entry.shape;
     const x = P[i3], y = P[i3 + 1], z = P[i3 + 2], fx = F[i3], fy = F[i3 + 1], fz = F[i3 + 2], cx = this._cx, cy = this._cy, cz = this._cz;
     const t = clamp((cx - x) * fx + (cy - y) * fy + (cz - z) * fz, (bs.c - bs.h) * L, (bs.c + bs.h) * L);
-    const dx = cx - x - fx * t, dy = cy - y - fy * t, dz = cz - z - fz * t, R = bs.r * L + 1.6, hh = dx * dx + dz * dz;
-    if (hh + dy * dy >= R * R) return 0;
-    const mv = Math.sqrt(Math.max(0, R * R - hh)) - Math.abs(dy), sg = dy >= 0 ? -1 : 1;
-    P[i3 + 1] += sg * mv;
-    if (V[i3 + 1] * sg < 0) V[i3 + 1] = 0;
+    const dx = x + fx * t - cx, dy = y + fy * t - cy, dz = z + fz * t - cz, d = h3(dx, dy, dz), g = d - bs.r * L;
+    if (g >= 1.6 || (dt === 0 && g >= 0.7)) return 0;
+    const q = (1.6 - g) / 0.9, mv = Math.max(0.7 - g, Math.min(1.6 - g, (0.15 + 1.6 * q * q) * dt)), k = mv / (d || 1e-4);
+    P[i3] += dx * k; P[i3 + 1] += d > 1e-4 ? dy * k : mv; P[i3 + 2] += dz * k;
     return mv;
   }
   _applySep(c) {
@@ -2867,16 +2887,16 @@ export class Encounter {
       } else {
         swim = true;
         const vn = (V[i3] * dx + V[i3 + 1] * dy + V[i3 + 2] * dz) / dl;
-        // (--- react --- escorting dolphins keep their way on against small pushes: a millimetre from each fish of a
-        // school around the craft took all of it, so they stalled beside the lens while the craft left them behind)
-        if (vn < 0 && (dl > 0.02 || this.route !== 'bow')) {
+        // (big swimmers keep their way on against small pushes: a millimetre from each fish of a school around them took
+        // all of it, so escorting dolphins stalled beside the lens and a manta hung still among the reef fish)
+        if (vn < 0 && (dl > 0.02 || !this.smooth || k === 'mill')) {
           // a big swimmer slows down instead (dropping the part into the neighbour left its way on sideways: it crabbed)
           if (this.smooth && k !== 'mill') { const f = Math.max(0, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
           else { V[i3] -= dx / dl * vn; V[i3 + 1] -= dy / dl * vn; V[i3 + 2] -= dz / dl * vn; }
         }
         this._slotShift(i, dx, dy, dz);
         const ex = P[i3] - cx, ey = P[i3 + 1] - cy, ez = P[i3 + 2] - cz, ed = h3(ex, ey, ez), hr = this.hardR + this.SZ[i] * 0.2;
-        if (this.camCap) { this._cx = cx; this._cy = cy; this._cz = cz; dl += this._camClear(i); }
+        if (this.smooth && k !== 'mill') { this._cx = cx; this._cy = cy; this._cz = cz; dl += this._camClear(i, 0); }
         else if (ed < hr && ed > 1e-4) { P[i3] = cx + ex / ed * hr; P[i3 + 1] = cy + ey / ed * hr; P[i3 + 2] = cz + ez / ed * hr; dl += hr - ed; }
       }
       this.CLR[i] -= dl;

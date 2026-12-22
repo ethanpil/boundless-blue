@@ -9,6 +9,7 @@ All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepac
 - During a dive: follow an animal, stay here, go back, and choose the next stop.
 - Real surface scans (CC0) for sand, rock, coral, steel, wood and bark on every device.
 - High and ultra: temporal smoothing that stops edges and glints from crawling, sun shafts that stop at wrecks and coral heads, contact shadows, and real depth in rock and sand near the camera.
+- The start screen dives to a random zone by itself after 20 seconds, with a countdown bar. Any touch or key starts the count again; Stop ends it.
 - Installable as an app, and it works offline after a visit. Battery saver. A speed test under More > Performance details.
 
 ### Changed
@@ -16,6 +17,7 @@ All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepac
 - It starts much sooner: scenery is made only for the zones a dive comes near, and the scripts load as one built file.
 - Phones: a wider view and better framing when held upright, a visible controls button, panels that fit, and a sharper picture where the phone can manage it.
 - Corals show lobes, colony patches and brain-coral mazes at every quality level; caustics are calmer; lamps reach further and their specks are finer. The Hadal Trench is clearer, so its walls can be seen.
+- Larger animals near the camera swim up and down with their bodies; they no longer rise or sink like a lift.
 - Rarely used settings moved under Advanced. A paused dive redraws twice a second. Zone pictures were re-rendered.
 
 ### Notes

@@ -28,7 +28,7 @@ Commit the result. A workflow rebuilds it after a push to `main` if it was forgo
 
 ## Controls
 
-The page opens on a **start screen** with a picture of every zone, search by zone or animal, moods and favourites. During a dive you can follow an animal, stay in place, go back to where a jump left from, or pick the next zone. The craft steers itself. The site can be installed as an app, and visited dives work offline.
+The page opens on a **start screen** with a picture of every zone, search by zone or animal, moods and favourites. If you choose nothing for 20 seconds it dives to a random zone. During a dive you can follow an animal, stay in place, go back to where a jump left from, or pick the next zone. The craft steers itself. The site can be installed as an app, and visited dives work offline.
 
 Tap or click an animal or a named object to **identify** it: a card at the tap point gives its name, a fact and its distance. Tap or click open water or bare seabed to open the **controls**: a single bar with the current zone, what comes next, and labelled buttons for pause, next zone, zones, time, weather, sound, fullscreen and More (lamps, speed, camera, tap to identify, captions, names, alerts, wake lock, quality, share link). The **zone picker** shows a picture of every zone (`thumbs/`, made by `tools/thumbs.cjs`). It hides itself when idle. For the full **instrument cockpit** (depth gauge, compass, sonar, clock, environment readouts, dive log), turn on More > Instruments or press `G`; the choice is remembered. Everything works by touch or mouse; the keyboard shortcuts remain. With More > Tap to identify off (or `D`), every tap opens the controls. New-species alerts can be switched off under More.
 
