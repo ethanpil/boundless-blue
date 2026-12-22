@@ -6,6 +6,7 @@
 //          animal is followed and while something is happening in front of the camera
 //   event  something rare to bring about a while after arriving (Director.triggerEvent); it may find no room, and then
 //          the stop is simply a good place to be
+//   half   'N' or 'S': the hemisphere a polar stop has to be in (penguins live in the south only)
 export const TOURS = [
   { id: 'giants', label: 'Giants', sub: 'whale sharks, great whales, mantas', secs: 170, time: 'day', stops: [
     { z: 'whaleshark' }, { z: 'mobulas' }, { z: 'pelagic', event: 'sperm' }, { z: 'galapagos' }, { z: 'sardinerun', event: 'brydes', secs: 200 }, { z: 'whalefall' }, { z: 'iceedge', event: 'narwhalrise' }] },
@@ -14,7 +15,7 @@ export const TOURS = [
   { id: 'colours', label: 'Colours', sub: 'the brightest reefs of all', secs: 160, time: 'day', stops: [
     { z: 'reef' }, { z: 'ctpass' }, { z: 'butterflylagoon' }, { z: 'softcoral' }, { z: 'parrotreef' }, { z: 'anemone' }, { z: 'rockyreef' }] },
   { id: 'playful', label: 'Playful', sub: 'dolphins, sea lions, otters, penguins', secs: 160, time: 'day', stops: [
-    { z: 'dolphinbay' }, { z: 'pups' }, { z: 'otterkelp' }, { z: 'polar', event: 'penguinrush' }, { z: 'rigreef', event: 'sealions' }] },
+    { z: 'dolphinbay' }, { z: 'pups' }, { z: 'otterkelp' }, { z: 'polar', half: 'S', event: 'penguinrush' }, { z: 'rigreef', event: 'sealions' }] },
   { id: 'lost', label: 'Lost places', sub: 'wrecks, ruins, caves, rigs', secs: 180, time: 'morning', stops: [
     { z: 'wreck' }, { z: 'ruins' }, { z: 'cave' }, { z: 'sunkenforest' }, { z: 'rigreef' }, { z: 'bluehole' }] },
   { id: 'descent', label: 'Into the deep', sub: 'from sunlight to the trench', secs: 170, time: 'day', stops: [

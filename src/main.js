@@ -370,6 +370,8 @@ const app = {
     const el = renderer.domElement, dpr = renderer.getPixelRatio(), W = innerWidth, H = innerHeight;
     const top = Math.min(renderer.capabilities.maxTextureSize, tier === 'low' || tier === 'medium' ? 1920 : tier === 'high' ? 2560 : 3840);
     const pr = Math.max(dpr, Math.min(Math.max(2, dpr), top / Math.max(W, H)));
+    const px = snow.uniforms.uPx, px0 = px.value; // (point sizes are in pixels)
+    px.value *= pr / dpr;
     const shot = new Promise((done) => {
       try {
         if (pr > dpr) { renderer.setPixelRatio(pr); post.setSize(); }
@@ -378,6 +380,7 @@ const app = {
         el.toBlob(done, 'image/jpeg', 0.93); // (copies the picture before it returns)
       } catch (e) { console.error(e); done(null); }
     });
+    px.value = px0;
     if (pr > dpr) { renderer.setPixelRatio(dpr); post.setSize(); }
     post.render(time);
     return shot;
@@ -403,7 +406,7 @@ const app = {
   // Jump to a zone in place (no page reload). Returns a promise; onProgress(0..1) reports the rebuild.
   // at: the travel distance to start from (default: random). seek: { key, name } of an animal to find there: it is
   // brought into view and then followed.
-  jumpTo(key, onProgress, at, seek = null) { if (!jumping && BIOMES[key]) leave(); return jumpInPlace(key, onProgress, at, seek); },
+  jumpTo(key, onProgress, at, seek = null, half = '') { if (!jumping && BIOMES[key]) leave(); return jumpInPlace(key, onProgress, at, seek, null, half); },
   // Back to where the last jump left from (the same place: the zones ahead of it are kept too). The browser's own Back
   // button does it as well: every jump adds a history entry (leave), and hud.js answers `popstate`.
   get backTo() { const b = trail[trail.length - 1]; return b ? b.label : ''; },
@@ -493,7 +496,7 @@ const app = {
     const K = 'boundlessBlue.benchFrom';
     if (on) {   // (this dive's own address, to come back to)
       const u = new URL(app.shareUrl());
-      for (const [k, v] of qs) if (!u.searchParams.has(k) && k !== 'start' && k !== 'bench') u.searchParams.set(k, v);
+      for (const [k, v] of qs) if (!u.searchParams.has(k) && k !== 'start' && k !== 'bench' && k !== 'tour') u.searchParams.set(k, v);
       try { sessionStorage.setItem(K, u.toString()); } catch (e) { /* storage blocked: a new dive afterwards */ }
       reloadWith({ bench: '1', seed: '7', biome: 'reef', start: null });
     } else {
@@ -832,14 +835,15 @@ terrain.onBuilt = (group) => { if (ZPRE) zpreAdd(group); precompile(group); };
 
 // ---------- zone jump without reloading ----------
 let jumping = false;
-// Start the sequence in a zone. A sought polar animal lives in one hemisphere: draw again until the stretch is its own.
-function seatIn(key, at, seek) {
-  const cd = creatures && creatures.director, hemi = seek && (speciesOf(seek.key) || {}).hemi;
+// Start the sequence in a zone. A sought polar animal lives in one hemisphere, and a tour's stop may ask for one ('N' or
+// 'S'): draw again until the stretch is in it.
+function seatIn(key, at, seek, half = '') {
+  const cd = creatures && creatures.director, hemi = half || seek && (speciesOf(seek.key) || {}).hemi;
   for (let k = 0; k < 24; k++) { seq.restart(key, at); if (!hemi || !cd || cd.hemi(cd.region(at)) === hemi) break; }
   if (cd) cd.seek = seek ? { ...seek, zone: key } : null;
   if (seek && seek.night) conditions.setPhase('night');
 }
-async function jumpInPlace(key, onProgress, at, seek = null, back = null) {
+async function jumpInPlace(key, onProgress, at, seek = null, back = null, half = '') {
   if (jumping || !BIOMES[key]) return;
   jumping = true;
   try {
@@ -848,7 +852,7 @@ async function jumpInPlace(key, onProgress, at, seek = null, back = null) {
     if (creatures && creatures.reset) creatures.reset();
     if (surprises && surprises.reset) surprises.reset();
     director.reset();
-    if (back) { seq.restore(back); if (creatures) creatures.director.seek = null; } else seatIn(key, start, seek);
+    if (back) { seq.restore(back); if (creatures) creatures.director.seek = null; } else seatIn(key, start, seek, half);
     jumpDist += s - newS;            // the deck's trip distance carries on from where the jump left
     s = newS; lastSegId = -1; captionTimer = 0;
     placeCamera(0, simTime, C);

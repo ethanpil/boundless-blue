@@ -164,7 +164,7 @@ export class Hud {
 
     // the photo just taken, with what can be done with it
     this.photo = document.createElement('div');
-    this.photo.id = 'dk-photo';
+    this.photo.id = 'dk-shot';
     this.photo.setAttribute('role', 'status');
     this.photo.innerHTML = `<img alt="The photo"><div><a class="dk-fol" data-save>Save</a><button type="button" class="dk-fol" data-send>Share</button></div><button type="button" class="dk-x" data-shut aria-label="Close the photo">${icon('close')}</button>`;
     this.photo.addEventListener('click', (e) => {
@@ -252,7 +252,7 @@ export class Hud {
 
   _bind() {
     const deck = this.deck;
-    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pill, #dk-photo, #dk-pick .dk-pb'));
+    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pill, #dk-shot, #dk-pick .dk-pb'));
     // A tap on the view (not on the deck) names the animal or object under it, or, on open water, toggles the deck.
     // An open sheet is closed first either way. Pointer events cover mouse, touch and pen.
     // Drag to look: a press on the view that travels beyond the tap threshold turns the view instead (one finger or the
@@ -589,7 +589,7 @@ export class Hud {
     this._progress(0);
     this._rebuild(z.label, `${T.def.label} · stop ${i + 1} of ${T.def.stops.length}`, (p) => {
       if (stopTime(T.def, i)) a.setTime(stopTime(T.def, i));   // (under the cover)
-      return a.jumpTo(key, p);
+      return a.jumpTo(key, p, undefined, null, T.def.stops[i].half);
     }).then(() => { if (this.tour === T) this._arrive(); });
   }
   _tourTick(dt) {
