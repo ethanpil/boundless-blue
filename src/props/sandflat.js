@@ -75,6 +75,7 @@ function specs() {
   return S;
 }
 
+export { specs as sandSpecs };
 export function layoutSandflat(ctx) {
   if (presence(ctx, 'sandflat') <= 0) return null;
   const sp = specs(), rng = ctx.rng, fs = floorSampler(ctx), bk = budgetK(ctx, 'sandflat'), tk = tierK(ctx);

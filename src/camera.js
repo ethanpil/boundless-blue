@@ -136,6 +136,7 @@ export class CameraDirector {
     this.aperK = 1;
     this.tall = tallness(camera.aspect); // 1 = upright phone (setAspect)
     this.rov = { k: 1, t: 0, roll: 0, pitch: 0 }; // ROV drift (update): its clock and weight (eased out while the viewer drags)
+    this.momZoom = 1;  // a scene's own lens factor (cam.zoom in creatures/scenes), eased in and out with its gaze
     this.zoneZoom = 1; // a zone's own lens: focal-length factor, blended across zone cross-fades (main.js P.zoom)
     this.follow = 0; this.lost = 0; this.cruise = 3; // the animal the viewer follows (encounter uid; 0: none) and the craft's own pace (m/s, main.js)
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
@@ -430,7 +431,9 @@ export class CameraDirector {
     }
     this.aperK = 1 - 0.72 * mk;
     // (a zone's own lens: its small drifters are filmed with a longer one, so they fill more of the frame)
-    const f0 = this.zoneZoom === 1 ? M.fov0 : Math.atan(Math.tan(M.fov0 * Math.PI / 360) / this.zoneZoom) * 360 / Math.PI;
+    this.momZoom += ((mo && mo.zoom ? 1 + (mo.zoom - 1) * mo.w * this.curiosity * (1 - this.look.w) : 1) - this.momZoom) * Math.min(1, dt * 0.9);
+    const zz = this.zoneZoom * this.momZoom;
+    const f0 = Math.abs(zz - 1) < 1e-3 ? M.fov0 : Math.atan(Math.tan(M.fov0 * Math.PI / 360) / zz) * 360 / Math.PI;
     const fov = f0 + (M.fov - f0) * mk;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     const cp = Math.cos(cr.pitch);

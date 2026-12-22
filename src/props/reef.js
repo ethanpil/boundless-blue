@@ -672,6 +672,10 @@ const POOL_USERS = { // zone -> the shared coral pools its populators read
   whaleshark: ['brain', 'boulder', 'coralMound'],
   whalefall: ['boulder', 'coralMound'],
   ruins: ['brain'],
+  parrotreef: [...FRAME_POOLS, 'reefTower', 'reefPave', 'reefStag', 'elkhorn', 'finger', 'pillar', 'table', 'plateC', 'lettuce', 'brain', 'boulder', 'coralMound'],
+  butterflylagoon: [...FRAME_POOLS, 'reefTower', 'reefPave', 'reefStag', 'elkhorn', 'finger', 'pillar', 'table', 'plateC', 'lettuce', 'brain', 'boulder', 'coralMound'],
+  grouperpass: [...FRAME_POOLS, 'reefTower', 'reefPave', 'reefStag', 'elkhorn', 'finger', 'pillar', 'table', 'plateC', 'lettuce', 'brain', 'boulder', 'coralMound'],
+  dolphinbay: [...FRAME_POOLS, 'reefTower', 'reefPave', 'reefStag', 'elkhorn', 'finger', 'table', 'brain', 'boulder', 'coralMound'],
   ctpass: ['reefStag', 'table', 'plateC', 'brain', 'boulder', 'coralMound', 'finger'], // --- ctpass ---
 };
 function segPools() {
@@ -754,6 +758,7 @@ function specs() {
   for (const k of ['stag', 'elkhorn', 'finger', 'pillar', 'plateC', 'lettuce', 'table', 'brain', 'boulder']) { REEF[k].demo = 1; REEF[k].states = { dead: 0.045, bleach: 0.012, pale: 0.035 }; }
   for (const k of ['vase', 'tubeSp', 'barrel', 'soft', 'leather', 'fan', 'whip', 'anem']) REEF[k].demo = 1;
   REEF.table.topple = 0.06; REEF.fan.across = true;
+  for (const k in REEF) REEF[k].k = k;
   REEF.topList = [
     { w: 1.2, k: 'elkhorn' }, { w: 1.2, k: 'finger' }, { w: 0.7, k: 'pillar' }, { w: 1.4, k: 'plateC' }, { w: 1, k: 'lettuce' }, { w: 0.9, k: 'vase' },
     { w: 3, k: 'stag' }, { w: 2.6, k: 'table' }, { w: 1.4, k: 'brain' }, { w: 2.4, k: 'fan', sway: true },
@@ -789,10 +794,18 @@ function knollList(comm) {
   if (!comm._kn) comm._kn = Object.entries(comm.kn).map(([f, w]) => ({ w, k: 'knoll_' + f }));
   return comm._kn;
 }
-export function reefCommunity(ctx) {
-  const seg = ctx.segments.find((g) => g.key === 'reef');
-  if (!seg) return COMMUNITIES[6];
-  return COMMUNITIES[Math.floor(mulberry32(seg.seed ^ 0x2eef)() * COMMUNITIES.length)];
+// A zone of the reef kind: what of layoutReef differs from the Coral Reef itself. The brighter reef zones (props/
+// z_brightreefs.js) pass their own.
+//   key       the zone                       comms / patches  its communities and local patches (as the tables here)
+//   cover     (x, s, ctx) => 0..1            share of the ground the framework and coral heads take there
+//   shows     showpiece kinds                rows             density of the rows of coral heads
+//   thr       spur threshold: higher = wider sand channels    arches  false: no rock arch, no cleaning station
+const REEFZ = { key: 'reef', comms: COMMUNITIES, get patches() { return PATCHES; }, get shows() { return SHOWS; }, get thr() { return REEF_SPUR_THR; } };
+const cov = (Z, x, s, ctx) => (Z.cover ? Z.cover(x, s, ctx) : 1);
+function reefCommunity(Z, ctx) {
+  const seg = ctx.segments.find((g) => g.key === Z.key), L = Z.comms;
+  if (!seg) return L[L.length - 1];
+  return L[Math.floor(mulberry32(seg.seed ^ 0x2eef)() * L.length)];
 }
 function listFor(comm) {
   const R = specs();
@@ -811,26 +824,26 @@ const PATCHES = [
   { name: 'fans', w: { fan: 5, whip: 3, soft: 2.5, barrel: 1.5, tubeSp: 1.5 }, kn: { mixed: 2, plating: 1 } },
   { name: 'garden', w: { soft: 4, leather: 2, anem: 2, tubeSp: 2, vase: 1.5 }, kn: { mixed: 2, massive: 1 } },
 ];
-function patchAt(ctx, s) {
+function patchAt(Z, ctx, s) {
   let seg = null;
-  for (const g of ctx.segments) if (g.key === 'reef' && s >= g.start && s < g.end) { seg = g; break; }
+  for (const g of ctx.segments) if (g.key === Z.key && s >= g.start && s < g.end) { seg = g; break; }
   if (!seg) return null;
   const i = Math.floor((s - seg.start + 22 * noise2(s / 45, 0.5, 917)) / 85), r = mulberry32((seg.seed ^ Math.imul(i + 7, 0x9e3779b1)) | 0)();
-  return r < 0.2 ? null : PATCHES[Math.floor((r - 0.2) / 0.8 * PATCHES.length)];
+  return r < 0.2 ? null : Z.patches[Math.floor((r - 0.2) / 0.8 * Z.patches.length)];
 }
 const mixed = new Map();
-function listAt(ctx, comm, s) {
-  const p = patchAt(ctx, s), base = listFor(comm);
+function listAt(Z, ctx, comm, s) {
+  const p = patchAt(Z, ctx, s), base = listFor(comm);
   if (!p) return base;
-  const key = comm.name + '|' + p.name;
+  const key = Z.key + '|' + comm.name + '|' + p.name;
   let L = mixed.get(key);
   if (!L) mixed.set(key, L = base.map((e) => ({ ...e, w: e.w * (p.w[e.k] || 0.35) })));
   return L;
 }
-function knollAt(ctx, comm, s) {
-  const p = patchAt(ctx, s);
+function knollAt(Z, ctx, comm, s) {
+  const p = patchAt(Z, ctx, s);
   if (!p) return knollList(comm);
-  const key = 'kn|' + comm.name + '|' + p.name;
+  const key = 'kn|' + Z.key + '|' + comm.name + '|' + p.name;
   let L = mixed.get(key);
   if (!L) {
     const w = { ...comm.kn };
@@ -839,9 +852,11 @@ function knollAt(ctx, comm, s) {
   }
   return L;
 }
+// colours for a zone's own communities (tints): written as the corals look in air, graded for the water here
+export const reefTint = (pal, amt = 0.15) => tintFrom(RL(pal), amt);
 // colony tint through the community palette, sometimes bleached white
 function commTint(spec, comm, rng) {
-  const c = spec.tint ? spec.tint(rng) : [1, 1, 1];
+  const own = comm && comm.tints && comm.tints[spec.k], c = own ? own(rng) : spec.tint ? spec.tint(rng) : [1, 1, 1]; // (tints: a zone's own colours by colony kind)
   if (comm && comm.bleach && rng() < comm.bleach) { const k = 0.85 + rng() * 0.25, p = rng() < 0.3 ? [1.0, 0.8, 0.9] : [1, 1, 1]; return [p[0] * k, p[1] * k, p[2] * k]; }
   const m = comm ? comm.tint : [1, 1, 1];
   return [c[0] * m[0], c[1] * m[1], c[2] * m[2]];
@@ -922,34 +937,34 @@ const pathYaw = (ctx, s) => Math.atan2(-(ctx.pathX(s + 3) - ctx.pathX(s - 3)), 6
 // 120-200 m (a great overgrown bommie, a terrace of giant table corals or a sea-fan garden) on the outside
 // of the local bend, so it appears ahead and the camera curves past it (deterministic)
 const segSets = new Map();
-function reefSet(seg) {
+function reefSet(Z, seg) {
   let S = segSets.get(seg.id);
   if (S && S.seed === seg.seed) return S;
   const rng = mulberry32(seg.seed ^ 0xc1ea), len = seg.end - seg.start;
   S = { seed: seg.seed, station: seg.start + 140 + rng() * Math.max(10, len - 280), side: rng() < 0.5 ? -1 : 1, arches: [] };
-  for (let a = seg.start + 160 + rng() * 200; a < seg.end - 160; a += 300 + rng() * 400) S.arches.push({ s: a, k: (rng() * 1e9) | 0 });
+  for (let a = seg.start + 160 + rng() * 200; a < seg.end - 160; a += 300 + rng() * 400) { const k = (rng() * 1e9) | 0; if (Z.arches !== false) S.arches.push({ s: a, k }); }
   S.shows = [];
   for (let a = seg.start + 70 + rng() * 60; a < seg.end - 60; a += 120 + rng() * 80) {
     if (Math.abs(a - S.station) < 40 || S.arches.some((q) => Math.abs(a - q.s) < 30)) continue;
-    S.shows.push({ s: a, kind: SHOWS[S.shows.length % SHOWS.length], k: (rng() * 1e9) | 0 });
+    S.shows.push({ s: a, kind: Z.shows[S.shows.length % Z.shows.length], k: (rng() * 1e9) | 0 });
   }
-  if (S.shows.length > 1) { const o = Math.floor(rng() * SHOWS.length); for (const q of S.shows) q.kind = SHOWS[(SHOWS.indexOf(q.kind) + o) % SHOWS.length]; }
+  if (S.shows.length > 1) { const L = Z.shows, o = Math.floor(rng() * L.length); for (const q of S.shows) q.kind = L[(L.indexOf(q.kind) + o) % L.length]; }
   segSets.set(seg.id, S);
   if (segSets.size > 24) segSets.delete(segSets.keys().next().value);
   return S;
 }
 
 const SHOWS = ['bommie', 'tables', 'fans'];
-function showSteps(ctx, fs, st, mid, near, comm, head, q) {
+function showSteps(Z, ctx, fs, st, mid, near, comm, head, q) {
   const r2 = mulberry32(q.k), R = specs(), sh = ENV.shape;
   const side = sh && sh.pathCurv ? (sh.pathCurv(q.s) > 0 ? -1 : 1) : (r2() < 0.5 ? -1 : 1);
   const x = ctx.pathX(q.s) + side * (6.8 + r2() * 1.5), out = [];
   const tinted = (k) => ({ ...R[k], tint: (r) => commTint(R[k], comm, r), occ: 0.5, layer: 1 });
   if (q.kind === 'bommie') { // a great coral head, 3-4 m tall, overgrown on every side
-    out.push(...bommie(ctx, fs, st, mid.sw, r2, x, q.s, 1, 16, 1.1, listAt(ctx, comm, q.s), { ...head, tower: true }));
+    out.push(...bommie(ctx, fs, st, mid.sw, r2, x, q.s, 1, 16, 1.1, listAt(Z, ctx, comm, q.s), { ...head, tower: true }));
     out.push(() => { const y = fs.at(x, q.s); poi(ctx, 'giant', x, y + 1.6, q.s, 3.5, { name: 'Coral bommie' }); });
   } else if (q.kind === 'tables') { // a terrace of big table corals stepping out from a reef head
-    out.push(...bommie(ctx, fs, st, mid.sw, r2, x, q.s, 1.1, 4, 1.0, listAt(ctx, comm, q.s), head));
+    out.push(...bommie(ctx, fs, st, mid.sw, r2, x, q.s, 1.1, 4, 1.0, listAt(Z, ctx, comm, q.s), head));
     out.push(() => {
       for (let k = 0; k < 6; k++) {
         const a = r2() * TAU, rr = 2.2 + r2() * 2.8;
@@ -958,7 +973,7 @@ function showSteps(ctx, fs, st, mid, near, comm, head, q) {
       poi(ctx, 'giant', x, fs.at(x, q.s) + 1.2, q.s, 4, { name: 'Table coral terrace' });
     });
   } else { // a sea-fan garden: fans, whips and soft corals crowding a low head
-    out.push(...bommie(ctx, fs, st, mid.sw, r2, x, q.s, 1.0, 5, 1.0, listAt(ctx, comm, q.s), head));
+    out.push(...bommie(ctx, fs, st, mid.sw, r2, x, q.s, 1.0, 5, 1.0, listAt(Z, ctx, comm, q.s), head));
     out.push(() => {
       for (let k = 0; k < 9; k++) {
         const a = r2() * TAU, rr = 1.6 + r2() * 3.2, e = k < 5 ? 'fan' : k < 7 ? 'whip' : 'soft';
@@ -988,10 +1003,12 @@ export function placeArch(ctx, gnd, st, mid, rng, s, list, label = null) {
   return it;
 }
 
-export function layoutReef(ctx) {
-  const pres = presence(ctx, 'reef');
+export const layoutReef = (ctx) => layoutReefKind(REEFZ, ctx);
+export function layoutReefKind(Z, ctx) {
+  const thr = Z.thr;
+  const pres = presence(ctx, Z.key);
   if (pres <= 0) return null;
-  const R = specs(), rng = ctx.rng, fs = floorSampler(ctx), bk = budgetK(ctx, 'reef'), tk = tierK(ctx), comm = reefCommunity(ctx);
+  const R = specs(), rng = ctx.rng, fs = floorSampler(ctx), bk = budgetK(ctx, Z.key), tk = tierK(ctx), comm = reefCommunity(Z, ctx);
   const st = new Batch(MAT.static, 26000 * bk);                       // coral heads, arches, ledges
   const frame = new Batch(MAT.static, 62000 * bk, 'mid');            // reef framework knolls (56k dropped about one per chunk once a segment's knolls could come out broad)
   const ck = Math.sqrt(tk); // colonies are the reef: low tiers thin them less than other props
@@ -1000,8 +1017,8 @@ export function layoutReef(ctx) {
   const idx = Math.floor(ctx.s0 / 64), head = { mid, near, comm }, more = [];
   // set pieces anchored to the segment (each a small continuation step)
   for (const seg of ctx.segments) {
-    if (seg.key !== 'reef') continue;
-    const S = reefSet(seg);
+    if (seg.key !== Z.key) continue;
+    const S = reefSet(Z, seg);
     for (const a of S.arches) if (Math.floor((a.s + 3) / 64) === idx) {
       const arch = {}, ar2 = mulberry32(a.k + 1);
       more.push(() => { arch.it = placeArch(ctx, fs, st, mid, mulberry32(a.k), a.s, T.arch); });
@@ -1015,8 +1032,8 @@ export function layoutReef(ctx) {
         }
       });
     }
-    for (const q of S.shows) if (Math.floor(q.s / 64) === idx) more.push(...showSteps(ctx, fs, st, mid, near, comm, head, q));
-    if (Math.floor(S.station / 64) === idx) { // cleaning station: a big, busy coral head
+    for (const q of S.shows) if (Math.floor(q.s / 64) === idx) more.push(...showSteps(Z, ctx, fs, st, mid, near, comm, head, q));
+    if (Z.arches !== false && Math.floor(S.station / 64) === idx) { // cleaning station: a big, busy coral head
       const xs = ctx.pathX(S.station) + S.side * (8 + rng() * 3);
       more.push(...bommie(ctx, fs, st, mid.sw, rng, xs, S.station, 1.5, 14, 1.15, null, head), () => {
         const top = fs.at(xs, S.station);
@@ -1031,13 +1048,13 @@ export function layoutReef(ctx) {
     for (let s0 = ctx.s0 + rng() * band.cell; s0 < ctx.s1; s0 += band.cell) more.push(() => {
       for (let d = band.d[0] + rng() * band.cell * 0.5; d < band.d[1]; d += band.cell * (0.8 + 0.4 * rng())) {
         const s = s0 + (rng() - 0.5) * band.cell * 0.8, x = ctx.pathX(s) + side * d;
-        if (rng() > ctx.weightOf(s, 'reef') * rich(x, s) || spurs(x, s) < REEF_SPUR_THR) continue;
-        const spec = band.lo ? R.knollLo : R[pickW(rng, knollAt(ctx, comm, s)).k];
+        if (rng() > ctx.weightOf(s, Z.key) * rich(x, s) * cov(Z, x, s, ctx) || spurs(x, s) < thr) continue;
+        const spec = band.lo ? R.knollLo : R[pickW(rng, knollAt(Z, ctx, comm, s)).k];
         const sc = putFloor(ctx, fs, frame, { ...spec, tint: (r) => commTint(spec, comm, r) }, x, s, rng, band.k);
         if (!sc || !band.col) continue;
         // a colony or two on the knoll (more near the path)
         for (let k = 0, n = Math.round((band.col - 0.5 + rng()) * ck); k < n; k++) {
-          const e = pickW(rng, listAt(ctx, comm, s)), a = rng() * TAU, rr = sc * 2.2 * Math.sqrt(rng()), small = SMALL.has(e.k);
+          const e = pickW(rng, listAt(Z, ctx, comm, s)), a = rng() * TAU, rr = sc * 2.2 * Math.sqrt(rng()), small = SMALL.has(e.k);
           // colonies grow out of the lumpy framework: they may set into it (embed) rather than balance on a crest
           putFloor(ctx, fs, e.sway ? (small ? near.sw : mid.sw) : small ? near.st : mid.st, { ...R[e.k], tint: (r) => commTint(R[e.k], comm, r), occ: 0.55, layer: 1, embed: true }, x + Math.cos(a) * rr, s + Math.sin(a) * rr, rng, band.k * 0.9);
         }
@@ -1049,22 +1066,24 @@ export function layoutReef(ctx) {
   for (const side of [-1, 1]) for (let s0 = ctx.s0 + rng() * 4; s0 < ctx.s1; s0 += 4) more.push(() => {
     for (let d = rng() * 2; d < 8; d += 3.2 + rng() * 1.6) {
       const s = s0 + (rng() - 0.5) * 3, x = ctx.pathX(s) + side * d;
-      if (rng() > ctx.weightOf(s, 'reef') || spurs(x, s) < REEF_SPUR_THR) continue;
+      if (rng() > ctx.weightOf(s, Z.key) * cov(Z, x, s, ctx) || spurs(x, s) < thr) continue;
       putFloor(ctx, fs, frame, { ...R.pave, tint: (r) => commTint(R.pave, comm, r) }, x, s, rng);
     }
   });
   // coral banks: a few steps per coral head (its parameters are drawn now, so the draw order is fixed)
   for (const row of ROWS) for (const side of [-1, 1]) {
-    for (let s = ctx.s0 + rng() * row.step; s < ctx.s1; s += row.step * (0.75 + 0.5 * rng()) / ((comm.rows || 1) * ((patchAt(ctx, s) || {}).rows || 1))) {
-      if (rng() > ctx.weightOf(s, 'reef') * rich(ctx.pathX(s), s)) continue;
+    for (let s = ctx.s0 + rng() * row.step; s < ctx.s1; s += row.step * (0.75 + 0.5 * rng()) / ((comm.rows || 1) * (Z.rows || 1) * ((patchAt(Z, ctx, s) || {}).rows || 1))) {
+      if (rng() > ctx.weightOf(s, Z.key) * rich(ctx.pathX(s), s)) continue;
       const x = ctx.pathX(s) + side * lerp(row.d[0], row.d[1], rng()), m = row.m * (0.8 + 0.4 * rng()), n = row.n + (rng() < 0.5 ? 1 : 0);
-      more.push(...bommie(ctx, fs, st, mid.sw, rng, x, s, m, n, row.k, listAt(ctx, comm, s), head));
+      if (Z.cover && ctx.rng() > cov(Z, x, s, ctx)) continue;
+      more.push(...bommie(ctx, fs, st, mid.sw, rng, x, s, m, n, row.k, listAt(Z, ctx, comm, s), head));
     }
   }
   // coral heads on the outside of bends: seen dead ahead, the camera curves past
   for (const b of bendSpots(ctx)) {
-    if (rng() > ctx.weightOf(b.s, 'reef') * 0.85) continue;
+    if (rng() > ctx.weightOf(b.s, Z.key) * 0.85) continue;
     const x = bendX(ctx, b, headR() * 2.4, rng, 1.2);
+    if (Z.cover && cov(Z, x, b.s, ctx) < 0.3) continue;
     more.push(...bommie(ctx, fs, st, mid.sw, rng, x, b.s, 1.25, 10, 1.1, null, head));
   }
   // an overhanging ledge now and then (lobsters and sweepers shelter beneath)
@@ -1096,17 +1115,18 @@ export function placeLedge(ctx, gnd, st, rng, list) {
 }
 
 // second layout chain: floor micro detail + small life (incl. under the camera), drawn near only
-export function layoutReefMicro(ctx) {
-  if (presence(ctx, 'reef') <= 0) return null;
-  const R = specs(), rng = mulberry32((ctx.s0 * 2654435761) ^ 0x51f), fs = floorSampler(ctx), bk = budgetK(ctx, 'reef'), tk = tierK(ctx);
+export const layoutReefMicro = (ctx) => layoutReefMicroKind(REEFZ, ctx);
+export function layoutReefMicroKind(Z, ctx) {
+  if (presence(ctx, Z.key) <= 0) return null;
+  const R = specs(), rng = mulberry32((ctx.s0 * 2654435761) ^ 0x51f), fs = floorSampler(ctx), bk = budgetK(ctx, Z.key), tk = tierK(ctx);
   const st = new Batch(MAT.static, 24000 * bk * tk, 'near'), sw = new Batch(MAT.sway, 8000 * bk * tk, 'near');
-  const more = microSteps(ctx, fs, st, rng, 'reef', R.micro, 130, 26, 26);
+  const more = microSteps(ctx, fs, st, rng, Z.key, R.micro, 130, 26, 26);
   // small life everywhere, also under the camera
   const nextP = clusterer(ctx, rng, 0, 14, 1);
   more.push(...steps(Math.round(90 * tk), 23, () => {
     const p = nextP();
-    if (!p || rng() > ctx.weightOf(p.s, 'reef') * 0.8) return;
-    const e = pickW(rng, R.smallList);
+    if (!p || rng() > ctx.weightOf(p.s, Z.key) * 0.8) return;
+    const e = pickW(rng, Z.small || R.smallList);
     putFloor(ctx, fs, e.sway ? sw : st, R[e.k], p.x, p.s, rng, 0.8);
   }));
   return { batches: [st, sw], more };

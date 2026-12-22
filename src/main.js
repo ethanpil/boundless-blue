@@ -131,6 +131,7 @@ post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, s
 window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
+const ONE3 = [1, 1, 1];
 const P = { sigma: [0, 0, 0], lightSigma: [0, 0, 0], deep: [0, 0, 0], up: [0, 0, 0], sun: 0, caustic: 0, shafts: 0, ambient: 0, glow: 0, snow: 0, cave: 0, tempC: 0, cruise: 1, zoom: 1 };
 function blendParams(s) {
   for (const k of ['sigma', 'lightSigma', 'deep', 'up']) P[k].fill(0);
@@ -171,7 +172,7 @@ function rebase(globalZ) {
 // ---------- camera ----------
 // Metres into its zone's start at which a dive opens, where the first set piece lies further off: it is then 25-40 m
 // ahead in the first picture. (The set pieces are placed from camStart, the sequence's own start.)
-const OPEN_AT = { whalefall: 46, wreck: 24, bluehole: 45, coldcoral: 25, brinepool: 20, ctpass: 32, rockyreef: 28, rigreef: 12, galapagos: 8, hadal: 12, lostcity: 44 };
+const OPEN_AT = { whalefall: 46, wreck: 24, bluehole: 45, coldcoral: 25, brinepool: 20, ctpass: 32, rockyreef: 28, rigreef: 12, galapagos: 8, hadal: 12, lostcity: 44, dolphinbay: 8 };
 const openAt = (key) => (BENCH ? 0 : OPEN_AT[key] || 0);
 let s = START_S + (num('start') ?? openAt(START_KEY)), sBegan = s;
 let jumpDist = 0;   // travel offset added by in-place zone jumps (s restarts elsewhere), for the trip distance
@@ -639,7 +640,7 @@ function updateEnvironment(C) {
   U.uCamPos.value.copy(camera.position);
   { // approximate lit seabed colour for the surface's mirror reflection
     let r = 0, g = 0, b = 0;
-    for (const e of seq.weights(s)) { const c = BIOMES[e.key].sand; r += c[0] * e.w; g += c[1] * e.w; b += c[2] * e.w; }
+    for (const e of seq.weights(s)) { const c = BIOMES[e.key].sand, m = BIOMES[e.key].mirror || ONE3; r += c[0] * m[0] * e.w; g += c[1] * m[1] * e.w; b += c[2] * m[2] * e.w; } // (mirror: a zone's own tint of it; bright sand mirrored grey)
     const l = p.sun * C.sunMul * 0.9, ls = U.uLightSigma.value;
     U.uFloorCol.value.setRGB(r * l * Math.exp(-ls.x * depth * 2), g * l * Math.exp(-ls.y * depth * 2), b * l * Math.exp(-ls.z * depth * 2));
   }
