@@ -1233,6 +1233,8 @@ export function* varyG(list, n, seed, opts) { const out = []; for (let i = 0; i 
 // ---------- quality tier ----------
 // near/mid densities scale down on low-tier GPUs
 export const tierK = (ctx) => (ctx.tier === 'low' ? 0.6 : 1);
+// ... and of the coral itself: denser reefs on the stronger tiers
+export const reefK = (ctx) => ({ low: 0.6, medium: 1, high: 1.25, ultra: 1.45 })[ctx.tier] ?? 1;
 // guarded point-of-interest registration (creatures gather, the camera director looks)
 export function poi(ctx, type, x, y, s, r = 5, data = null) { if (ctx.addPOI) ctx.addPOI(type, x, y, s, r, data); }
 

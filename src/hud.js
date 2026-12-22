@@ -34,7 +34,7 @@ const MARKS = [10, 25, 50, 75, 100, 150, 200, 250]; // sizes of the collection w
 const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const LAMP_NEXT = { auto: 'on', on: 'off', off: 'auto' };
 // More-sheet switches (data-tog) and the app getter each one shows (inst and pin are the deck's own)
-const TOG_STATE = { labels: 'labelsOn', captions: 'captionsOn', alerts: 'alertsOn', sound: 'soundOn', wake: 'wakeLock', stats: 'statsOn', identify: 'identifyOn', start: 'startOn', saver: 'saver' };
+const TOG_STATE = { labels: 'labelsOn', captions: 'captionsOn', alerts: 'alertsOn', sound: 'soundOn', wake: 'wakeLock', stats: 'statsOn', identify: 'identifyOn', start: 'startOn', saver: 'saver', fast: 'fast' };
 const MODE_KEY = 'ocean.deck.mode';   // 'instruments' or 'simple' (the default)
 
 const store = {
@@ -515,6 +515,7 @@ export class Hud {
     else if (k === 'wake') a.setWakeLock(!a.wakeLock);
     else if (k === 'sound') a.setSound(!a.soundOn);
     else if (k === 'saver') a.setSaver(!a.saver);
+    else if (k === 'fast') a.setFast(!a.fast);
     else if (k === 'start') a.setStart(!a.startOn);
     else if (k === 'identify') { a.setIdentify(!a.identifyOn); if (!a.identifyOn) this._dismissTag(); }
     else if (k === 'alerts') {

@@ -499,7 +499,7 @@ export class Terrain {
       try {
         const r = pop(ctx);
         if (r && r.object) {
-          if (this.shadows) r.object.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = !o.userData.noCast; o.receiveShadow = true; } });
+          if (this.shadows) r.object.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = !o.userData.noCast && !(this.tier === 'medium' && (o.userData.lod === 'near' || /sway/.test(o.material.customProgramCacheKey()))); o.receiveShadow = true; } });
           r.object.traverse((o) => {
             if (o.userData.lod === 'near') chunk.lodNear.push(o);
             else if (o.userData.lod === 'mid') chunk.lodMid.push(o);
@@ -509,6 +509,7 @@ export class Terrain {
         }
       } catch (e) { console.error('populator failed', e); }
     }
+    if (this.soft) { yield* this.soft.patches(chunk); if (this.chunks.get(idx) !== chunk) return; } // (low: softshadow.js)
     if (this.onBuilt) this.onBuilt(chunk.group);
   }
 

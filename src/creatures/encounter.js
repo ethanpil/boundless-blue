@@ -259,7 +259,7 @@ export class Encounter {
     mesh.renderOrder = sp.translucent ? 3 : 1;
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     mesh.name = 'creature:' + sp.key;
-    mesh.castShadow = !!sys.env?.shadows && !sp.translucent;
+    mesh.castShadow = !!sys.env?.shadows && !sp.translucent && !(sys.env.tier === 'medium' && this.baseSize < 0.3); // (medium: a light shadow pass)
     this.mesh = mesh;
     sys.world.add(mesh);
 

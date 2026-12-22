@@ -8,23 +8,24 @@ import { LOAD, setLoad } from './load.js';
 // shaftSteps: god-ray march steps; aoSamples: SSAO taps (0 = off); bloomStart: 0 = half-res bloom, 1 = quarter;
 // taa: jittered frames averaged over time (post.js), which smooths edges and fine detail for less than MSAA costs;
 // msaa: samples on top of that (without the temporal pass, ?taa=0, a tier falls back to 2). snow: marine-snow
-// particles; lod: prop LOD draw distances (m ahead).
+// particles; shadowBox: half width (m) of the sun's shadow map and how far ahead of the lens its middle is (low has soft
+// patches instead, softshadow.js); fast: follow a screen faster than 60 Hz (More has the switch); lod: prop LOD draw distances (m ahead).
 export const PRESETS = {
   low: {
-    dprMax: 1, resStart: 0.9, resMin: 0.5, msaa: 0, taa: false, fxaa: true, shaftDiv: 4, shaftSteps: 16, ao: false, aoSamples: 0,
+    dprMax: 1, resStart: 1, resMin: 0.5, msaa: 0, taa: false, fxaa: true, shaftDiv: 4, shaftSteps: 16, ao: false, aoSamples: 0,
     shadows: false, shadowMap: 0, caustics: 256, causticHalfRate: true, bloomStart: 1, snow: 4000, lod: { near: 45, mid: 100 },
   },
   medium: {
     dprMax: 1.25, resStart: 1, resMin: 0.55, msaa: 0, taa: true, fxaa: false, shaftDiv: 3, shaftSteps: 20, ao: true, aoSamples: 8,
-    shadows: false, shadowMap: 0, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 6000, lod: { near: 60, mid: 125 },
+    shadows: true, shadowMap: 1024, shadowBox: [18, 14], caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 6000, lod: { near: 60, mid: 125 },
   },
   high: {
     dprMax: 1.5, resStart: 1, resMin: 0.55, msaa: 0, taa: true, fxaa: false, shaftDiv: 2, shaftSteps: 28, ao: true, aoSamples: 12,
-    shadows: true, shadowMap: 2048, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 8000, lod: { near: 75, mid: 160 },
+    shadows: true, shadowMap: 2048, shadowBox: [48, 32], caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 8000, lod: { near: 75, mid: 160 },
   },
   ultra: {
-    dprMax: 2, resStart: 1, resMin: 0.6, msaa: 2, taa: true, fxaa: false, shaftDiv: 2, shaftSteps: 40, ao: true, aoSamples: 16,
-    shadows: true, shadowMap: 4096, caustics: 512, causticHalfRate: false, bloomStart: 0, snow: 10000, lod: { near: 95, mid: 200 },
+    dprMax: 2, resStart: 1, resMin: 0.6, msaa: 2, taa: true, fxaa: false, shaftDiv: 2, shaftSteps: 48, ao: true, aoSamples: 16,
+    shadows: true, shadowMap: 4096, shadowBox: [36, 26], fast: true, caustics: 1024, causticHalfRate: false, bloomStart: 0, snow: 10000, lod: { near: 95, mid: 200 },
   },
 };
 
@@ -108,10 +109,12 @@ function featureLadder(P, bonus) {
   if (f.shadowMap > 2048) push({ shadowMap: 2048 });
   if (f.msaa > 2) push({ msaa: 2 });
   if (f.shadowMap > 1024) push({ shadowMap: 1024 });
+  else if (f.shadowMap) push({ shadowMap: 0 }); // (medium: before the AO; 0 fades the shadows out and stops drawing them, main.js sunShadow)
   if (f.aoSamples > 0) push({ aoSamples: 0 });
   if (f.msaa > 0) push({ msaa: 0 });
   if (f.shaftSteps > 12) push({ shaftSteps: 12 });
   if (!f.causticHalfRate) push({ causticHalfRate: true });
+  if (f.shadowMap) push({ shadowMap: 0 });
   if (bonus) L.unshift(Object.assign({}, L[0], { shaftSteps: 40, aoSamples: 16, shadowMap: P.shadows ? 4096 : 0 }));
   return L;
 }
@@ -201,7 +204,7 @@ export class AdaptiveResolution {
       const sh = this.sun.shadow;
       sh.mapSize.set(f.shadowMap, f.shadowMap);
       if (sh.map) { sh.map.dispose(); sh.map = null; }            // re-created at the new size on the next render
-      sh.radius = 4 * f.shadowMap / 2048;                        // same softness in metres
+      sh.radius = 4 * f.shadowMap / (this.map0 ||= this.preset.shadowMap); // same softness in metres
       this.preset.shadowMap = f.shadowMap;                       // main.js snaps the shadow frustum to these texels
     }
   }

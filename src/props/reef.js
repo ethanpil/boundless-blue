@@ -1,7 +1,7 @@
 // Coral reef: a framework of knolls (low mounds whose surface is a mosaic of encrusting colonies, with raised
 // colonies of many growth forms), pavement between them, coral heads (bommies) and scattered life.
 import { each } from './units.js';
-import { Builder, Batch, T, TAU, fbm3, vn3, sat, sstep, lerp, floorSampler, presence, budgetK, bendSpots, rotX, rotY, rotZ, mul3, tierK, poi, pointsClear, placedPoints, ENV } from './core.js';
+import { Builder, Batch, T, TAU, fbm3, vn3, sat, sstep, lerp, floorSampler, presence, budgetK, bendSpots, rotX, rotY, rotZ, mul3, tierK, reefK, poi, pointsClear, placedPoints, ENV } from './core.js';
 import { rockInto, branchesInto, seaFan, tubeSponges, softCoral, leatherCoral, anemone, seaWhips, seastar, urchin } from './shapes.js';
 import { putAt, putFloor, pickW, tintFrom, spot, bendX, microDetail, microSteps, steps, clusterer, groundY } from './scatter.js';
 import { MAT } from './materials.js';
@@ -881,7 +881,7 @@ export function bommie(ctx, fs, st, sw, rng, x, s, moundK, n, coralK, list, opts
   const cst = opts.mid ? opts.mid.st : st, csw = opts.mid ? opts.mid.sw : sw;
   const L = list || listFor(comm);
   let csc = 0, domeR = 0.6;
-  n = Math.max(1, Math.round(n * tierK(ctx)));
+  n = Math.max(1, Math.round(n * reefK(ctx)));
   const out = [() => {
     csc = putFloor(ctx, fs, st, opts.tower ? R.tower : R.mound, x, s, rng, opts.tower ? 1 : moundK * (comm && comm.mound || 1));
     if (csc) domeR = (opts.tower ? 1.35 : headR()) * csc * 0.9;
@@ -1008,7 +1008,7 @@ export function layoutReefKind(Z, ctx) {
   const thr = Z.thr;
   const pres = presence(ctx, Z.key);
   if (pres <= 0) return null;
-  const R = specs(), rng = ctx.rng, fs = floorSampler(ctx), bk = budgetK(ctx, Z.key), tk = tierK(ctx), comm = reefCommunity(Z, ctx);
+  const R = specs(), rng = ctx.rng, fs = floorSampler(ctx), bk = budgetK(ctx, Z.key), tk = reefK(ctx), comm = reefCommunity(Z, ctx);
   const st = new Batch(MAT.static, 26000 * bk);                       // coral heads, arches, ledges
   const frame = new Batch(MAT.static, 62000 * bk, 'mid');            // reef framework knolls (56k dropped about one per chunk once a segment's knolls could come out broad)
   const ck = Math.sqrt(tk); // colonies are the reef: low tiers thin them less than other props
@@ -1118,7 +1118,7 @@ export function placeLedge(ctx, gnd, st, rng, list) {
 export const layoutReefMicro = (ctx) => layoutReefMicroKind(REEFZ, ctx);
 export function layoutReefMicroKind(Z, ctx) {
   if (presence(ctx, Z.key) <= 0) return null;
-  const R = specs(), rng = mulberry32((ctx.s0 * 2654435761) ^ 0x51f), fs = floorSampler(ctx), bk = budgetK(ctx, Z.key), tk = tierK(ctx);
+  const R = specs(), rng = mulberry32((ctx.s0 * 2654435761) ^ 0x51f), fs = floorSampler(ctx), bk = budgetK(ctx, Z.key), tk = reefK(ctx);
   const st = new Batch(MAT.static, 24000 * bk * tk, 'near'), sw = new Batch(MAT.sway, 8000 * bk * tk, 'near');
   const more = microSteps(ctx, fs, st, rng, Z.key, R.micro, 130, 26, 26);
   // small life everywhere, also under the camera

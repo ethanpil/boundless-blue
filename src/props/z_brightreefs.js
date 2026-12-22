@@ -4,7 +4,7 @@
 //   parrotreef   candy-coloured branching corals packed on low spurs, anemones along the route
 //   butterflylagoon  staghorn thickets in lilac, blue and gold and tiers of table coral, between lanes of white sand
 //   dolphinbay   islands of small coral heads on white sand (zones/dolphinbay.js bayPatch), sand-flat life between them
-import { Batch, Builder, TAU, presence, budgetK, tierK, floorSampler, staged, poi } from './core.js';
+import { Batch, Builder, TAU, presence, budgetK, tierK, reefK, floorSampler, staged, poi } from './core.js';
 import { MAT } from './materials.js';
 import { layoutReefKind, layoutReefMicroKind, reefTint, spurs, specs, REEF } from './reef.js';
 import { putFloor, tintFrom, pickW, microSteps, clusterer, steps } from './scatter.js';
@@ -67,7 +67,7 @@ const CUSH = []; // (made one per step, by the first chunk that needs them)
 // pal: colours; per: patches per chunk at full budget; reach: metres to the sides
 const layoutCushions = (key, seed, pal, per, reach, thr = -9, cover = null, free = null) => (ctx) => {
   if (presence(ctx, key) <= 0) return null;
-  const rng = mulberry32((ctx.s0 * 2654435761) ^ seed), fs = floorSampler(ctx), tk = tierK(ctx), C = CUSH, st = new Batch(MAT.static, 90000 * budgetK(ctx, key) * tk, 'mid');
+  const rng = mulberry32((ctx.s0 * 2654435761) ^ seed), fs = floorSampler(ctx), tk = reefK(ctx), C = CUSH, st = new Batch(MAT.static, 90000 * budgetK(ctx, key) * tk, 'mid');
   const more = steps(Math.round(per * tk), 2, () => {
     const s0 = ctx.s0 + rng() * 64, x0 = ctx.pathX(s0) + (rng() < 0.5 ? -1 : 1) * reach * Math.pow(rng(), 1.3), n = 4 + Math.floor(rng() * 7), c = pal[Math.floor(rng() * pal.length)], tpl = C[Math.floor(rng() * C.length)], R = 0.5 + 0.8 * rng(), big = 0.7 + 0.7 * rng();
     if (rng() > ctx.weightOf(s0, key) || spurs(x0, s0) < thr || (cover && rng() > cover(x0, s0))) return;

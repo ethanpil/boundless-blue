@@ -43,7 +43,7 @@ export class Post {
 
     this.shaftMat = new THREE.ShaderMaterial({
       uniforms: Object.assign({}, U, {
-        tDepth: { value: null }, tHist: { value: null }, uHist: { value: 0 }, uReproj: { value: new THREE.Matrix4() }, tSunMap: { value: null }, uSunMat: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
+        tDepth: { value: null }, tHist: { value: null }, uHist: { value: 0 }, uReproj: { value: new THREE.Matrix4() }, tSunMap: { value: null }, uSunK: { value: 0 }, uSunMat: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
         uCamR: { value: new THREE.Vector3() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uStrength: { value: 1 }, uFrame: { value: 0 },
         uSteps: { value: this.opts.shaftSteps },
       }),
@@ -56,6 +56,7 @@ export class Post {
         uniform mat4 uProjInv, uCamWorld, uReproj;
 #ifdef SUN_MAP
         uniform highp sampler2DShadow tSunMap;
+        uniform float uSunK; // 1, or less while the controller fades the shadows (at 0 the map is no longer drawn)
         uniform mat4 uSunMat;
 #endif
         uniform vec3 uCamR;
@@ -96,13 +97,18 @@ export class Post {
 #if WQ > 0
             b *= 0.55 + 0.9 * textureLod(uCaustics, q / 42.666667 + vec2(0.37, 0.61), 3.0).b;
 #endif
+#if WQ >= 3
+            // ultra: finer rays within the broad ones close to the lens and near the surface (another tile, the same mean)
+            float b2 = textureLod(uCaustics, q / 5.3333333 + vec2(0.13, 0.47), 0.5).b;
+            b = mix(b, b2, 0.45 * exp(-t * 0.09 - dB * 0.05));
+#endif
             // A ray crossing many beams averages them out, so their contrast is weighted toward the near
             // metres, where single beams are large on screen; the far water keeps the mean (in-scatter glow).
             float sh = max(1.0 + (b * b * b * 3.7 - 1.0) * exp(-dB * 0.045) * beamK * exp(-t * 0.1), 0.0) * 0.03 + 0.005;
 #ifdef SUN_MAP
             // a beam stops at whatever stands in it: rays fan out round hulls, rigs, whales and coral heads
             vec3 sc = (uSunMat * vec4(p, 1.0)).xyz;
-            if (sc.x > 0.0 && sc.y > 0.0 && sc.x < 1.0 && sc.y < 1.0 && sc.z < 1.0) sh *= 0.2 + 0.8 * texture(tSunMap, vec3(sc.xy, sc.z - 0.0008));
+            if (sc.x > 0.0 && sc.y > 0.0 && sc.x < 1.0 && sc.y < 1.0 && sc.z < 1.0) sh *= 1.0 - 0.8 * uSunK * (1.0 - texture(tSunMap, vec3(sc.xy, sc.z - 0.0008)));
 #endif
             vec3 Tl = exp(-uLightSigma * dB);
             acc += sh * Tl * exp(-uSigma * t) * skyVis(p) * stepL;
@@ -801,7 +807,7 @@ export class Post {
       su.uStrength.value = this.params.shafts;
       su.uFrame.value = this.frame % 1024;
       su.uReproj.value.copy(back);
-      if (this.sun && this.sun.shadow.map) { su.tSunMap.value = this.sun.shadow.map.depthTexture; su.uSunMat.value.copy(this.sun.shadow.matrix); }
+      if (this.sun && this.sun.shadow.map) { su.tSunMap.value = this.sun.shadow.map.depthTexture; su.uSunMat.value.copy(this.sun.shadow.matrix); su.uSunK.value = this.sun.shadow.intensity / 0.8; }
       const tmp = this.shaftRT; this.shaftRT = this.shaftRT2; this.shaftRT2 = tmp;
       su.tHist.value = this.shaftRT2.texture;
       su.uHist.value = this.histValid ? 0.82 : 0;

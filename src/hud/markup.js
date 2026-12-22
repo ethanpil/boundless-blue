@@ -265,7 +265,7 @@ export function deckHTML(app) {
       <small class="dk-help">How fast the camera glides (← and → keys).</small></div>
     <div class="dk-segrow"><span class="dk-k">${icon('quality')}GRAPHICS QUALITY</span><div class="dk-seg dk-seg5" role="group" aria-label="Graphics quality">${quals}</div>
       <p class="dk-note" id="dk-qnote"></p></div>
-    <div class="dk-togs">${tog('saver', 'battery', 'Battery saver', '30 frames a second: cooler, and longer on a charge')}</div>
+    <div class="dk-togs">${tog('saver', 'battery', 'Battery saver', '30 frames a second: cooler, and longer on a charge')}${tog('fast', 'gauge', 'Fast screens', 'more than 60 frames a second where the screen can show them')}</div>
     ${grp('Share')}
     <button type="button" class="dk-wbtn" id="dk-share">${icon('link')}<span>Copy a link to this dive <small id="dk-sharest">same seed and starting zone</small></span></button>
     <input class="dk-url" id="dk-shareurl" type="text" readonly hidden aria-label="Link to this dive">

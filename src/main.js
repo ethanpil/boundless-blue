@@ -29,6 +29,7 @@ import { Conditions, WEATHER_KEYS, TIME_KEYS } from './conditions.js';
 import { CameraDirector, fovFor } from './camera.js';
 import { PRESETS, detectTier, gpuName, AdaptiveResolution, forgetMeasured } from './quality.js';
 import { Hud } from './hud.js';
+import { SoftShadows } from './softshadow.js';
 import { zoneList } from './hud/picker.js';
 import { tourOf, stopTime } from './hud/tours.js';
 import { collection } from './hud/collection.js';
@@ -88,7 +89,7 @@ if (SHADOWS) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap);
   const sc = sun.shadow.camera;
-  sc.left = -48; sc.right = 48; sc.top = 48; sc.bottom = -48; sc.near = 1; sc.far = 260;
+  sc.left = sc.bottom = -Q.shadowBox[0]; sc.right = sc.top = Q.shadowBox[0]; sc.near = 1; sc.far = 260;
   sun.shadow.radius = 4;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.06;
@@ -107,6 +108,8 @@ const seq = new BiomeSequence(SEED, START_KEY, START_S);
 const shape = new WorldShape(seq);
 const terrain = new Terrain(world, shape, seq, tier, workers);
 terrain.shadows = SHADOWS;
+const soft = !Q.shadows && qs.get('shadows') !== '0' ? new SoftShadows(world, shape) : null; // the low tier's shadows
+terrain.soft = soft;
 const env = {
   shape, seq, world, scene, camera, renderer, U, BIOMES, seed: SEED, shadows: SHADOWS, obstacles, tier,
   // points of interest registered by props (set pieces): query(s0, s1, outArray) -> [{type, x, y, s, r, data}]
@@ -132,7 +135,7 @@ const surface = new Surface(); scene.add(surface.mesh);
 const snow = new MarineSnow(); scene.add(snow.mesh);
 // ?sharpen=0 turns the sharpen-on-upscale off (A/B); 0..1 scales it
 post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa, sharpen: num('sharpen') ?? 1,
-  taa: TAA, sun: SHADOWS ? sun : null });
+  taa: TAA, sun: SHADOWS && tier !== 'medium' ? sun : null }); // (medium: its shafts do not test the shadow map)
 window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
@@ -422,6 +425,8 @@ const app = {
   // Follow the animal that pick() returned (its uid), or stop (0). following: its name, or '' (it swam off, or none).
   follow(uid, name = '') { followName = uid ? name : ''; director.setFollow(uid); if (!uid && creatures) creatures.director.seek = null; if (uid) hover = false; },
   // battery saver: 30 frames a second, and no density above one pixel per CSS pixel
+  // follow a screen faster than 60 Hz instead of stopping at 60
+  get fast() { return fast; }, setFast(v) { fast = !!v; savePref('fast', fast ? 'on' : 'off'); applySaver(); },
   get saver() { return saver; }, setSaver(v) { saver = !!v; savePref('saver', saver ? 'on' : 'off'); applySaver(); },
   // the start screen (src/start.js) when the page opens
   get startOn() { return loadPref('start', 'on') !== 'off'; }, setStart(v) { savePref('start', v ? 'on' : 'off'); },
@@ -585,8 +590,10 @@ const app = {
 };
 window.__ocean.app = app;
 let saver = !BENCH && !qs.has('fps') && loadPref('saver', 'off') === 'on';
-function applySaver() { FPS_CAP = saver ? 30 : FPS_URL; res.setSaver(saver, FPS_CAP); }
-if (saver) applySaver();
+// a screen faster than 60 Hz: follow it (?fps= and the speed test have their own say)
+let fast = loadPref('fast', Q.fast ? 'on' : 'off') === 'on';
+function applySaver() { FPS_CAP = saver ? 30 : fast && !BENCH && !qs.has('fps') ? 0 : FPS_URL; res.setSaver(saver, FPS_CAP); }
+applySaver();
 { const m = loadPref('look', 'on'); director.look.mode = m === 'hold' || m === 'off' ? m : 'on'; }
 
 addEventListener('keydown', (e) => {
@@ -701,13 +708,23 @@ function updateEnvironment(C) {
   post.params.aperture = (1.6 + 0.8 * C.night) * director.aperK; // (aperK: stopped down for a macro moment, camera.js)
 }
 
-// Shadow frustum follows the camera (centred ~32 m ahead), snapped to shadow texels to avoid shimmer.
+// The shadow map is drawn every frame, on medium every second one (its box moves only when it is drawn). The controller can
+// take the shadows away (quality.js, shadowMap 0): they fade out, and then the map is no longer drawn.
+let shadowTick = 0, shadowOz = 0;
+function sunShadow(dt) {
+  const sh = sun.shadow, on = res.features.shadowMap > 0, k = sh.intensity;
+  sh.intensity = on ? Math.min(0.8, k + dt) : Math.max(0, k - dt);
+  sh.autoUpdate = false;
+  if ((on || k > 0) && (tier !== 'medium' || (shadowTick++ & 1) === 0 || shadowOz !== Oz || !sh.map)) { sh.needsUpdate = true; shadowOz = Oz; }
+}
+
+// Shadow frustum follows the camera (centred Q.shadowBox[1] m ahead), snapped to shadow texels to avoid shimmer.
 const sunU = new THREE.Vector3(), sunV = new THREE.Vector3(), sunC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function placeSun() {
   const L = U.uSunDir.value;
-  sunC.copy(camera.position).addScaledVector(camState.forward, 32);
+  sunC.copy(camera.position).addScaledVector(camState.forward, SHADOWS ? Q.shadowBox[1] : 32);
   if (SHADOWS) {
-    const texel = 96 / Q.shadowMap;
+    const texel = 2 * Q.shadowBox[0] / Q.shadowMap;
     sunU.crossVectors(L, UP).normalize(); sunV.crossVectors(sunU, L);
     const cu = Math.round(sunC.dot(sunU) / texel) * texel, cv = Math.round(sunC.dot(sunV) / texel) * texel, cl = sunC.dot(L);
     sunC.copy(sunU).multiplyScalar(cu).addScaledVector(sunV, cv).addScaledVector(L, cl);
@@ -1010,7 +1027,8 @@ function tick(dt, draw) {
   time = simTime % 4096; // shader time wraps to keep float precision
   U.uTime.value = time;
   placeCamera(paused ? 0 : dt, simTime, C, dt);
-  terrain.update(s, tier === 'low' ? 2.5 : 4, seen(U.uSigma.value.y, U.uSigma.value.z));
+  // (building time per frame is for 60 a second: a faster screen gets a smaller share each time)
+  terrain.update(s, (tier === 'low' ? 2.5 : 4) * (FPS_CAP ? 1 : clamp(res.frameAvg / 16.6, 0.35, 1)), seen(U.uSigma.value.y, U.uSigma.value.z));
   terrain.sky.syncUniforms(Oz);
   updateEnvironment(C);
   // the caustic pattern moves slowly: weak GPUs refresh it at half rate
@@ -1021,6 +1039,8 @@ function tick(dt, draw) {
   snow.update(camera, dt, renderer);
   creatures.update(paused || jumping ? 0 : dt, time, camState);
   surprises.update(paused || jumping ? 0 : dt, time, camState);
+  if (soft) soft.update(creatures, camera.position, Oz);
+  if (SHADOWS) sunShadow(dt);
   if (ambience) ambience.update(dt);
   updateCaption(dt, C);
   updateNotes(dt, C, envSpawn);
