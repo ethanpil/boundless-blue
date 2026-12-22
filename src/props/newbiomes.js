@@ -1,6 +1,7 @@
 // Props for the newer biomes (mangrove, wall, softcoral, deepplain). Templates are generated once at
 // startup; each biome registers staged populators (layout stage + merge stages, each <= ~5 ms).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, stagedNB, statWrap, NBSTATS, NBDBG } from './nb_common.js';
 import { initMangrove, layoutMangroveP, layoutMangroveA, layoutMangroveB, layoutMangroveC } from './mangrove.js';
@@ -14,11 +15,11 @@ export function registerNewBiomeProps(terrain, env) {
   if (!ENV.shape) ENV.shape = env.shape;
   initMaterials();
   initNBMaterials();
-  initMangrove();
-  initWall();
-  initSoftcoral();
-  initDeepplain();
-  initOctoGarden();
+  unit('mangrove', initMangrove);
+  unit('wall', initWall);
+  unit('softcoral', initSoftcoral);
+  unit('deepplain', initDeepplain);
+  unit('octogarden', initOctoGarden);
   NBSTATS.init = performance.now() - t0;
   if (typeof window !== 'undefined' && window.__props) window.__props.initNew = NBSTATS.init;
   if (typeof console !== 'undefined') console.info(`new-biome props: templates built in ${NBSTATS.init.toFixed(0)} ms`);

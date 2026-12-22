@@ -427,6 +427,4 @@ export function makeStatue(style, seed) {
 // the legacy mix (startup set used for scattered statuary and as a fallback)
 const LEGACY = ['kouros', 'roman', 'pharaoh', 'meso', 'moai', 'sphinx', 'fragment', 'kore', 'roman', 'orator'];
 export function statue(seed) { return makeStatue(LEGACY[seed % LEGACY.length], seed); }
-export function statueSet() {
-  return Array.from({ length: 40 }, (_, i) => statue(i + 1));
-}
+export const STATUES = 40; // (ruins.js makes them, a few at a time)

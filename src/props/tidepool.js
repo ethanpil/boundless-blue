@@ -21,25 +21,25 @@ function limpets(seed) {
   return b.build();
 }
 
-export function initTidepool() {
-  T.tpRock = rockSet(['boulder', 'angular', 'volcanic', 'sediment', 'undercut'], 3, { detail: 3, growth: 1.0 });
-  T.tpAnemGreen = [1, 2, 3, 4, 5].map((k) => anemone(50 + k, { tentacles: 18 + k * 5, tlen: 0.18 + k * 0.03, thick: 0.03 + k * 0.003, body: [0.25, 0.35, 0.2], tent: [0.35, 0.75, 0.4], tipC: [1.3, 1.1, 1.4], disc: 0.16 + k * 0.025, height: 0.08 + k * 0.02, rows: 2 + (k % 2) }));
-  T.tpAnemPink = [1, 2, 3, 4].map((k) => anemone(60 + k, { tentacles: 20 + k * 5, tlen: 0.16 + k * 0.03, thick: 0.03, body: [0.45, 0.3, 0.3], tent: [0.85, 0.45, 0.6], tipC: [1.2, 1.3, 1.2], disc: 0.15 + k * 0.03, height: 0.1, rows: 2 + (k % 2) }));
-  T.tpStar = [1, 2, 3, 4, 5, 6].map((s) => seastar(60 + s, { arms: s === 6 ? 6 : 5, fat: 1.0 + (s % 3) * 0.35, curl: 0.04 + (s % 3) * 0.04 }));
-  T.tpUrchin = [1, 2, 3, 4].map((s) => urchin(70 + s, { len: 0.6 + s * 0.15, spines: 36 + s * 6, body: [0.42, 0.22, 0.5] }));
+export function* initTidepool() {
+  T.tpRock = rockSet(['boulder', 'angular', 'volcanic', 'sediment', 'undercut'], 3, { detail: 3, growth: 1.0 }); yield;
+  T.tpAnemGreen = [1, 2, 3, 4, 5].map((k) => anemone(50 + k, { tentacles: 18 + k * 5, tlen: 0.18 + k * 0.03, thick: 0.03 + k * 0.003, body: [0.25, 0.35, 0.2], tent: [0.35, 0.75, 0.4], tipC: [1.3, 1.1, 1.4], disc: 0.16 + k * 0.025, height: 0.08 + k * 0.02, rows: 2 + (k % 2) })); yield;
+  T.tpAnemPink = [1, 2, 3, 4].map((k) => anemone(60 + k, { tentacles: 20 + k * 5, tlen: 0.16 + k * 0.03, thick: 0.03, body: [0.45, 0.3, 0.3], tent: [0.85, 0.45, 0.6], tipC: [1.2, 1.3, 1.2], disc: 0.15 + k * 0.03, height: 0.1, rows: 2 + (k % 2) })); yield;
+  T.tpStar = [1, 2, 3, 4, 5, 6].map((s) => seastar(60 + s, { arms: s === 6 ? 6 : 5, fat: 1.0 + (s % 3) * 0.35, curl: 0.04 + (s % 3) * 0.04 })); yield;
+  T.tpUrchin = [1, 2, 3, 4].map((s) => urchin(70 + s, { len: 0.6 + s * 0.15, spines: 36 + s * 6, body: [0.42, 0.22, 0.5] })); yield;
   // clumps sized for dense placement (a mussel is 80 triangles): many small clumps, not a few giant beds
-  T.tpMussel = vary([musselBed(81, { n: 20, r: 0.3 }), musselBed(82, { n: 14, r: 0.24 }), musselBed(83, { n: 9, r: 0.17 })], 3, 81, { disp: 0.08, bend: 0.05, twist: 0.5 });
-  T.tpBarnacle = vary([barnacles(91, { n: 20, r: 0.28 }), barnacles(92, { n: 14, r: 0.2 }), barnacles(93, { n: 28, r: 0.4 })], 2, 91, { disp: 0.06, bend: 0, twist: 0.5 });
-  T.tpSnail = vary([snail(1), snail(2, { col: [0.15, 0.12, 0.1] }), snail(3, { col: [0.45, 0.3, 0.2] })], 3, 101, { disp: 0.12, bend: 0.1 });
-  T.tpLimpet = [1, 2, 3, 4, 5].map(limpets);
-  T.tpLettuce = [1, 2, 3, 4, 5, 6].map((k) => seaLettuce(k, { n: 2 + k, s: 0.18 + 0.03 * k }));
-  T.tpTuft = [tuft(1), tuft(2, { h: 0.09 })];
-  T.tpSurf = [1, 2, 3, 4, 5, 6].map((k) => grassPatch(70 + k, { n: 8 + k * 2, r: 0.2 + 0.04 * k, h: 0.3 + 0.06 * k, w: 0.01 + 0.002 * k, segs: 3, base: [0.1, 0.25, 0.06], mid: [0.25, 0.6, 0.12], tipc: [0.35, 0.7, 0.2], sway: 0.3 }));
-  T.tpCrust = [1, 2, 3, 4].map((k) => crust(k, 0.45 + 0.15 * k));
+  T.tpMussel = vary([musselBed(81, { n: 20, r: 0.3 }), musselBed(82, { n: 14, r: 0.24 }), musselBed(83, { n: 9, r: 0.17 })], 3, 81, { disp: 0.08, bend: 0.05, twist: 0.5 }); yield;
+  T.tpBarnacle = vary([barnacles(91, { n: 20, r: 0.28 }), barnacles(92, { n: 14, r: 0.2 }), barnacles(93, { n: 28, r: 0.4 })], 2, 91, { disp: 0.06, bend: 0, twist: 0.5 }); yield;
+  T.tpSnail = vary([snail(1), snail(2, { col: [0.15, 0.12, 0.1] }), snail(3, { col: [0.45, 0.3, 0.2] })], 3, 101, { disp: 0.12, bend: 0.1 }); yield;
+  T.tpLimpet = [1, 2, 3, 4, 5].map(limpets); yield;
+  T.tpLettuce = [1, 2, 3, 4, 5, 6].map((k) => seaLettuce(k, { n: 2 + k, s: 0.18 + 0.03 * k })); yield;
+  T.tpTuft = [tuft(1), tuft(2, { h: 0.09 })]; yield;
+  T.tpSurf = [1, 2, 3, 4, 5, 6].map((k) => grassPatch(70 + k, { n: 8 + k * 2, r: 0.2 + 0.04 * k, h: 0.3 + 0.06 * k, w: 0.01 + 0.002 * k, segs: 3, base: [0.1, 0.25, 0.06], mid: [0.25, 0.6, 0.12], tipc: [0.35, 0.7, 0.2], sway: 0.3 })); yield;
+  T.tpCrust = [1, 2, 3, 4].map((k) => crust(k, 0.45 + 0.15 * k)); yield;
   // small aggregating anemones for dense carpets (a third of the triangles of the big ones)
   T.tpAnemSmall = [1, 2, 3, 4, 5].map((k) => anemone(80 + k, { tentacles: 12 + k * 2, tlen: 0.12 + 0.02 * k, thick: 0.028, tseg: 2, rows: 2, disc: 0.1 + 0.015 * k, height: 0.06,
-    body: [0.35, 0.4, 0.25], tent: k % 2 ? [0.55, 0.75, 0.45] : [0.85, 0.55, 0.65], tipC: [1.3, 1.1, 1.35] }));
-  for (const t of T.tpAnemSmall) { t.label = 'Aggregating anemone'; t.fact = 'Aggregating anemones clone themselves by splitting in two, carpeting rocks with identical copies.'; }
+    body: [0.35, 0.4, 0.25], tent: k % 2 ? [0.55, 0.75, 0.45] : [0.85, 0.55, 0.65], tipC: [1.3, 1.1, 1.35] })); yield;
+  for (const t of T.tpAnemSmall) { t.label = 'Aggregating anemone'; t.fact = 'Aggregating anemones clone themselves by splitting in two, carpeting rocks with identical copies.'; } yield;
   T.tpSheet = [1, 2, 3, 4, 5].map((k) => rockSheet(k, 1.1 + 0.2 * k));
 }
 

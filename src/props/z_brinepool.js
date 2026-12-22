@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { applyWater } from '../water.js';
 import { Builder, Batch, TAU, vn3, fbm3, sstep, rotY, rotZ, mul3, presence, budgetK } from './core.js';
 import { MAT } from './materials.js';
+import { unit } from './units.js';
 import { stoneInto } from './shapes.js';
 import { mulberry32 } from '../noise.js';
 import { pathXAt } from '../zonekit.js';
@@ -401,20 +402,20 @@ function paveSlab(seed) {
   return lab(t, NAME.slab);
 }
 
-function initTemplates() {
+function* initTemplates() {
   if (H.mussel.length) return;
-  for (let k = 0; k < 4; k++) H.mussel.push(musselClump(9100 + k * 17, { n: 34 + k * 3, r: 0.55 }));
-  for (let k = 0; k < 3; k++) H.musselMid.push(musselClump(9200 + k * 13, { n: 21 + k, r: 0.6, L: 0.175, dead: 0.18 }));
-  for (let k = 0; k < 2; k++) H.musselLo.push(musselClump(9300 + k * 13, { n: 13, r: 0.55, L: 0.22, dead: 0.25 }));
-  for (let k = 0; k < 4; k++) H.bush.push(wormBush(9400 + k * 31, { n: 32 + k * 5, r: 0.5 + 0.08 * k, h: 1.3 + 0.3 * k }));
-  for (let k = 0; k < 3; k++) H.bushLo.push(wormBush(9500 + k * 29, { n: 17 + k * 2, r: 0.6, h: 1.5 + 0.3 * k, lo: true }));
-  for (let k = 0; k < 2; k++) H.bushFar.push(wormBush(9550 + k * 29, { n: 9 + k, r: 0.7, h: 1.7 + 0.2 * k, lo: true }));
-  for (let k = 0; k < 5; k++) H.slab.push(carbSlab(9600 + k * 23));
-  for (let k = 0; k < 4; k++) H.pave.push(paveSlab(9650 + k * 23));
-  for (let k = 0; k < 4; k++) H.chim.push(chimlet(9700 + k * 19));
-  for (let k = 0; k < 3; k++) H.clam.push(clamBed(9800 + k * 11, { n: 9 + k * 3, L: 1.2 + 0.4 * k, wid: 0.22 + 0.5 * k }));
-  for (let k = 0; k < 2; k++) H.clamLo.push(clamBed(9850 + k * 11, { n: 11 + k * 3, L: 1.7, wid: 1.2, lo: true }));
-  for (let k = 0; k < 2; k++) H.mound.push(hydrateMound(9900 + k * 37));
+  for (let k = 0; k < 4; k++) { H.mussel.push(musselClump(9100 + k * 17, { n: 34 + k * 3, r: 0.55 })); yield; }
+  for (let k = 0; k < 3; k++) { H.musselMid.push(musselClump(9200 + k * 13, { n: 21 + k, r: 0.6, L: 0.175, dead: 0.18 })); yield; }
+  for (let k = 0; k < 2; k++) { H.musselLo.push(musselClump(9300 + k * 13, { n: 13, r: 0.55, L: 0.22, dead: 0.25 })); yield; }
+  for (let k = 0; k < 4; k++) { H.bush.push(wormBush(9400 + k * 31, { n: 32 + k * 5, r: 0.5 + 0.08 * k, h: 1.3 + 0.3 * k })); yield; }
+  for (let k = 0; k < 3; k++) { H.bushLo.push(wormBush(9500 + k * 29, { n: 17 + k * 2, r: 0.6, h: 1.5 + 0.3 * k, lo: true })); yield; }
+  for (let k = 0; k < 2; k++) { H.bushFar.push(wormBush(9550 + k * 29, { n: 9 + k, r: 0.7, h: 1.7 + 0.2 * k, lo: true })); yield; }
+  for (let k = 0; k < 5; k++) { H.slab.push(carbSlab(9600 + k * 23)); yield; }
+  for (let k = 0; k < 4; k++) { H.pave.push(paveSlab(9650 + k * 23)); yield; }
+  for (let k = 0; k < 4; k++) { H.chim.push(chimlet(9700 + k * 19)); yield; }
+  for (let k = 0; k < 3; k++) { H.clam.push(clamBed(9800 + k * 11, { n: 9 + k * 3, L: 1.2 + 0.4 * k, wid: 0.22 + 0.5 * k })); yield; }
+  for (let k = 0; k < 2; k++) { H.clamLo.push(clamBed(9850 + k * 11, { n: 11 + k * 3, L: 1.7, wid: 1.2, lo: true })); yield; }
+  for (let k = 0; k < 2; k++) { H.mound.push(hydrateMound(9900 + k * 37)); yield; }
 }
 
 // ---------------------------------------------------------------- the lake's own dressing
@@ -808,7 +809,7 @@ function* layoutSeep(ctx) {
 export function register(terrain, env) {
   initNB2Materials();
   H.mat.pale = paleMaterial(MAT.static, 'pale', false); H.mat.sway = paleMaterial(MAT.sway, 'sway', true); H.mat.film = filmMaterial(); H.mat.lake = lakeMaterial();
-  initTemplates();
+  unit('brinepool', () => initTemplates());
   // (the layouts yield often, and each yield takes a stage: enough stages that the last one, which drains whatever
   // is left, has nothing left to drain on a slow machine)
   addStaged(terrain, 'bpLake', layoutLake, 30);

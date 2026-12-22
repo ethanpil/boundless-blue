@@ -96,10 +96,10 @@ function brinicle(seed) {
   return t;
 }
 
-export function initPolar() {
-  T.keel = [[1, 10, 5], [2, 14, 7], [3, 8, 4], [4, 12, 9], [5, 6, 3], [6, 16, 6], [7, 11, 6], [8, 9, 5]].map(([s, L, D]) => blockKeel(s, L, D, { n: Math.round(L * 3.2) }));
+export function* initPolar() {
+  T.keel = [[1, 10, 5], [2, 14, 7], [3, 8, 4], [4, 12, 9], [5, 6, 3], [6, 16, 6], [7, 11, 6], [8, 9, 5]].map(([s, L, D]) => blockKeel(s, L, D, { n: Math.round(L * 3.2) })); yield;
   T.keel.push(...[[11, 9, 5], [12, 13, 7], [13, 7, 4], [14, 15, 8], [15, 10, 6]].map(([s, L, D]) => blockKeel(s, L, D, { n: Math.round(L * 1.6), size: [1.2, 3.2], big: true })));
-  T.berg = vary([1, 2, 3, 4, 5].map(iceberg), 2, 111, { disp: 0.1, bend: 0.05, twist: 0.3 });
+  T.berg = vary([1, 2, 3, 4, 5].map(iceberg), 2, 111, { disp: 0.1, bend: 0.05, twist: 0.3 }); yield;
   T.brinicle = vary([1, 2, 3, 4, 5, 6].map(brinicle), 2, 121, { disp: 0.15, bend: 0.2, twist: 0.6 });
 }
 

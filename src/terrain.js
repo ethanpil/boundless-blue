@@ -9,6 +9,7 @@ import { applyWater, U, waterQuality } from './water.js';
 import { mulberry32 } from './noise.js';
 import { obstacles } from './obstacles.js';
 import { PRESETS } from './quality.js';
+import { need, ahead } from './props/units.js';
 import { CHUNK, DX, NZ, NO_CEIL, rowS, chunkData, skyData } from './worker/terrain_gen.js';
 
 export { CHUNK };
@@ -471,6 +472,8 @@ export class Terrain {
     this.chunks.set(idx, chunk);
     // props
     const ctx = this._ctx(chunk, d.x0, d.x0 + (d.NX - 1) * DX);
+    yield* need(ctx.segments); // the templates of its zones (props/units.js)
+    if (this.chunks.get(idx) !== chunk) return;
     for (let k = 0; k < this.populators.length; k++) {
       const pop = this.populators[k];
       q.f = k / this.populators.length;
@@ -546,16 +549,18 @@ export class Terrain {
     this.update(camS, Infinity);
   }
   // Build what the camera needs at camS in time slices, yielding between them; onProgress(0..1).
-  async primeAsync(camS, onProgress, yieldFn) {
+  // reach: how far ahead (m) it has to be built; the frame loop's update() goes on with the rest, out of sight.
+  async primeAsync(camS, onProgress, yieldFn, reach = AHEAD) {
     const gen = this.generation;
     this.update(camS, 0);
-    const total = Math.max(1, this.queue.length);
+    const far = (q) => q.idx * CHUNK - camS > reach;
+    const total = Math.max(1, this.queue.filter((q) => !far(q)).length), rest = this.queue.length - total;
     // from here on only build: when the frame loop runs too (zone jumps), its update() keeps the queue in step
     // with the moving camera, and re-queueing chunks for camS here would fight it over the chunk just behind
-    while (this.queue.length) {
+    while (this.queue.length && !far(this.queue[0])) {
       this._work(24);
       const q = this.queue[0];
-      if (onProgress) onProgress(1 - (this.queue.length - (q ? q.f : 0)) / total);
+      if (onProgress) onProgress(Math.min(1, 1 - (this.queue.length - rest - (q ? q.f : 0)) / total));
       // while the next chunk is with a worker, go on as soon as it is back (or after a paint)
       await (q && q.job && !q.job.done ? Promise.race([q.job.promise, yieldFn()]) : yieldFn());
       if (gen !== this.generation) return; // reset meanwhile: the caller of reset() primes the new world
@@ -597,7 +602,7 @@ export class Terrain {
   }
 
   update(camS, budgetMs = 4, visDist = AHEAD) {
-    this._sync = budgetMs === Infinity;
+    this._sync = budgetMs === Infinity; this.camS = camS;
     this._grade(camS);
     // props in chunks entirely beyond the fog's visibility are hidden (terrain stays: it's cheap)
     for (const c of this.chunks.values()) {
@@ -632,6 +637,8 @@ export class Terrain {
       if (r.done) this.queue.shift();
       else if (r.value === WAIT) break; // the next chunk in line is still with a worker
     }
+    // nothing to build: a step of the templates the next zone needs
+    if (!this.queue.length && !this._sync) for (const g of this.seq.segs) if (g.end > this.camS && g.start < this.camS + AHEAD + 700 && ahead(g.key)) break;
   }
 }
 

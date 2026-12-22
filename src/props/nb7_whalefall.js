@@ -549,11 +549,11 @@ function scrap(seed, kind, K, k0 = 0.4) { // 0 flesh lump, 1 blubber strip (skin
   return lab(t, WF.scraps[0], WF.scraps[1]);
 }
 // ---------------------------------------------------------------- init, providers
-export function initWhaleFall(tier) {
+export function* initWhaleFall(tier) {
   if (H.mat) return H;
-  H.mat = { flesh: fleshMaterial() };
-  H.scrap = [0, 1, 2, 3, 4, 5].map((k) => scrap(7301 + k, k % 3 === 2 ? 0 : k % 3, PAL_SUN, 0.7)); // (fresh, on clean sand)
-  H.bone = [0, 1, 2].map((k) => lab(scrap(7311 + k, 2, PAL_FRAG), WF.ribs[0], WF.ribs[1]));
+  H.mat = { flesh: fleshMaterial() }; yield;
+  H.scrap = [0, 1, 2, 3, 4, 5].map((k) => scrap(7301 + k, k % 3 === 2 ? 0 : k % 3, PAL_SUN, 0.7)); yield; // (fresh, on clean sand)
+  H.bone = [0, 1, 2].map((k) => lab(scrap(7311 + k, 2, PAL_FRAG), WF.ribs[0], WF.ribs[1])); yield;
   return H;
 }
 // (dev tools: one carcass as a mesh in template space, with its trailing strands, e.g. for a contact sheet)

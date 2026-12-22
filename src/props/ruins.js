@@ -8,7 +8,7 @@
 // amphorae, fragments, paving) and runs the per-chunk layout as budgeted continuation steps.
 import { Builder, Batch, T, TAU, TUBE, sat, sstep, vn3, fbm3, floorSampler, presence, pointsClear, placedPoints, rotY, rotZ, mul3, orient, budgetK, vary, tierK, poi } from './core.js';
 import { stoneInto } from './shapes.js';
-import { statueSet } from './statues.js';
+import { statue, STATUES } from './statues.js';
 import { groundY, putFloor, pickW, tintFrom, spot, clusterer, microSteps, steps as inSteps } from './scatter.js';
 import { MAT } from './materials.js';
 import { mulberry32, noise1, hash2i } from '../noise.js';
@@ -253,7 +253,7 @@ function polySlab(seed) {
   return b.build();
 }
 
-export function initRuins() {
+export function* initRuins() {
   T.colStyle = {};
   let sd = 1;
   for (const k of COL_STYLE_KEYS) {
@@ -267,21 +267,23 @@ export function initRuins() {
       intact: [column(sd++, k, { H: 6, lite: true }), column(sd++, k, { H: 6.8, lite: true })],
       broken: [0.3, 0.55].map((f) => column(sd++, k, { H: 6.5, broken: f, lite: true })),
     };
+    yield;
   }
-  T.column = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].intact);
-  T.columnBroken = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].broken);
-  T.drum = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].drum);
-  T.head = vary([1, 2, 3, 4, 5, 6].map(head), 2, 81, { disp: 0.04, bend: 0.04, twist: 0.1 });
-  T.figure = statueSet();
-  T.amphora = [1, 2, 3, 4, 5, 6].map(amphora);
-  T.amphoraLying = T.amphora.map(lyingAmphora);
-  T.urn = [1, 2, 3].map(urn);
-  T.pithos = [1, 2].map(pithos);
-  T.steps = [1, 2, 3, 4].map(steps);
-  T.pave = [slab(1, 1.1, 0.8), slab(2, 0.8, 0.8), slab(3, 1.4, 0.7), slab(4, 1.25, 0.9), slab(5, 0.95, 0.95)]; // unlabelled: no overlay noise
-  T.polySlab = [1, 2, 3, 4, 5, 6].map(polySlab);
-  T.kerb = [1, 2, 3].map((s) => slab(10 + s, 1.3 + s * 0.15, 0.32));
-  T.block = [1, 2].map((sd) => { const b = new Builder(); stoneInto(b, { sx: 1.2, sy: 0.7, sz: 0.9, p: 5, rough: 0.08, seed: sd, detail: 2, col: STONE, growth: GROW }); b.xform(0, I3, 0, 0.3, 0); return b.build(); });
+  T.column = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].intact); yield;
+  T.columnBroken = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].broken); yield;
+  T.drum = COL_STYLE_KEYS.flatMap((k) => T.colStyle[k].drum); yield;
+  T.head = vary([1, 2, 3, 4, 5, 6].map(head), 2, 81, { disp: 0.04, bend: 0.04, twist: 0.1 }); yield;
+  T.figure = [];
+  for (let i = 1; i <= STATUES; i++) { T.figure.push(statue(i)); if (!(i % 6)) yield; }
+  T.amphora = [1, 2, 3, 4, 5, 6].map(amphora); yield;
+  T.amphoraLying = T.amphora.map(lyingAmphora); yield;
+  T.urn = [1, 2, 3].map(urn); yield;
+  T.pithos = [1, 2].map(pithos); yield;
+  T.steps = [1, 2, 3, 4].map(steps); yield;
+  T.pave = [slab(1, 1.1, 0.8), slab(2, 0.8, 0.8), slab(3, 1.4, 0.7), slab(4, 1.25, 0.9), slab(5, 0.95, 0.95)]; yield; // unlabelled: no overlay noise
+  T.polySlab = [1, 2, 3, 4, 5, 6].map(polySlab); yield;
+  T.kerb = [1, 2, 3].map((s) => slab(10 + s, 1.3 + s * 0.15, 0.32)); yield;
+  T.block = [1, 2].map((sd) => { const b = new Builder(); stoneInto(b, { sx: 1.2, sy: 0.7, sz: 0.9, p: 5, rough: 0.08, seed: sd, detail: 2, col: STONE, growth: GROW }); b.xform(0, I3, 0, 0.3, 0); return b.build(); }); yield;
   T.ruinsFurniture = {
     lantern: [1, 2, 3].map((s) => furniture('lantern', s, STYLES.pagoda)),
     stela: [1, 2, 3, 4].map((s) => furniture('stela', s * 7, STYLES.maya)),

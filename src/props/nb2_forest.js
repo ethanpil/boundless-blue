@@ -15,18 +15,18 @@ import { NB2, pick, tintOf, chunkRng, poolOf, itemSpots, shaftMesh, Occ, planned
 
 const F = {};
 const KINDS = ['snag', 'broad', 'cypress', 'broken', 'fork'];
-export function initForest(tier) {
-  F.tree = [['snag', 11], ['snag', 12], ['broad', 13], ['cypress', 14], ['broken', 15], ['fork', 16], ['snag', 17], ['broken', 18]].map(([k, s]) => drainG(treeG(4100 + s * 31, k, { tier })));
-  F.log = [1, 2, 3].map((s) => drainG(logG(4300 + s * 17, { tier })));
-  F.stump = [1, 2, 3].map((s) => drainG(stumpG(4400 + s * 13)));
+export function* initForest(tier) {
+  F.tree = [['snag', 11], ['snag', 12], ['broad', 13], ['cypress', 14], ['broken', 15], ['fork', 16], ['snag', 17], ['broken', 18]].map(([k, s]) => drainG(treeG(4100 + s * 31, k, { tier }))); yield;
+  F.log = [1, 2, 3].map((s) => drainG(logG(4300 + s * 17, { tier }))); yield;
+  F.stump = [1, 2, 3].map((s) => drainG(stumpG(4400 + s * 13))); yield;
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(4500 + i * 19 + o));
-  F.plumose = R(6, (s) => plumose(s, { h: 0.18 + (s % 4) * 0.06 }));
-  F.streamer = R(8, (s) => streamers(s, { L: 0.8 + (s % 4) * 0.35, n: 7 + (s % 5) * 2 }), 1);
-  F.enc = R(6, (s) => encrust(s, { r: 0.12 + (s % 4) * 0.05, h: 0.05 + (s % 3) * 0.025, lobes: 0.6, detail: 1, elong: 1 + (s % 3) * 0.4 }), 2);
-  F.mussel = R(4, (s) => cheapMussels(s, { n: 8 + (s % 3) * 5, r: 0.1 + (s % 3) * 0.05, L: 0.075, col: [0.12, 0.12, 0.16], edge: [0.35, 0.3, 0.25] }), 3);
-  F.tunic = R(3, (s) => tunicates(s, { n: 3 + (s % 3) * 2, H: 0.06, R: 0.02 }), 4);
-  F.fuzz = R(4, (s) => fuzzTuft(s, { n: 14 + (s % 3) * 6, r: 0.06, h: 0.12 + (s % 3) * 0.05 }), 5);
-  F.twig = R(8, twig, 6);
+  F.plumose = R(6, (s) => plumose(s, { h: 0.18 + (s % 4) * 0.06 })); yield;
+  F.streamer = R(8, (s) => streamers(s, { L: 0.8 + (s % 4) * 0.35, n: 7 + (s % 5) * 2 }), 1); yield;
+  F.enc = R(6, (s) => encrust(s, { r: 0.12 + (s % 4) * 0.05, h: 0.05 + (s % 3) * 0.025, lobes: 0.6, detail: 1, elong: 1 + (s % 3) * 0.4 }), 2); yield;
+  F.mussel = R(4, (s) => cheapMussels(s, { n: 8 + (s % 3) * 5, r: 0.1 + (s % 3) * 0.05, L: 0.075, col: [0.12, 0.12, 0.16], edge: [0.35, 0.3, 0.25] }), 3); yield;
+  F.tunic = R(3, (s) => tunicates(s, { n: 3 + (s % 3) * 2, H: 0.06, R: 0.02 }), 4); yield;
+  F.fuzz = R(4, (s) => fuzzTuft(s, { n: 14 + (s % 3) * 6, r: 0.06, h: 0.12 + (s % 3) * 0.05 }), 5); yield;
+  F.twig = R(8, twig, 6); yield;
   lab(F.enc, 'Encrusting sponge', null);
   lab(F.mussel, 'Mussel clump', 'Mussels lash themselves to drowned wood with tough byssal threads.');
   lab(F.tunic, 'Sea squirts', 'Sea squirt larvae have a backbone-like rod: they are distant cousins of ours.');

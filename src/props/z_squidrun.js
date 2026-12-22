@@ -6,6 +6,7 @@
 // template per chunk, a few bytes per item); the far field gets low-poly egg mops as T.srFarEggs.
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, T, vn3, lerp } from './core.js';
 import { MAT } from './materials.js';
+import { unit } from './units.js';
 import { anemone, seastar, rock } from './shapes.js';
 import { pathCache, clearBox, SOFT, SOLID, seat, put, segFor, lowK, slice, nbFloor, lab, upTo, mix3 } from './nb_common.js';
 import { IBatch, iput, rr, pick, chunkRng, addStaged } from './nb4_common.js';
@@ -91,24 +92,24 @@ function seaPen(seed, { leaves = 6 } = {}) {
   return b.build();
 }
 
-function init(tier) {
+function* init(tier) {
   if (G.mop) return G;
   const hi = tier === 'high' || tier === 'ultra', low = tier === 'low';
   // (near mops: low 10 capsules of 3 sides, medium 14 of 4, high 18 of 5; the outer band gets a
   // 9-capsule, 3-sided mop. A bed holds a mop or more per square metre, so they have to be cheap)
-  G.mop = [0, 1, 2, 3].map((i) => lab(eggMop(9100 + i, { n: low ? 10 + i : hi ? 18 + i : 14 + i, radial: low ? 3 : hi ? 5 : 4, seg: 1 }), 'Squid egg capsules', null));
-  G.mopLo = [0, 1].map((i) => lab(eggMop(9120 + i, { n: 9 + i * 2, radial: 3, seg: 1 }), 'Squid egg capsules', null));
-  G.dead = [0, 1].map((i) => lab(deadSquid(9130 + i), 'Market squid', null));
-  G.dollar = [lab(sandDollar(9140), 'Sand dollars', null)];
-  G.pen = [0, 1].map((i) => lab(seaPen(9150 + i, { leaves: low ? 4 : 6 }), 'Sea pen', null));
+  G.mop = [0, 1, 2, 3].map((i) => lab(eggMop(9100 + i, { n: low ? 10 + i : hi ? 18 + i : 14 + i, radial: low ? 3 : hi ? 5 : 4, seg: 1 }), 'Squid egg capsules', null)); yield;
+  G.mopLo = [0, 1].map((i) => lab(eggMop(9120 + i, { n: 9 + i * 2, radial: 3, seg: 1 }), 'Squid egg capsules', null)); yield;
+  G.dead = [0, 1].map((i) => lab(deadSquid(9130 + i), 'Market squid', null)); yield;
+  G.dollar = [lab(sandDollar(9140), 'Sand dollars', null)]; yield;
+  G.pen = [0, 1].map((i) => lab(seaPen(9150 + i, { leaves: low ? 4 : 6 }), 'Sea pen', null)); yield;
   // tube anemones: a tall dark tube in the sand, a crown of long banded tentacles (purple, orange, white, brown)
   const AN = [[[0.45, 0.2, 0.6], [0.95, 0.85, 1.0]], [[0.95, 0.45, 0.15], [1.0, 0.85, 0.6]], [[0.85, 0.82, 0.78], [1.0, 1.0, 1.0]], [[0.4, 0.26, 0.16], [0.95, 0.7, 0.4]]];
-  G.anem = AN.map(([tc, tip], i) => { const t = lab(anemone(9160 + i, { tentacles: low ? 14 : hi ? 30 : 20, tlen: 0.4, rows: 2, body: [0.16, 0.12, 0.1], tent: tc, tipC: [tip[0] / tc[0], tip[1] / tc[1], tip[2] / tc[2]], disc: 0.07, height: 0.12, thick: 0.009, tseg: low ? 2 : 3 }), 'Tube anemone', null); t.solid = false; return t; });
-  G.star = [0, 1].map((i) => { const t = lab(seastar(9170 + i, { arms: 5, fat: 2.7 + i * 0.3, curl: 0.03, thin: 0.9, detail: 2 }), 'Bat star', null); t.solid = false; return t; });
-  G.rock = [0, 1, 2].map((i) => lab(rock(9180 + i, { detail: 2, sx: 1, sy: 0.5 + 0.12 * i, sz: 0.8 + 0.1 * i, col: [0.5, 0.47, 0.44], growth: 0.7 }), 'Boulder', null));
+  G.anem = AN.map(([tc, tip], i) => { const t = lab(anemone(9160 + i, { tentacles: low ? 14 : hi ? 30 : 20, tlen: 0.4, rows: 2, body: [0.16, 0.12, 0.1], tent: tc, tipC: [tip[0] / tc[0], tip[1] / tc[1], tip[2] / tc[2]], disc: 0.07, height: 0.12, thick: 0.009, tseg: low ? 2 : 3 }), 'Tube anemone', null); t.solid = false; return t; }); yield;
+  G.star = [0, 1].map((i) => { const t = lab(seastar(9170 + i, { arms: 5, fat: 2.7 + i * 0.3, curl: 0.03, thin: 0.9, detail: 2 }), 'Bat star', null); t.solid = false; return t; }); yield;
+  G.rock = [0, 1, 2].map((i) => lab(rock(9180 + i, { detail: 2, sx: 1, sy: 0.5 + 0.12 * i, sz: 0.8 + 0.1 * i, col: [0.5, 0.47, 0.44], growth: 0.7 }), 'Boulder', null)); yield;
   // far field (props/farfield.js reads T.srFarEggs through zones/squidrun.js): a low mat of mops, and its coarse twin
   const far = (sd, n) => { const t = eggMop(sd, { n, radial: 3, seg: 1 }); t.solid = false; t.label = null; return t; };
-  T.srFarEggs = [0, 1, 2].map((i) => { const t = far(9190 + i, 10); t.lo = far(9195 + i, 5); return t; });
+  T.srFarEggs = [0, 1, 2].map((i) => { const t = far(9190 + i, 10); t.lo = far(9195 + i, 5); return t; }); yield;
   return G;
 }
 
@@ -250,6 +251,6 @@ function* layout(ctx) {
 }
 
 export function register(terrain, env) {
-  init(env.tier);
+  unit('squidrun', () => init(env.tier));
   addStaged(terrain, 'srA', layout, 24);
 }

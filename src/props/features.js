@@ -240,16 +240,16 @@ export function seaPalm(seed) {
   return b.build();
 }
 
-export function initFeatures() {
-  T.arch = [1, 2, 3, 4, 5, 6].map((s) => rockArch(s, { legR: 1.8 + (s % 3) * 0.3, topR: 1.1 + (s % 2) * 0.35 }));
-  T.archSmall = [11, 12, 13].map((s) => rockArch(s, { clear: 1.4, legR: 0.8, topR: 0.55, depth: 4 }));
-  T.ledge = [1, 2, 3, 4, 5].map(rockLedge);
-  T.xmas = [1, 2, 3, 4, 5, 6].map(xmasWorms);
-  T.duster = [1, 2, 3, 4, 5].map(featherDusters);
-  T.chest = [1, 2, 3].map(treasureChest);
-  T.coinSpill = [1, 2, 3].map(coinSpill);
-  T.bell = [1, 2].map(shipBell);
-  T.bottle = [1].map(bottle);
-  T.container = [1, 2, 3, 4, 5, 6].map((s) => container(s));
+export function* initFeatures() {
+  T.arch = [1, 2, 3, 4, 5, 6].map((s) => rockArch(s, { legR: 1.8 + (s % 3) * 0.3, topR: 1.1 + (s % 2) * 0.35 })); yield;
+  T.archSmall = [11, 12, 13].map((s) => rockArch(s, { clear: 1.4, legR: 0.8, topR: 0.55, depth: 4 })); yield;
+  T.ledge = [1, 2, 3, 4, 5].map(rockLedge); yield;
+  T.xmas = [1, 2, 3, 4, 5, 6].map(xmasWorms); yield;
+  T.duster = [1, 2, 3, 4, 5].map(featherDusters); yield;
+  T.chest = [1, 2, 3].map(treasureChest); yield;
+  T.coinSpill = [1, 2, 3].map(coinSpill); yield;
+  T.bell = [1, 2].map(shipBell); yield;
+  T.bottle = [1].map(bottle); yield;
+  T.container = [1, 2, 3, 4, 5, 6].map((s) => container(s)); yield;
   T.seaPalm = [1, 2, 3, 4, 5, 6, 7, 8].map(seaPalm);
 }

@@ -18,6 +18,7 @@ import { initTidepool, layoutTidepool } from './tidepool.js';
 import { initPolar, layoutPolar } from './polar.js';
 import { initPelagic, layoutPelagic } from './pelagic.js';
 import { initFeatures } from './features.js';
+import { unit } from './units.js';
 import { rockGenStages, captureBase, makePool } from './rock_gen.js';
 
 // lightweight per-populator stats (inspect window.__props in the console)
@@ -46,51 +47,14 @@ function wrap(name, fn) {
 }
 
 export function registerProps(terrain, env) {
-  const it = registerPropsSteps(terrain, env);
-  while (!it.next().done);
-}
-
-// The same work in steps (one template group each, in the same order, so the world is identical): main.js boot
-// paints the title card's progress between them instead of freezing it for the ~0.9 s of the whole call.
-// Yields the fraction done (by typical cost); stats.initSteps keeps each step's ms.
-export function* registerPropsSteps(terrain, env) {
-  const steps = [
-    () => {
-      ENV.shape = env.shape;
-      initMaterials();
-      T.rocks = [...rockSet(ROCK_TYPE_KEYS.filter((k) => k !== 'pinnacle'), 4, { detail: 3 }), ...makePool('kelp', 'rocks', 7, 3)];
-    },
-    () => {
-      T.mound = rockSet(['boulder', 'angular', 'sediment', 'undercut', 'volcanic'], 2, { detail: 4, growth: 1.0 });
-      // shared floor micro detail + steer-around pinnacles
-      T.rubble = [pebblePatch(1, { n: 14, r: 0.6, size: 0.07, flat: 0.45, elong: 3, col: [0.85, 0.8, 0.7], growth: 0.4, mode: 2 }), pebblePatch(2, { n: 9, r: 0.4, size: 0.09, flat: 0.5, elong: 2.5, col: [0.8, 0.76, 0.68], growth: 0.5, mode: 2 })];
-      T.pebbles = [pebblePatch(3, { n: 16, r: 0.6, size: 0.06, flat: 0.6, col: [0.7, 0.68, 0.64] }), pebblePatch(4, { n: 7, r: 0.35, size: 0.12, flat: 0.55, col: [0.66, 0.64, 0.6] })];
-      T.grit = [pebblePatch(5, { n: 16, r: 0.55, size: 0.03, flat: 0.35, col: [0.95, 0.9, 0.82], growth: 0 })];
-      T.algae = [algaePatch(1), algaePatch(2, { r: 1.2, col: [0.42, 0.3, 0.14] })];
-      T.spongeLump = [rock(61, { detail: 2, sx: 0.25, sy: 0.2, sz: 0.22, rough: 0.5, growth: 0.3 }), rock(62, { detail: 2, sx: 0.18, sy: 0.25, sz: 0.2, rough: 0.6, growth: 0.3 })];
-    },
-    () => { T.pinnacle = rockSet(['pinnacle'], 6, { detail: 4, growth: 0.9 }); },
-    initReef, initKelp, initSeagrass, initCave, initWreck, initRuins, initVents, initTidepool, initPolar, initPelagic, initSandflat, initFeatures,
-    () => {
-      flagTemplates();
-      nameAll();
-      captureBase(); // startup pools = fallback while a segment's own palette is generated
-    },
-  ];
-  const W = [7, 2, 1, 22, 5, 2, 5, 4, 23, 13, 5, 3, 5, 1, 4, 0.2]; // typical cost of each step (browser, ms / 10)
-  const total = W.reduce((a, b) => a + b, 0);
-  stats.initSteps = [];
-  let busy = 0, done = 0;
-  for (let i = 0; i < steps.length; i++) {
-    const t = performance.now();
-    steps[i]();
-    const ms = performance.now() - t;
-    busy += ms; stats.initSteps.push(Math.round(ms));
-    done += W[i];
-    if (i < steps.length - 1) yield done / total;
-  }
-  stats.init = busy;
-  console.info(`props: templates built in ${stats.init.toFixed(0)} ms`);
+  ENV.shape = env.shape;
+  initMaterials();
+  unit('base', initBase);
+  for (const [name, init] of UNITS) unit(name, function* () {
+    const was = { ...T };
+    yield* init();
+    finish(Object.keys(T).filter((k) => T[k] !== was[k]));
+  });
   // lazy per-segment rock / chimney generation (<= 2 ms slices), ahead of every other populator of a chunk
   terrain.populators.unshift(...rockGenStages());
   const add = (name, layout) => staged(layout).forEach((p, i) => terrain.populators.push(wrap(name + i, p)));
@@ -111,22 +75,43 @@ export function* registerPropsSteps(terrain, env) {
   add('sand', layoutSandflat);
 }
 
+const UNITS = [['reef', initReef], ['kelp', initKelp], ['seagrass', initSeagrass], ['cave', initCave], ['wreck', initWreck], ['ruins', initRuins], ['vents', initVents],
+  ['tidepool', initTidepool], ['polar', initPolar], ['pelagic', initPelagic], ['sandflat', initSandflat], ['features', initFeatures]];
+
+// what every zone uses: rocks, floor micro detail, steer-around pinnacles
+function* initBase() {
+  initMaterials();
+  T.rocks = rockSet(ROCK_TYPE_KEYS.filter((k) => k !== 'pinnacle'), 4, { detail: 3 }); yield;
+  T.rocks.push(...makePool('kelp', 'rocks', 7, 3)); yield;
+  T.mound = rockSet(['boulder', 'angular', 'sediment', 'undercut', 'volcanic'], 2, { detail: 4, growth: 1.0 }); yield;
+  T.rubble = [pebblePatch(1, { n: 14, r: 0.6, size: 0.07, flat: 0.45, elong: 3, col: [0.85, 0.8, 0.7], growth: 0.4, mode: 2 }), pebblePatch(2, { n: 9, r: 0.4, size: 0.09, flat: 0.5, elong: 2.5, col: [0.8, 0.76, 0.68], growth: 0.5, mode: 2 })];
+  T.pebbles = [pebblePatch(3, { n: 16, r: 0.6, size: 0.06, flat: 0.6, col: [0.7, 0.68, 0.64] }), pebblePatch(4, { n: 7, r: 0.35, size: 0.12, flat: 0.55, col: [0.66, 0.64, 0.6] })];
+  T.grit = [pebblePatch(5, { n: 16, r: 0.55, size: 0.03, flat: 0.35, col: [0.95, 0.9, 0.82], growth: 0 })];
+  T.algae = [algaePatch(1), algaePatch(2, { r: 1.2, col: [0.42, 0.3, 0.14] })];
+  T.spongeLump = [rock(61, { detail: 2, sx: 0.25, sy: 0.2, sz: 0.22, rough: 0.5, growth: 0.3 }), rock(62, { detail: 2, sx: 0.18, sy: 0.25, sz: 0.2, rough: 0.6, growth: 0.3 })];
+  T.pinnacle = rockSet(['pinnacle'], 6, { detail: 4, growth: 0.9 }); yield;
+  finish(Object.keys(T));
+}
+// After a unit: what its new template pools need (keys: the ones it made). The startup pools are the fallback while
+// a segment's own palette is generated.
+function finish(keys) { flagTemplates(keys); nameAll(keys); captureBase(keys); }
+
 // support: other props may rest on it (exact top-surface raycast, placed upright)
 // drape: flat patch that follows the floor mesh vertex by vertex
-function flagTemplates() {
-  const set = (keys, f) => { for (const k of keys) if (T[k]) for (const x of Array.isArray(T[k]) ? T[k] : [T[k]]) x[f] = true; };
+function flagTemplates(made) {
+  const set = (keys, f) => { for (const k of keys) if (made.includes(k)) for (const x of Array.isArray(T[k]) ? T[k] : [T[k]]) x[f] = true; };
   set(['rocks', 'mound', 'pinnacle', 'coralMound', 'boulder', 'brain', 'tpRock', 'ventRock', 'caveBlock', 'steps', 'container'], 'support');
   set(['rubble', 'grit', 'algae', 'pebbles', 'mat', 'burrows', 'tpBarnacle', 'tpMussel', 'tpLimpet', 'ventMussels', 'sandDollar'], 'drape');
   // living and natural shapes: scatter.putAt varies their proportions and, where nothing rests on them, deforms
   // each placement (core.flexFor). Supports (rocks, coral heads) only get the wider proportions.
-  const flex = (keys, v) => { for (const k of keys) if (T[k]) for (const x of Array.isArray(T[k]) ? T[k] : [T[k]]) x.flex = v; };
+  const flex = (keys, v) => { for (const k of keys) if (made.includes(k)) for (const x of Array.isArray(T[k]) ? T[k] : [T[k]]) x.flex = v; };
   flex(['stag', 'reefStag', 'elkhorn', 'finger', 'pillar', 'lettuce', 'plateC', 'soft', 'leather', 'whip', 'tubeSp', 'vase',
     'rocks', 'mound', 'pinnacle', 'coralMound', 'boulder', 'brain', 'tpRock'], 1);
   flex(['table', 'barrel', 'fan'], 0.65);
 }
 
 // common names for the "i" overlay
-function nameAll() {
+function nameAll(made) {
   const N = {
     coralMound: 'Coral head',
     fan: 'Gorgonian sea fan', tubeSp: 'Tube sponge', barrel: 'Giant barrel sponge', soft: 'Soft coral', leather: 'Leather coral',
@@ -141,7 +126,7 @@ function nameAll() {
     rubble: 'Coral rubble', spongeLump: 'Encrusting sponge', linckia: 'Blue sea star', cots: 'Crown-of-thorns starfish',
   };
   const fill = (t, n) => { for (const x of Array.isArray(t) ? t : [t]) if (!x.label) x.label = n; };
-  for (const [k, n] of Object.entries(N)) if (T[k]) fill(T[k], n);
+  for (const [k, n] of Object.entries(N)) if (made.includes(k)) fill(T[k], n);
   // one-line fun facts for the overlay (templates that set their own keep theirs)
   const F = {
     coralMound: 'Massive corals grow about a centimetre a year: a head this size can be centuries old.',
@@ -182,7 +167,7 @@ function nameAll() {
     figure: 'Most ancient bronze statues were melted down; stone ones survived for divers to find.',
   };
   const fact = (t, f) => { for (const x of Array.isArray(t) ? t : [t]) if (!x.fact) x.fact = f; };
-  for (const [k, f] of Object.entries(F)) if (T[k]) fact(T[k], f);
+  for (const [k, f] of Object.entries(F)) if (made.includes(k)) fact(T[k], f);
   const S = T.ship, D = T.debris;
   if (S) {
     named(S.wood, 'Galleon wreck'); named(S.woodBow, 'Galleon bow section'); named(S.woodStern, 'Galleon stern section');

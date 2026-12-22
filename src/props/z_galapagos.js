@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { applyWater } from '../water.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, fbm3, sat, sstep, lerp, rotY } from './core.js';
 import { MAT } from './materials.js';
+import { unit } from './units.js';
 import { urchin, seastar, tuft, seaLettuce, barnacles, seaFan, pebblePatch, tubeSponges } from './shapes.js';
 import { encrust, sunCorals } from './nb_shapes.js';
 import { pathCache, clearBox, SOFT, seat, put, upTo, mix3, segFor, lowK, slice, nbFloor, decalDisc, builderMesh, NBMAT, lab, statWrap } from './nb_common.js';
@@ -110,30 +111,30 @@ function foamMaterial() {
   });
 }
 
-function initGal(tier) {
+function* initGal(tier) {
   if (G.rock) return G;
-  G.rock = [0, 1].map((i) => drain(rockJob(tiered(ROCKS[i], tier), 8800 + i * 11)));
-  G.big = [drain(rockJob(tiered(BIG[0], tier), 8850))];
-  G.slab = [drain(rockJob(tiered(SLAB[0], tier), 8860))];
-  G.cobble = [0, 1].map((i) => drain(rockJob(COBBLE[i], 8865 + i)));
-  for (const t of [...G.rock, ...G.big]) warmTpl(t);
-  for (const t of G.slab) warmTpl(t, SLAB_QY);
-  G.arch = [lavaArch(8870)];
-  G.pencil = [0, 1, 2].map((i) => lab(pencilUrchin(8880 + i), 'Pencil urchin', FACT.pencil));
-  G.green = [0, 1].map((i) => lab(urchin(8890 + i, { spines: 26 + i * 6, len: 0.7 + i * 0.12, body: [0.22, 0.42, 0.16] }), 'Green sea urchin', FACT.green));
-  G.star = [0, 1, 2].map((i) => lab(seastar(8900 + i, { arms: 5, fat: 2.3 + i * 0.25, curl: 0.03 + i * 0.02, thin: 1, detail: 2, spines: 12 + i * 4 }), 'Chocolate chip sea star', FACT.star));
-  G.cushion = [0, 1].map((i) => lab(seastar(8905 + i, { arms: 5, fat: 2.9 + i * 0.2, curl: 0.02, thin: 0.9, detail: 2 }), 'Panamic cushion star', FACT.cushion));
-  G.cups = [0, 1, 2].map((i) => { const hi = tier === 'high' || tier === 'ultra', t = sunCorals(8910 + i, { n: tier === 'low' ? 5 + i * 2 : hi ? 10 + i * 5 : 6 + i * 2, spread: hi ? 0.09 + i * 0.04 : 0.1 + i * 0.03 }); t.solid = false; return lab(t, 'Orange cup coral', FACT.cups); });
-  G.barn = [0, 1].map((i) => { const t = barnacles(8920 + i, { n: tier === 'low' ? 12 : 22 + i * 8, r: 0.28 + i * 0.1 }); t.solid = false; return lab(t, 'Barnacles', FACT.barn); });
-  G.turf = [0, 1, 2, 3].map((i) => { const t = tuft(8930 + i, { h: 0.07 + i * 0.025, depth: tier === 'high' || tier === 'ultra' ? 3 : 2 }); t.solid = false; return lab(t, 'Algal turf', FACT.turf); });
-  G.lettuce = [0, 1, 2].map((i) => { const t = seaLettuce(8940 + i, { n: 3 + i, s: 0.2 + i * 0.05 }); t.solid = false; return lab(t, 'Sea lettuce', FACT.lettuce); });
-  G.fan = [0, 1, 2].map((i) => lab(seaFan(8950 + i, { h: 0.7 + i * 0.25 }), 'Sea fan', FACT.fan));
-  G.crust = [0, 1, 2, 3].map((i) => { const t = encrust(8960 + i, { r: 0.12 + i * 0.04, h: 0.012 + (i % 2) * 0.008, lobes: 0.6, detail: 2, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, 'Coralline algae crust', FACT.crust); });
+  G.rock = [0, 1].map((i) => drain(rockJob(tiered(ROCKS[i], tier), 8800 + i * 11))); yield;
+  G.big = [drain(rockJob(tiered(BIG[0], tier), 8850))]; yield;
+  G.slab = [drain(rockJob(tiered(SLAB[0], tier), 8860))]; yield;
+  G.cobble = [0, 1].map((i) => drain(rockJob(COBBLE[i], 8865 + i))); yield;
+  for (const t of [...G.rock, ...G.big]) warmTpl(t); yield;
+  for (const t of G.slab) warmTpl(t, SLAB_QY); yield;
+  G.arch = [lavaArch(8870)]; yield;
+  G.pencil = [0, 1, 2].map((i) => lab(pencilUrchin(8880 + i), 'Pencil urchin', FACT.pencil)); yield;
+  G.green = [0, 1].map((i) => lab(urchin(8890 + i, { spines: 26 + i * 6, len: 0.7 + i * 0.12, body: [0.22, 0.42, 0.16] }), 'Green sea urchin', FACT.green)); yield;
+  G.star = [0, 1, 2].map((i) => lab(seastar(8900 + i, { arms: 5, fat: 2.3 + i * 0.25, curl: 0.03 + i * 0.02, thin: 1, detail: 2, spines: 12 + i * 4 }), 'Chocolate chip sea star', FACT.star)); yield;
+  G.cushion = [0, 1].map((i) => lab(seastar(8905 + i, { arms: 5, fat: 2.9 + i * 0.2, curl: 0.02, thin: 0.9, detail: 2 }), 'Panamic cushion star', FACT.cushion)); yield;
+  G.cups = [0, 1, 2].map((i) => { const hi = tier === 'high' || tier === 'ultra', t = sunCorals(8910 + i, { n: tier === 'low' ? 5 + i * 2 : hi ? 10 + i * 5 : 6 + i * 2, spread: hi ? 0.09 + i * 0.04 : 0.1 + i * 0.03 }); t.solid = false; return lab(t, 'Orange cup coral', FACT.cups); }); yield;
+  G.barn = [0, 1].map((i) => { const t = barnacles(8920 + i, { n: tier === 'low' ? 12 : 22 + i * 8, r: 0.28 + i * 0.1 }); t.solid = false; return lab(t, 'Barnacles', FACT.barn); }); yield;
+  G.turf = [0, 1, 2, 3].map((i) => { const t = tuft(8930 + i, { h: 0.07 + i * 0.025, depth: tier === 'high' || tier === 'ultra' ? 3 : 2 }); t.solid = false; return lab(t, 'Algal turf', FACT.turf); }); yield;
+  G.lettuce = [0, 1, 2].map((i) => { const t = seaLettuce(8940 + i, { n: 3 + i, s: 0.2 + i * 0.05 }); t.solid = false; return lab(t, 'Sea lettuce', FACT.lettuce); }); yield;
+  G.fan = [0, 1, 2].map((i) => lab(seaFan(8950 + i, { h: 0.7 + i * 0.25 }), 'Sea fan', FACT.fan)); yield;
+  G.crust = [0, 1, 2, 3].map((i) => { const t = encrust(8960 + i, { r: 0.12 + i * 0.04, h: 0.012 + (i % 2) * 0.008, lobes: 0.6, detail: 2, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, 'Coralline algae crust', FACT.crust); }); yield;
   // sponges: clusters of small tubes (yellow, purple) and bright encrusting sheets; a slender blue star (names only)
-  G.sponge = [0, 1, 2].map((i) => lab(tubeSponges(8980 + i, { n: tier === 'low' ? 2 + (i > 1) : tier === 'medium' ? 2 + (i > 0) : 3 + i, rings: tier === 'low' ? 3 : tier === 'medium' ? 4 : 5 }), 'Tube sponge', null));
-  G.spcrust = [0, 1, 2].map((i) => { const t = encrust(8985 + i, { r: 0.16 + i * 0.05, h: 0.022 + i * 0.008, lobes: 0.7, detail: 2, elong: 1 + i * 0.25 }); t.solid = false; return lab(t, 'Encrusting sponge', null); });
-  G.bstar = [0, 1].map((i) => lab(seastar(8990 + i, { arms: 5, fat: 1.5 + i * 0.2, curl: 0.03, thin: 1, detail: 2 }), 'Blue sea star', null));
-  G.grit = [0, 1].map((i) => { const t = pebblePatch(8970 + i, { n: 16, r: 0.5, size: 0.05 + i * 0.02, flat: 0.5, col: [0.16, 0.15, 0.15], growth: 0.3, mode: 6.2 + i * 0.3 }); t.solid = false; return t; });
+  G.sponge = [0, 1, 2].map((i) => lab(tubeSponges(8980 + i, { n: tier === 'low' ? 2 + (i > 1) : tier === 'medium' ? 2 + (i > 0) : 3 + i, rings: tier === 'low' ? 3 : tier === 'medium' ? 4 : 5 }), 'Tube sponge', null)); yield;
+  G.spcrust = [0, 1, 2].map((i) => { const t = encrust(8985 + i, { r: 0.16 + i * 0.05, h: 0.022 + i * 0.008, lobes: 0.7, detail: 2, elong: 1 + i * 0.25 }); t.solid = false; return lab(t, 'Encrusting sponge', null); }); yield;
+  G.bstar = [0, 1].map((i) => lab(seastar(8990 + i, { arms: 5, fat: 1.5 + i * 0.2, curl: 0.03, thin: 1, detail: 2 }), 'Blue sea star', null)); yield;
+  G.grit = [0, 1].map((i) => { const t = pebblePatch(8970 + i, { n: 16, r: 0.5, size: 0.05 + i * 0.02, flat: 0.5, col: [0.16, 0.15, 0.15], growth: 0.3, mode: 6.2 + i * 0.3 }); t.solid = false; return t; }); yield;
   return G;
 }
 // Facts shown on screen (FACT): none yet. The drafted ones below were written from search results, and their
@@ -538,7 +539,7 @@ function* layoutB(ctx) {
 export function register(terrain, env) {
   initNB2Materials(); initNB3Materials();
   if (!G.foam) G.foam = foamMaterial();
-  initGal(env.tier);
+  unit('galapagos', () => initGal(env.tier));
   providers(provide);
   stagedNB2(layoutP, 8).forEach((p, i) => terrain.populators.push(statWrap('galP' + i, p)));
   addStaged(terrain, 'galA', layoutA, 48);

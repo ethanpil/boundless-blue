@@ -200,7 +200,7 @@ function gasBottles(seed) {
   return b.build();
 }
 
-export function initDebris() {
+export function* initDebris() {
   T.debris = {
     barrel: vary([barrel(1, false), barrel(3, false)], 4, 71, { disp: 0.08, bend: 0.06, twist: 0.2 }), drum: vary([barrel(2, true), barrel(5, true)], 4, 72, { disp: 0.1, bend: 0.08 }),
     crate: vary([1, 2, 3, 4].map((s) => crate(s, s % 2 === 0)), 2, 73, { disp: 0.03, bend: 0.05, twist: 0.1, smooth: false }),
@@ -210,10 +210,10 @@ export function initDebris() {
     plank: [1, 2, 5, 6].map((s) => plank(s, false)), plate: [3, 4, 7, 8].map((s) => plank(s, true)),
     shot: [1, 2, 3].map(shotPile), ballast: [1, 2, 3, 4].map(ballastPile), boiler: [1, 2, 3].map(boiler), cowl: [1, 2, 3].map(cowlFallen),
     girder: [1, 2, 3].map(girders), tyre: [1, 2, 3].map(tyres), bottles: [1, 2].map(bottles), gas: [1, 2].map(gasBottles),
-  };
+  }; yield;
   const D = T.debris;
   for (const k in D) for (const t of D[k]) growthFilm(t.fx); // a faint growth film, like the hulls
-  for (const t of D.anchor.slice(0, 2)) { t.label = 'Admiralty anchor'; t.fact = 'Old anchors had a stock across the shank, so one fluke always dug into the seabed.'; }
-  for (const t of D.anchor.slice(2)) { t.label = 'Stockless anchor'; t.fact = 'Stockless anchors, from the 1820s on, could be hauled right up into the hawse pipe.'; }
+  for (const t of D.anchor.slice(0, 2)) { t.label = 'Admiralty anchor'; t.fact = 'Old anchors had a stock across the shank, so one fluke always dug into the seabed.'; } yield;
+  for (const t of D.anchor.slice(2)) { t.label = 'Stockless anchor'; t.fact = 'Stockless anchors, from the 1820s on, could be hauled right up into the hawse pipe.'; } yield;
   return D;
 }

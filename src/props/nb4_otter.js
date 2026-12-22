@@ -258,32 +258,32 @@ export const recipeOf = (g) => recipe(g, 'nb4ok', (g) => {
     strawPal: [L(0xff4a6a), L(0xff6a8a), L(0xe8304a), L(0xff8a5a), L(0xd060c0), L(0xff9ab0)].filter((_, i) => u(20 + i) > 0.4),
   };
 });
-export function initOtter(tier) {
-  O.kelp = [3, 5, 7, 9].map((H, i) => drain(giantKelp(4100 + i * 7, H, { tier })));
-  O.kelpFar = [3, 5.5, 8, 10.5].map((H, i) => drain(giantKelp(4120 + i * 7, H, { tier, far: true })));
-  O.bull = [3, 6].map((H, i) => drain(bullKelp(4200 + i * 5, H, { tier })));
-  O.rock = [0, 1, 2].map((i) => drain(rockJob(tiered(OK_ROCKS[i], tier), 4300 + i * 11)));
-  O.big = [drain(rockJob(tiered(OK_BIG[0], tier), 4350))];
-  for (const t of [...O.rock, ...O.big]) warmTpl(t); // contact grids for decorations
-  O.purple = [0, 1, 2, 3].map((i) => urchin(4400 + i, { spines: 44 + i * 6, len: 0.75 + i * 0.1, body: [0.2, 0.05, 0.24] }));
-  O.red = [0, 1, 2].map((i) => urchin(4410 + i, { spines: 44 + i * 6, len: 1.55 + i * 0.15, body: [0.3, 0.03, 0.04] }));
+export function* initOtter(tier) {
+  O.kelp = [3, 5, 7, 9].map((H, i) => drain(giantKelp(4100 + i * 7, H, { tier }))); yield;
+  O.kelpFar = [3, 5.5, 8, 10.5].map((H, i) => drain(giantKelp(4120 + i * 7, H, { tier, far: true }))); yield;
+  O.bull = [3, 6].map((H, i) => drain(bullKelp(4200 + i * 5, H, { tier }))); yield;
+  O.rock = [0, 1, 2].map((i) => drain(rockJob(tiered(OK_ROCKS[i], tier), 4300 + i * 11))); yield;
+  O.big = [drain(rockJob(tiered(OK_BIG[0], tier), 4350))]; yield;
+  for (const t of [...O.rock, ...O.big]) warmTpl(t); yield; // contact grids for decorations
+  O.purple = [0, 1, 2, 3].map((i) => urchin(4400 + i, { spines: 44 + i * 6, len: 0.75 + i * 0.1, body: [0.2, 0.05, 0.24] })); yield;
+  O.red = [0, 1, 2].map((i) => urchin(4410 + i, { spines: 44 + i * 6, len: 1.55 + i * 0.15, body: [0.3, 0.03, 0.04] })); yield;
   lab(O.purple, 'Purple sea urchin', 'Without sea otters to eat them, purple urchins multiply and mow kelp forests down to bare barrens.');
   lab(O.red, 'Red sea urchin', 'Red sea urchins can live for more than 100 years; juvenile urchins shelter under their spines.');
-  O.star = [0, 1, 2, 3, 4].map((i) => seastar(4420 + i, { arms: 5, fat: 1.5 + i * 0.12, curl: 0.04 + i * 0.03, thin: 1.25 + 0.1 * (i % 3), detail: 2 }));
+  O.star = [0, 1, 2, 3, 4].map((i) => seastar(4420 + i, { arms: 5, fat: 1.5 + i * 0.12, curl: 0.04 + i * 0.03, thin: 1.25 + 0.1 * (i % 3), detail: 2 })); yield;
   lab(O.star, 'Ochre sea star', 'The ochre star was the first "keystone species": remove it and the whole shore community changes.');
-  O.straw = [0, 1, 2, 3].map((i) => corynactis(4430 + i, { n: tier === 'low' ? 14 + i * 4 : 22 + i * 7, R: 0.14 + i * 0.06 }));
-  O.crust = [0, 1, 2, 3, 4].map((i) => encrust(4440 + i, { r: 0.12 + i * 0.04, h: 0.012 + (i % 2) * 0.008, lobes: 0.6, detail: 2, elong: 1 + (i % 3) * 0.3 }));
-  for (const t of O.crust) { t.solid = false; lab(t, 'Coralline algae crust', 'Pink crusts on the rocks are coralline algae: seaweeds that build skeletons of limestone.'); }
-  O.abalone = [0, 1, 2, 3].map((i) => abalone(4450 + i));
-  O.drift = [0, 1, 2].map((i) => driftKelp(4460 + i));
-  O.turf = [0, 1, 2, 3].map((i) => { const t = tuft(4470 + i, { h: 0.06 + i * 0.02, depth: 3 }); t.solid = false; return lab(t, 'Coralline turf', 'Jointed coralline algae: stony segments linked by flexible hinges, so they bend in the surge.'); });
-  O.slab = [drain(rockJob(tiered(OK_SLAB[0], tier), 4360))];
-  O.field = [0, 1, 2].map((i) => drain(rockJob(OK_COBBLE[i], 4365 + i)));
-  for (const t of O.slab) warmTpl(t, SLAB_QY);
-  O.juv = [0.4, 0.6, 0.9, 1.3, 1.8].map((H, i) => kelpJuvenile(4520 + i * 13, H)); // young giant kelp on the floor
-  O.palm = [0, 1, 2].map((i) => lab(seaPalm(4490 + i), 'Stalked kelp (Pterygophora)', 'This understory kelp stands on a woody stalk and can live for more than 20 years, growing a ring a year like a tree.'));
-  O.cobble = [0, 1, 2].map((i) => { const t = pebblePatch(4495 + i, { n: 9 + i * 4, r: 0.55 + i * 0.15, size: 0.11 + i * 0.03, flat: 0.55, col: [0.5, 0.48, 0.45], growth: 0.8, mode: 6.3 + i * 0.2 }); t.solid = false; return lab(t, 'Cobbles', 'Storm waves roll cobbles smooth; on a rocky reef every stone carries its own crust of life.'); });
-  O.hash = [0, 1].map((i) => { const t = pebblePatch(4480 + i, { n: 20, r: 0.45, size: 0.035, flat: 0.25, col: [0.9, 0.86, 0.8], growth: 0, mode: 2 }); t.solid = false; return lab(t, 'Shell hash', 'Broken shells of mussels, snails and urchins, sorted by the surge into pale drifts.'); });
+  O.straw = [0, 1, 2, 3].map((i) => corynactis(4430 + i, { n: tier === 'low' ? 14 + i * 4 : 22 + i * 7, R: 0.14 + i * 0.06 })); yield;
+  O.crust = [0, 1, 2, 3, 4].map((i) => encrust(4440 + i, { r: 0.12 + i * 0.04, h: 0.012 + (i % 2) * 0.008, lobes: 0.6, detail: 2, elong: 1 + (i % 3) * 0.3 })); yield;
+  for (const t of O.crust) { t.solid = false; lab(t, 'Coralline algae crust', 'Pink crusts on the rocks are coralline algae: seaweeds that build skeletons of limestone.'); } yield;
+  O.abalone = [0, 1, 2, 3].map((i) => abalone(4450 + i)); yield;
+  O.drift = [0, 1, 2].map((i) => driftKelp(4460 + i)); yield;
+  O.turf = [0, 1, 2, 3].map((i) => { const t = tuft(4470 + i, { h: 0.06 + i * 0.02, depth: 3 }); t.solid = false; return lab(t, 'Coralline turf', 'Jointed coralline algae: stony segments linked by flexible hinges, so they bend in the surge.'); }); yield;
+  O.slab = [drain(rockJob(tiered(OK_SLAB[0], tier), 4360))]; yield;
+  O.field = [0, 1, 2].map((i) => drain(rockJob(OK_COBBLE[i], 4365 + i))); yield;
+  for (const t of O.slab) warmTpl(t, SLAB_QY); yield;
+  O.juv = [0.4, 0.6, 0.9, 1.3, 1.8].map((H, i) => kelpJuvenile(4520 + i * 13, H)); yield; // young giant kelp on the floor
+  O.palm = [0, 1, 2].map((i) => lab(seaPalm(4490 + i), 'Stalked kelp (Pterygophora)', 'This understory kelp stands on a woody stalk and can live for more than 20 years, growing a ring a year like a tree.')); yield;
+  O.cobble = [0, 1, 2].map((i) => { const t = pebblePatch(4495 + i, { n: 9 + i * 4, r: 0.55 + i * 0.15, size: 0.11 + i * 0.03, flat: 0.55, col: [0.5, 0.48, 0.45], growth: 0.8, mode: 6.3 + i * 0.2 }); t.solid = false; return lab(t, 'Cobbles', 'Storm waves roll cobbles smooth; on a rocky reef every stone carries its own crust of life.'); }); yield;
+  O.hash = [0, 1].map((i) => { const t = pebblePatch(4480 + i, { n: 20, r: 0.45, size: 0.035, flat: 0.25, col: [0.9, 0.86, 0.8], growth: 0, mode: 2 }); t.solid = false; return lab(t, 'Shell hash', 'Broken shells of mussels, snails and urchins, sorted by the surge into pale drifts.'); }); yield;
   return O;
 }
 export function otterProviders(provide) {

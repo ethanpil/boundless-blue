@@ -3,6 +3,7 @@
 // trees, speleothems) through rock_gen.js palettes, so nothing repeats from one visit to the next.
 // Each biome registers staged populators (layout stages <= ~3 ms slices, then merge stages).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, statWrap, NBSTATS, NBDBG } from './nb_common.js';
 import { provide } from './rock_gen.js';
@@ -24,10 +25,10 @@ export function registerNewBiomeProps2(terrain, env) {
   initMaterials();
   initNBMaterials();
   initNB2Materials();
-  initSeamount();
-  initForest(env.tier);
-  initChampagne();
-  initBluehole();
+  unit('seamount', initSeamount);
+  unit('sunkenforest', () => initForest(env.tier));
+  unit('champagne', initChampagne);
+  unit('bluehole', initBluehole);
   // per-segment palettes (generated in <= 2 ms slices ahead of the camera)
   provide('seamount', 'nb2smRock', 10, (seg, k, tier) => rockJob(tiered(SM_ROCKS[(k + (seg.seed >>> 4)) % SM_ROCKS.length], tier), (seg.seed ^ (k * 0x9e3779b1)) >>> 0), 2);
   provide('seamount', 'nb2smFan', 8, (seg, k) => once(() => named(giantFan((seg.seed ^ (k * 0x2545f491)) >>> 0, { h: 1.6 + ((seg.seed >>> (k + 2)) % 9) * 0.13, lobes: 1 + ((seg.seed >>> k) % 3 === 0 ? 1 : 0) + (k === 7 ? 1 : 0), cup: 0.03 + (k % 4) * 0.03 }), SM_FAN))(), 2);

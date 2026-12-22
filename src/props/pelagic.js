@@ -30,8 +30,10 @@ function sargassum(seed) {
   return b.build();
 }
 
-export function initPelagic() {
-  T.sargassum = vary([1, 2, 3, 4, 5, 6, 7, 8].map(sargassum), 2, 131, { disp: 0.1, bend: 0.1, twist: 0.6 });
+export function* initPelagic() {
+  const raw = [];
+  for (let k = 1; k <= 8; k++) { raw.push(sargassum(k)); if (!(k % 3)) yield; }
+  T.sargassum = vary(raw, 2, 131, { disp: 0.1, bend: 0.1, twist: 0.6 }); yield;
   for (const t of T.sargassum) t.fact = 'Floating sargassum rafts are nurseries: young sea turtles hide and feed in them for years.';
 }
 

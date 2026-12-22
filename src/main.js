@@ -7,7 +7,8 @@ import { BIOMES, BIOME_KEYS, BiomeSequence, WorldShape, sv, blueHoleOf, lostCity
 import { Terrain } from './terrain.js';
 import { Background, Surface, MarineSnow } from './env.js';
 import { Post } from './post.js';
-import { registerPropsSteps } from './props/index.js';
+import { registerProps } from './props/index.js';
+import { setLazy, unitsDone, need } from './props/units.js';
 import { registerNewBiomeProps } from './props/newbiomes.js';
 import { registerNewBiomeProps2 } from './props/newbiomes2.js';
 import { registerNewBiomeProps3 } from './props/newbiomes3.js';
@@ -43,7 +44,8 @@ const GRADE_K = Math.min(2, Math.max(0, num('grade') ?? 1));
 const FILL_K = num('fill') === null ? null : Math.min(2, Math.max(0, num('fill')));
 const QUALITY = PRESETS[qs.get('quality')] ? qs.get('quality') : 'auto'; // auto | low | medium | high | ultra
 const BENCH = qs.get('bench') === '1'; // the speed test: every zone at a fixed place, adaptation off (src/bench.js)
-const FPS_CAP = qs.has('fps') ? Math.max(0, parseFloat(qs.get('fps'))) : BENCH ? 0 : 60; // 0 = uncapped
+const FPS_URL = qs.has('fps') ? Math.max(0, num('fps') ?? 60) : BENCH ? 0 : 60; // 0 = uncapped
+let FPS_CAP = FPS_URL; // (30 with the battery saver: app.setSaver)
 // world-building workers (terrain chunks, sky map, noise texture); ?worker=0 builds everything on this thread
 const workers = qs.get('worker') === '0' ? null : WorkerPool.create();
 
@@ -354,7 +356,7 @@ const app = {
     const g = seq.segs[seq.segAt(s)];
     s = g.end + 100;
     jumping = true;
-    return terrain.primeAsync(s, onProgress, paint).then(() => within(precompile(world), 4000)).finally(() => { jumping = false; });
+    return terrain.primeAsync(s, onProgress, paint, reach()).then(() => within(precompile(world), 4000)).finally(() => { jumping = false; });
   },
   // Jump to a zone in place (no page reload). Returns a promise; onProgress(0..1) reports the rebuild.
   // at: the travel distance to start from (default: random). seek: { key, name } of an animal to find there: it is
@@ -374,6 +376,8 @@ const app = {
   get hovering() { return hover; }, setHover(v) { hover = !!v; },
   // Follow the animal that pick() returned (its uid), or stop (0). following: its name, or '' (it swam off, or none).
   follow(uid, name = '') { followName = uid ? name : ''; director.setFollow(uid); if (!uid && creatures) creatures.director.seek = null; if (uid) hover = false; },
+  // battery saver: 30 frames a second, and no density above one pixel per CSS pixel
+  get saver() { return saver; }, setSaver(v) { saver = !!v; savePref('saver', saver ? 'on' : 'off'); applySaver(); },
   // the start screen (src/start.js) when the page opens
   get startOn() { return loadPref('start', 'on') !== 'off'; }, setStart(v) { savePref('start', v ? 'on' : 'off'); },
   get following() { return director.follow ? followName : ''; },
@@ -535,6 +539,9 @@ const app = {
   },
 };
 window.__ocean.app = app;
+let saver = !BENCH && !qs.has('fps') && loadPref('saver', 'off') === 'on';
+function applySaver() { FPS_CAP = saver ? 30 : FPS_URL; res.setSaver(saver, FPS_CAP); }
+if (saver) applySaver();
 { const m = loadPref('look', 'on'); director.look.mode = m === 'hold' || m === 'off' ? m : 'on'; }
 
 addEventListener('keydown', (e) => {
@@ -745,6 +752,10 @@ function precompile(obj) {
   renderer.setRenderTarget(post.sceneRT);
   try { return renderer.compileAsync(obj, camera, scene).catch(() => {}); } catch (e) { return Promise.resolve(); } finally { renderer.setRenderTarget(prev); }
 }
+// How far ahead scenery shows through the water (m), from its absorption; and how far it has to be built before a dive
+// opens (a margin for clearer weather, and for the metres travelled while the frame loop builds the rest).
+const seen = (y, z) => Math.min(330, Math.max(90, 4.5 / Math.min(y, z)));
+const reach = () => { const g = BIOMES[seq.segs[seq.segAt(s)].key].sigma; return seen(g[1], g[2]) * 1.25 + 40; };
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 // ---------- overdraw ----------
 // Opaque draw order (?osort=). three's default groups by material to save state changes, which draws the seabed
@@ -797,7 +808,7 @@ async function jumpInPlace(key, onProgress, at, seek = null, back = null) {
     jumpDist += s - newS;            // the deck's trip distance carries on from where the jump left
     s = newS; lastSegId = -1; captionTimer = 0;
     placeCamera(0, simTime, C);
-    await terrain.primeAsync(s, onProgress, paint);
+    await terrain.primeAsync(s, onProgress, paint, reach());
     await within(precompile(world), 4000); // the cover stays up until the new zone's shaders are ready
   } finally { jumping = false; }
 }
@@ -822,12 +833,12 @@ function bootProgress(f, label, ms) {
 async function bootStep(to, ms, fn) { bootProgress(to, null, ms); await paint(); fn(); }
 // A boot task in steps (a generator yielding its fraction done), mapped onto the bar from a to b: the page paints
 // whenever ~100 ms of work has piled up (the bar itself eases on the compositor in between); each paint costs a
-// frame or more, which adds up on a busy CPU (registerProps: ~0.9 s in all on a fast laptop).
+// frame or more, which adds up on a busy CPU.
 async function bootSteps(it, a, b) {
   let t = performance.now();
   for (let r = it.next(); !r.done; r = it.next()) {
     if (performance.now() - t < 100) continue;
-    bootProgress(a + (b - a) * r.value, null, 150); await paint(); t = performance.now();
+    bootProgress(a + (b - a) * (r.value || 0), null, 150); await paint(); t = performance.now();
   }
   bootProgress(b, null, 150);
 }
@@ -836,26 +847,25 @@ const timer = new THREE.Timer();
 let time = 0, simTime = 0, lastFrame = 0, causticFrame = 0;
 async function boot() {
   bootProgress(0.1, 'filling the ocean'); await paint();   // the scripts have loaded (index.html creeps to 8% meanwhile)
-  await bootSteps(registerPropsSteps(terrain, env), 0.1, 0.34);
-  bootProgress(0.34, 'raising wrecks and sunken cities');
-  await bootStep(0.37, 250, () => registerNewBiomeProps(terrain, env));
-  await bootStep(0.45, 600, () => registerNewBiomeProps2(terrain, env));
-  await bootStep(0.47, 150, () => registerNewBiomeProps3(terrain, env));
-  await bootStep(0.57, 750, () => registerNewBiomeProps4(terrain, env));
-  await bootStep(0.575, 150, () => registerNewBiomeProps5(terrain, env)); // Lost City
-  await bootStep(0.58, 120, () => registerNewBiomeProps6(terrain, env)); // coldcoral
-  await bootStep(0.585, 140, () => registerNewBiomeProps7(terrain, env)); // whalefall
-  await bootStep(0.59, 200, () => { registerNewBiomeProps8(terrain, env); registerFarField(terrain, env); }); // zone packs; far field last
-  bootProgress(0.59, 'waking the sea life');
-  // The start screen (src/start.js) is up: the dive begins where the viewer says. All that does not depend on the zone
-  // is done by now.
+  // every zone's populators, in this order (the far field last); their templates are made when a zone needs them
+  setLazy(true);
+  for (const register of [registerProps, registerNewBiomeProps, registerNewBiomeProps2, registerNewBiomeProps3, registerNewBiomeProps4, registerNewBiomeProps5,
+    registerNewBiomeProps6, registerNewBiomeProps7, registerNewBiomeProps8, registerFarField]) register(terrain, env);
+  unitsDone();
+  // The start screen (src/start.js) is up: the dive begins where the viewer says. Meanwhile the templates of every zone
+  // are made, a step at a time, so that whatever is chosen is more likely to be ready.
   if (window.__start) {
-    await bootStep(0.6, 100, () => {});
-    const go = await window.__start.choice;
+    let go = null;
+    window.__start.choice.then((c) => { go = c; });
+    for (const it = need(BIOME_KEYS); !go && !it.next().done;) await paint();
+    go = await window.__start.choice;
     if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); }
     mode = go.mode; newMode = go.changed;
     startSeek = go.seek || null;
   }
+  bootProgress(0.2, 'raising the scenery'); await paint();
+  await bootSteps(need([START_KEY]), 0.2, 0.5);
+  bootProgress(0.5, 'waking the sea life');
   await bootStep(0.62, 300, () => {
     creatures = new Creatures(world, env);
     surprises = new Surprises(world, env);
@@ -868,7 +878,7 @@ async function boot() {
     placeCamera(0, 0, C);
   });
   bootProgress(0.62, 'descending'); await paint();
-  await terrain.primeAsync(s, (f) => bootProgress(0.62 + 0.26 * f), paint);
+  await terrain.primeAsync(s, (f) => bootProgress(0.62 + 0.26 * f), paint, reach());
   // shader compiles report no progress: the bar eases most of the way meanwhile
   bootProgress(0.98, 'warming up the lights', 2500); await paint();
   if (noiseJob) {
@@ -891,6 +901,8 @@ async function boot() {
   const l = document.getElementById('loader');
   if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 2600); }
   requestAnimationFrame(frame);
+  // the built site (tools/build.mjs) keeps a copy of itself: it opens at once next time, and offline
+  if (typeof WORKER_URL === 'string' && 'serviceWorker' in navigator && !BENCH) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (BENCH) import('./bench.js').then((m) => m.runBench(window.__ocean, { fps: FPS_CAP, bootMs })).catch((e) => console.error(e));
 }
 
@@ -946,7 +958,7 @@ function tick(dt, draw) {
   time = simTime % 4096; // shader time wraps to keep float precision
   U.uTime.value = time;
   placeCamera(paused ? 0 : dt, simTime, C, dt);
-  terrain.update(s, 4, Math.min(330, Math.max(90, 4.5 / Math.min(U.uSigma.value.y, U.uSigma.value.z))));
+  terrain.update(s, 4, seen(U.uSigma.value.y, U.uSigma.value.z));
   terrain.sky.syncUniforms(Oz);
   updateEnvironment(C);
   // the caustic pattern moves slowly: weak GPUs refresh it at half rate

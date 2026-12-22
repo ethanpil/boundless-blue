@@ -234,26 +234,26 @@ function cassiopea(seed) {
   return ground(b).build();
 }
 
-export function initMangrove() {
+export function* initMangrove() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(700 + i * 13 + o));
   // per drop: six adult roots, two young ones, two crusted old ones (far: three adults, a young and a crusted one)
   const RV = ['adult', 'adult', 'young', 'adult', 'crusted', 'adult', 'adult', 'young', 'crusted', 'adult'];
-  M.root = DROPS.map((d, i) => R(10, (s) => rootTpl(s, d, false, RV[((s - 700 - i * 101) / 13) % 10]), i * 101));
-  M.rootFar = DROPS.map((d, i) => R(5, (s) => rootTpl(s, d, true, ['adult', 'young', 'adult', 'crusted', 'adult'][((s - 750 - i * 103) / 13) % 5]), i * 103 + 50));
-  M.trunk = R(6, trunkTpl);
-  M.drop = R(5, dropRootTpl);
-  M.pneu = [pneuPatch(1, 26, 0.45), pneuPatch(2, 38, 0.6), pneuPatch(3, 16, 0.3), pneuPatch(4, 30, 0.55)];
-  M.leaves = [leafPatch(1, 18, 0.45), leafPatch(2, 26, 0.6), leafPatch(3, 12, 0.3), leafPatch(4, 22, 0.5)];
-  M.floatLeaves = [leafPatch(9, 14, 0.8, true), leafPatch(10, 9, 0.6, true)];
-  M.twigs = R(4, twigPatch);
-  M.branch = R(5, fallenBranch);
-  M.oyster = R(6, (s) => oysterCluster(s, { n: 2 + (s % 4), L: 0.07 + (s % 3) * 0.012 }));
-  M.sponge = R(6, (s) => encrust(s, { r: 0.07 + (s % 3) * 0.03, h: 0.05 + (s % 4) * 0.015, lobes: 0.5, ridges: s % 2 ? 0.25 : 0, detail: 1 }));
-  M.tunic = R(5, (s) => tunicates(s, { n: 3 + (s % 4) }));
-  M.anem = R(4, (k) => anemone(k + 30, { tentacles: 12 + (k % 3) * 3, tlen: 0.14, rows: 2, disc: 0.07, height: 0.05, thick: 0.009, body: [0.45, 0.38, 0.3], tent: k % 2 ? [0.85, 0.55, 0.3] : [0.6, 0.75, 0.55] }));
-  M.fuzz = R(4, (s) => fuzzTuft(s, { n: 14, r: 0.05, h: 0.09 }));
-  M.grass = R(5, (s) => grassPatch(s + 300, { n: 18, r: 0.5, h: 0.36, w: 0.011, base: [0.05, 0.1, 0.03], mid: [0.12, 0.3, 0.06], tipc: [0.32, 0.36, 0.12], sway: 0.16 }));
-  M.cassio = R(3, cassiopea);
+  M.root = DROPS.map((d, i) => R(10, (s) => rootTpl(s, d, false, RV[((s - 700 - i * 101) / 13) % 10]), i * 101)); yield;
+  M.rootFar = DROPS.map((d, i) => R(5, (s) => rootTpl(s, d, true, ['adult', 'young', 'adult', 'crusted', 'adult'][((s - 750 - i * 103) / 13) % 5]), i * 103 + 50)); yield;
+  M.trunk = R(6, trunkTpl); yield;
+  M.drop = R(5, dropRootTpl); yield;
+  M.pneu = [pneuPatch(1, 26, 0.45), pneuPatch(2, 38, 0.6), pneuPatch(3, 16, 0.3), pneuPatch(4, 30, 0.55)]; yield;
+  M.leaves = [leafPatch(1, 18, 0.45), leafPatch(2, 26, 0.6), leafPatch(3, 12, 0.3), leafPatch(4, 22, 0.5)]; yield;
+  M.floatLeaves = [leafPatch(9, 14, 0.8, true), leafPatch(10, 9, 0.6, true)]; yield;
+  M.twigs = R(4, twigPatch); yield;
+  M.branch = R(5, fallenBranch); yield;
+  M.oyster = R(6, (s) => oysterCluster(s, { n: 2 + (s % 4), L: 0.07 + (s % 3) * 0.012 })); yield;
+  M.sponge = R(6, (s) => encrust(s, { r: 0.07 + (s % 3) * 0.03, h: 0.05 + (s % 4) * 0.015, lobes: 0.5, ridges: s % 2 ? 0.25 : 0, detail: 1 })); yield;
+  M.tunic = R(5, (s) => tunicates(s, { n: 3 + (s % 4) })); yield;
+  M.anem = R(4, (k) => anemone(k + 30, { tentacles: 12 + (k % 3) * 3, tlen: 0.14, rows: 2, disc: 0.07, height: 0.05, thick: 0.009, body: [0.45, 0.38, 0.3], tent: k % 2 ? [0.85, 0.55, 0.3] : [0.6, 0.75, 0.55] })); yield;
+  M.fuzz = R(4, (s) => fuzzTuft(s, { n: 14, r: 0.05, h: 0.09 })); yield;
+  M.grass = R(5, (s) => grassPatch(s + 300, { n: 18, r: 0.5, h: 0.36, w: 0.011, base: [0.05, 0.1, 0.03], mid: [0.12, 0.3, 0.06], tipc: [0.32, 0.36, 0.12], sway: 0.16 })); yield;
+  M.cassio = R(3, cassiopea); yield;
   lab(M.oyster, 'Mangrove oysters', 'Oysters cling to the roots and filter the water as the tide rises over them');
   lab(M.sponge, 'Root sponge', 'Sponges on mangrove roots shield them from root-boring isopods');
   lab(M.tunic, 'Sea squirts', 'Sea squirt larvae look like tiny tadpoles with a backbone-like rod');

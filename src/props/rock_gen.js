@@ -9,6 +9,7 @@
 // dropped (their templates are freed once the chunks that used them are disposed).
 import { T } from './core.js';
 import { rockJob, drain, tiered } from './rock_recipes.js';
+import { ready } from './units.js';
 
 export const SLICE = 2;            // ms of generation per stage
 const STAGES = 40;                 // stages per chunk build: up to STAGES * SLICE ms when a palette is missing
@@ -109,6 +110,7 @@ function ensure(seg, tier) {
   const key = keyOf(seg);
   let pal = palettes.get(key);
   if (pal) return pal;
+  if (!ready(seg.key)) return null; // its jobs may use templates that are still to come
   const list = providers.get(seg.key);
   if (!list) return null;
   pal = { seg, key, pools: {}, left: 0 };
@@ -200,10 +202,10 @@ function swap(ctx) {
   }
 }
 
-// Snapshot the startup pools (fallback while a palette is not ready). Call after every init*.
-export function captureBase() {
-  if (!T.bigRocks) T.bigRocks = [...(T.mound || []), ...(T.pinnacle || [])];
-  for (const p of SHARED) if (T[p]) base[p] = T[p].slice();
+// Snapshot the startup pools (fallback while a palette is not ready). Called after each unit (index.js finish).
+export function captureBase(made) {
+  if (!T.bigRocks) { T.bigRocks = [...(T.mound || []), ...(T.pinnacle || [])]; made.push('bigRocks'); }
+  for (const p of SHARED) if (made.includes(p) || (T[p] && !base[p])) base[p] = T[p].slice(); // (made: the pools just built; the others may hold a segment's palette by now)
 }
 
 // Populator stages (register at the front of terrain.populators).

@@ -5,6 +5,7 @@
 // Each zone registers staged populators: an optional plan stage, then layout chains (generators yielding at
 // ~3 ms slices), a registration stage and merge stages (nb4_common.addStaged: 4k-vertex parts joined per batch).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, NBSTATS } from './nb_common.js';
 import { initNB2Materials, stagedNB2 } from './nb2_common.js';
@@ -26,7 +27,7 @@ export function registerNewBiomeProps4(terrain, env) {
   initNB2Materials();
   initNB3Materials();
   initNB4Materials();
-  initOtter(env.tier); initWhale(env.tier); initBay(env.tier); initIce(env.tier); initHadal(env.tier);
+  for (const [name, init] of [['otterkelp', initOtter], ['whaleshark', initWhale], ['biobay', initBay], ['iceedge', initIce], ['hadal', initHadal]]) unit(name, () => init(env.tier));
   otterProviders(provide); whaleProviders(provide); bayProviders(provide); iceProviders(provide); hadalProviders(provide);
   const ms = performance.now() - t0;
   NBSTATS.init4 = ms;

@@ -187,11 +187,11 @@ export const recipeOf = (g) => recipe(g, 'nb3sg', (g) => {
     big: 0.8 + 0.6 * u(10),
   };
 });
-export function initSargassum(tier) {
-  S.near = [0, 1, 2, 3].map((i) => drainG(sargClump(9100 + i * 7, { R: 0.4 + i * 0.1, hang: 0.4 + i * 0.12, pal: PAL[i % PAL.length], natans: i !== 2, detail: 1, tier })));
-  S.far = [0, 1, 2].map((i) => drainG(sargClump(9200 + i * 7, { R: 0.6 + i * 0.15, hang: 0.5, pal: PAL[(i + 1) % PAL.length], detail: 0, tier })));
-  S.hang = [0, 1, 2].map((i) => drainG(sargClump(9300 + i * 7, { R: 0.3 + i * 0.08, hang: 0.8 + i * 0.3, pal: PAL[(i + 2) % PAL.length], puffs: 1, strands: 4 + i, detail: 1, tier })));
-  S.flot = { log: [1, 2, 3].map(driftLog), coco: [1, 2].map(coconut), float: [1, 2, 3].map(fishFloat) };
+export function* initSargassum(tier) {
+  S.near = [0, 1, 2, 3].map((i) => drainG(sargClump(9100 + i * 7, { R: 0.4 + i * 0.1, hang: 0.4 + i * 0.12, pal: PAL[i % PAL.length], natans: i !== 2, detail: 1, tier }))); yield;
+  S.far = [0, 1, 2].map((i) => drainG(sargClump(9200 + i * 7, { R: 0.6 + i * 0.15, hang: 0.5, pal: PAL[(i + 1) % PAL.length], detail: 0, tier }))); yield;
+  S.hang = [0, 1, 2].map((i) => drainG(sargClump(9300 + i * 7, { R: 0.3 + i * 0.08, hang: 0.8 + i * 0.3, pal: PAL[(i + 2) % PAL.length], puffs: 1, strands: 4 + i, detail: 1, tier }))); yield;
+  S.flot = { log: [1, 2, 3].map(driftLog), coco: [1, 2].map(coconut), float: [1, 2, 3].map(fishFloat) }; yield;
   return S;
 }
 export function sargassumProviders(provide) {

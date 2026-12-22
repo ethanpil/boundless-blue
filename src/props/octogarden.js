@@ -27,7 +27,7 @@ function pillow(seed) { // a low, rounded pillow-lava lobe, dark and glassy, a l
   const t = b.build(); t.label = null;
   return t;
 }
-export function initOctoGarden() { G.lobes = [0, 1, 2, 3, 4, 5].map((k) => pillow(2300 + k * 17)); lab(G.lobes, null, null); }
+export function* initOctoGarden() { G.lobes = [0, 1, 2, 3, 4, 5].map((k) => pillow(2300 + k * 17)); yield; lab(G.lobes, null, null); }
 
 // Gardens of a segment (cached, deterministic): centre, side, the lobes [x, s, yaw, tpl, scale], seeps and nests
 // (global x, s pairs).

@@ -155,18 +155,18 @@ export const recipeOf = (g) => recipe(g, 'nb4ie', (g) => {
     stones: 0.5 + 0.9 * u(5), life: 0.5 + 0.9 * u(6), algaeHue: [[0.9, 0.85, 0.8], [1.05, 0.95, 0.75], [0.85, 0.9, 0.85]][Math.floor(u(7) * 3)],
   };
 });
-export function initIce(tier) {
-  I.brin = [1.2, 2.2, 3.4].map((Lb, i) => brinicle(7100 + i, Lb));
-  I.fringe = [1.6, 2.4, 3.2].map((len, i) => icicleFringe(7150 + i, len));
-  I.strands = [0, 1, 2].map((i) => algaeStrands(7200 + i, { n: tier === 'low' ? 8 + i * 3 : 12 + i * 5, R: 0.2 + i * 0.12, Lmax: 0.9 + i * 0.8 }));
-  I.plate = [0, 1].map((i) => platelets(7250 + i, { n: tier === 'low' ? 12 : 18 + i * 10, R: 0.25 + i * 0.15, H: 0.2 + i * 0.12 }));
-  I.stone = [drain(rockJob(tiered(IE_ROCKS[0], tier), 7300)), drain(rockJob(tiered(IE_ROCKS[1], tier), 7301))];
-  for (const t of I.stone) warmTpl(t);
-  I.soft = [0, 1, 2].map((i) => { const t = softTree(7350 + i, { h: 0.25 + i * 0.1, form: 'cauli' }); return lab(t, 'Sea strawberry (Gersemia)', 'Arctic sea strawberries are soft corals: they swell with water to feed and shrink when the current dies.'); });
-  I.sponge = [0, 1, 2, 3].map((i) => sponge(7400 + i, i));
-  I.star = [0, 1, 2].map((i) => lab(seastar(7450 + i, { arms: i === 2 ? 6 : 5, fat: 1.6 + i * 0.3, curl: 0.05, thin: 1.1 }), 'Sea star', 'Polar sea stars grow and move slowly in the cold, and can live for decades.'));
-  I.brittle = [0, 1, 2, 3, 4].map((i) => brittleStar(7500 + i));
-  I.spider = [0, 1, 2].map((i) => seaSpider(7550 + i));
+export function* initIce(tier) {
+  I.brin = [1.2, 2.2, 3.4].map((Lb, i) => brinicle(7100 + i, Lb)); yield;
+  I.fringe = [1.6, 2.4, 3.2].map((len, i) => icicleFringe(7150 + i, len)); yield;
+  I.strands = [0, 1, 2].map((i) => algaeStrands(7200 + i, { n: tier === 'low' ? 8 + i * 3 : 12 + i * 5, R: 0.2 + i * 0.12, Lmax: 0.9 + i * 0.8 })); yield;
+  I.plate = [0, 1].map((i) => platelets(7250 + i, { n: tier === 'low' ? 12 : 18 + i * 10, R: 0.25 + i * 0.15, H: 0.2 + i * 0.12 })); yield;
+  I.stone = [drain(rockJob(tiered(IE_ROCKS[0], tier), 7300)), drain(rockJob(tiered(IE_ROCKS[1], tier), 7301))]; yield;
+  for (const t of I.stone) warmTpl(t); yield;
+  I.soft = [0, 1, 2].map((i) => { const t = softTree(7350 + i, { h: 0.25 + i * 0.1, form: 'cauli' }); return lab(t, 'Sea strawberry (Gersemia)', 'Arctic sea strawberries are soft corals: they swell with water to feed and shrink when the current dies.'); }); yield;
+  I.sponge = [0, 1, 2, 3].map((i) => sponge(7400 + i, i)); yield;
+  I.star = [0, 1, 2].map((i) => lab(seastar(7450 + i, { arms: i === 2 ? 6 : 5, fat: 1.6 + i * 0.3, curl: 0.05, thin: 1.1 }), 'Sea star', 'Polar sea stars grow and move slowly in the cold, and can live for decades.')); yield;
+  I.brittle = [0, 1, 2, 3, 4].map((i) => brittleStar(7500 + i)); yield;
+  I.spider = [0, 1, 2].map((i) => seaSpider(7550 + i)); yield;
   return I;
 }
 export function iceProviders(provide) {

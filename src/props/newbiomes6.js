@@ -3,6 +3,7 @@
 // slices ahead of the camera). Staged like newbiomes4.js: layout chains yielding at ~3 ms, a registration stage,
 // then 4k-vertex merge parts (nb4_common.addStaged).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, NBSTATS } from './nb_common.js';
 import { initNB4Materials, addStaged } from './nb4_common.js';
@@ -15,7 +16,7 @@ export function registerNewBiomeProps6(terrain, env) {
   initMaterials();
   initNBMaterials();
   initNB4Materials();
-  initColdCoral(env.tier);
+  unit('coldcoral', () => initColdCoral(env.tier));
   coldCoralProviders(provide);
   const ms = performance.now() - t0;
   NBSTATS.init6 = ms;

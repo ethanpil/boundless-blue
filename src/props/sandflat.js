@@ -39,9 +39,9 @@ function burrows(seed, { n = 9, r = 1.4 } = {}) {
   return b.build();
 }
 
-export function initSandflat() {
-  T.seaPen = vary([1, 2, 3, 4, 5, 6, 7, 8].map(seaPen), 2, 51, { disp: 0.05, bend: 0.2, twist: 0.3 });
-  T.burrows = vary([1, 2, 3, 4].map((s) => burrows(s, { n: 4 + s * 3, r: 0.8 + s * 0.4 })), 2, 61, { disp: 0.05, bend: 0, twist: 0.6 });
+export function* initSandflat() {
+  T.seaPen = vary([1, 2, 3, 4, 5, 6, 7, 8].map(seaPen), 2, 51, { disp: 0.05, bend: 0.2, twist: 0.3 }); yield;
+  T.burrows = vary([1, 2, 3, 4].map((s) => burrows(s, { n: 4 + s * 3, r: 0.8 + s * 0.4 })), 2, 61, { disp: 0.05, bend: 0, twist: 0.6 }); yield;
   T.tuft = [1, 2, 3, 4, 5, 6].map((k) => grassPatch(900 + k, { n: 4 + k, r: 0.12 + 0.03 * k, h: 0.22 + 0.05 * k, w: 0.025 + 0.003 * k, segs: 2, base: [0.1, 0.18, 0.05], mid: [0.3, 0.55, 0.15], tipc: [0.6, 0.6, 0.25], sway: 0.25 }));
 }
 

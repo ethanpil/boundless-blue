@@ -140,16 +140,16 @@ export const recipeOf = (g) => recipe(g, 'nb4hd', (g) => {
   const u = (k) => sv(g, 490 + k);
   return { xeno: 0.3 + 1.0 * u(0), holo: 0.3 + 1.0 * u(1), mats: u(2) < 0.6 ? 0.4 + u(3) : 0, rocks: 0.5 + 0.9 * u(4), glass: 0.3 + 0.9 * u(5), lily: 0.3 + 0.9 * u(6), ripple: 0.4 + 0.9 * u(7), dir: u(8) * Math.PI };
 });
-export function initHadal(tier) {
-  H.xeno = [0, 1, 2, 3, 4, 5].map((i) => xeno(8100 + i, i % 3));
-  H.pig = [0, 1, 2].map((i) => seaPig(8200 + i));
-  H.elp = [0, 1, 2].map((i) => elpidia(8250 + i));
-  H.psy = [0, 1].map((i) => psychropotes(8300 + i));
-  H.glass = [0, 1].map((i) => hyalonema(8350 + i));
-  H.lily = [0, 1, 2].map((i) => seaLily(8400 + i));
-  H.rock = [drain(rockJob(tiered(HD_ROCKS[0], tier), 8450)), drain(rockJob(tiered(HD_ROCKS[1], tier), 8451))];
-  for (const t of H.rock) warmTpl(t);
-  H.mat = [0, 1, 2].map((i) => { const t = encrust(8500 + i, { r: 0.18 + i * 0.08, h: 0.012, lobes: 0.8, detail: 2 }); t.solid = false; return lab(t, 'Bacterial mat', 'Where fluid seeps from the trench floor, bacteria live on its chemicals and spread in pale mats.'); });
+export function* initHadal(tier) {
+  H.xeno = [0, 1, 2, 3, 4, 5].map((i) => xeno(8100 + i, i % 3)); yield;
+  H.pig = [0, 1, 2].map((i) => seaPig(8200 + i)); yield;
+  H.elp = [0, 1, 2].map((i) => elpidia(8250 + i)); yield;
+  H.psy = [0, 1].map((i) => psychropotes(8300 + i)); yield;
+  H.glass = [0, 1].map((i) => hyalonema(8350 + i)); yield;
+  H.lily = [0, 1, 2].map((i) => seaLily(8400 + i)); yield;
+  H.rock = [drain(rockJob(tiered(HD_ROCKS[0], tier), 8450)), drain(rockJob(tiered(HD_ROCKS[1], tier), 8451))]; yield;
+  for (const t of H.rock) warmTpl(t); yield;
+  H.mat = [0, 1, 2].map((i) => { const t = encrust(8500 + i, { r: 0.18 + i * 0.08, h: 0.012, lobes: 0.8, detail: 2 }); t.solid = false; return lab(t, 'Bacterial mat', 'Where fluid seeps from the trench floor, bacteria live on its chemicals and spread in pale mats.'); }); yield;
   return H;
 }
 export function hadalProviders(provide) {

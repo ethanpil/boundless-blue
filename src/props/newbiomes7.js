@@ -2,6 +2,7 @@
 // rock_gen providers (<= 2 ms slices ahead of the camera), placed by staged layout chains (nb4_common.addStaged:
 // layout slices, registration, 4k-vertex merge parts).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, NBSTATS } from './nb_common.js';
 import { initNB4Materials, addStaged } from './nb4_common.js';
@@ -14,7 +15,7 @@ export function registerNewBiomeProps7(terrain, env) {
   initMaterials();
   initNBMaterials();
   initNB4Materials();
-  initWhaleFall(env.tier);
+  unit('whalefall', () => initWhaleFall(env.tier));
   whaleFallProviders(provide);
   const ms = performance.now() - t0;
   NBSTATS.init7 = ms;

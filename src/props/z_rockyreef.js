@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { applyWater } from '../water.js';
 import { Builder, Batch, TAU, presence, budgetK, CHUNK, vn3, fbm3, sat, sstep, lerp, rotY } from './core.js';
 import { MAT } from './materials.js';
+import { unit } from './units.js';
 import { sv } from '../biomes.js';
 import { urchin, seastar, tuft, pebblePatch, grassPatch, seaFan, tubeSponges } from './shapes.js';
 import { encrust, featherStar, ground } from './nb_shapes.js';
@@ -313,31 +314,31 @@ export const recipeOf = (g) => recipe(g, 'rr', (g) => {
     rockTint: sv(g, 44) < 0.5 ? [[0.25, 0.17, 0.165], [0.27, 0.18, 0.17], [0.23, 0.165, 0.18], [0.26, 0.19, 0.16]] : [[0.3, 0.22, 0.17], [0.31, 0.22, 0.185], [0.275, 0.205, 0.175], [0.3, 0.225, 0.165]],
   };
 });
-function init(tier) {
+function* init(tier) {
   const lo = tier === 'low' || tier === 'medium'; // (the small growth's coarse templates on medium too: it is a third of the triangles)
-  Z.kelp = [0.65, 0.9, 1.15].map((H, i) => drain(goldenKelp(5100 + i * 7, { tier, H })));
-  Z.kelpFar = [0.6, 0.8, 1.0, 1.2].map((H, i) => drain(goldenKelp(5140 + i * 7, { tier, H, far: true })));
-  Z.rock = [0, 1].map((i) => drain(rockJob(tiered(GRANITE.rocks[i], tier), 5200 + i * 11)));
-  Z.big = [drain(rockJob(tiered(GRANITE.big[0], tier), 5250))];
-  Z.slab = [drain(rockJob(tiered(LIME.slab[0], tier), 5260))];
-  Z.cobble = [0, 1].map((i) => drain(rockJob({ ...GRANITE.cobble[i], detail: lo ? 1 : 2 }, 5265 + i)));
-  for (const t of [...Z.rock, ...Z.big]) warmTpl(t);
-  for (const t of Z.slab) warmTpl(t, SLAB_QY);
-  Z.tulip = [0, 1, 2].map((i) => seaTulips(5300 + i, { n: lo ? 2 + i : 3 + i * 2, H: 0.36 + i * 0.1, lo }));
-  Z.finger = [0, 1, 2].map((i) => fingerSponge(5310 + i, { n: 3 + i * 2, H: 0.32 + i * 0.1, lo }));
-  Z.vase = [0, 1, 2].map((i) => { const t = tubeSponges(5320 + i, { n: 2 + (i % 2), h: 0.24 + i * 0.05, r: 0.06 + i * 0.012, rings: lo ? 3 : 5 }); t.solid = false; t.nbR = 0.2; return lab(t, 'Vase sponge', null); });
-  Z.crust = [0, 1, 2, 3].map((i) => { const t = encrust(5330 + i, { r: 0.16 + i * 0.06, h: 0.025 + (i % 2) * 0.02, lobes: 0.6, detail: lo ? 1 : 2, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, 'Encrusting sponge', null); });
-  Z.bryo = [0, 1, 2].map((i) => laceBryo(5340 + i, { R: 0.09 + i * 0.03, lo }));
-  Z.fan = [0, 1, 2].map((i) => { const t = seaFan(5350 + i, { h: 0.45 + i * 0.16 }); t.solid = false; t.nbR = 0.3; return lab(t, 'Sea fan', null); });
-  Z.jewelMat = jewelMaterial();
-  Z.jewel = [0, 1, 2, 3].map((i) => jewelDome(5370 + i, { r: 0.12 + i * 0.035, h: 0.016 + (i % 2) * 0.008, segs: lo ? 7 : 9 }));
-  Z.urchin = [0, 1].map((i) => lab(lo ? urchinLo(5380 + i) : urchin(5380 + i, { spines: 44 + i * 8, len: 0.8 + i * 0.25, body: [0.2, 0.05, 0.24] }), 'Purple sea urchin', null));
-  Z.star = [0, 1, 2].map((i) => lab(seastar(5390 + i, { arms: 5, fat: 2.4 + i * 0.5, curl: 0.03, thin: 1, detail: lo ? 1 : 2 }), 'Biscuit star', null));
-  Z.star11 = [lab(seastar(5395, { arms: 11, fat: 1.3, curl: 0.06, thin: 1.2, detail: lo ? 1 : 2 }), 'Eleven-armed sea star', null)];
-  Z.feather = [0, 1].map((i) => { const t = featherStar(5400 + i, { arms: lo ? 5 : 10 + i * 2, L: 0.16 + i * 0.04 }); t.solid = false; return lab(t, 'Feather star', null); });
-  Z.alga = [0, 1, 2].map((i) => { const t = tuft(5410 + i, { h: 0.12 + i * 0.05, depth: lo ? 1 : 3 }); t.solid = false; return lab(t, 'Red algae', null); });
-  Z.grass = [0, 1].map((i) => { const t = grassPatch(5420 + i, { n: lo ? 9 : 16, r: 0.5 + i * 0.2, h: 0.38 + i * 0.12, w: 0.02, segs: lo ? 2 : 3, sway: 0.16 }); t.solid = false; return lab(t, 'Seagrass', null); });
-  Z.hash = [0, 1].map((i) => { const t = pebblePatch(5430 + i, { n: lo ? 8 : 18, r: 0.45, size: lo ? 0.045 : 0.035, flat: 0.25, col: [0.92, 0.88, 0.82], growth: 0, mode: 2 }); t.solid = false; return lab(t, 'Shell hash', null); });
+  Z.kelp = [0.65, 0.9, 1.15].map((H, i) => drain(goldenKelp(5100 + i * 7, { tier, H }))); yield;
+  Z.kelpFar = [0.6, 0.8, 1.0, 1.2].map((H, i) => drain(goldenKelp(5140 + i * 7, { tier, H, far: true }))); yield;
+  Z.rock = [0, 1].map((i) => drain(rockJob(tiered(GRANITE.rocks[i], tier), 5200 + i * 11))); yield;
+  Z.big = [drain(rockJob(tiered(GRANITE.big[0], tier), 5250))]; yield;
+  Z.slab = [drain(rockJob(tiered(LIME.slab[0], tier), 5260))]; yield;
+  Z.cobble = [0, 1].map((i) => drain(rockJob({ ...GRANITE.cobble[i], detail: lo ? 1 : 2 }, 5265 + i))); yield;
+  for (const t of [...Z.rock, ...Z.big]) warmTpl(t); yield;
+  for (const t of Z.slab) warmTpl(t, SLAB_QY); yield;
+  Z.tulip = [0, 1, 2].map((i) => seaTulips(5300 + i, { n: lo ? 2 + i : 3 + i * 2, H: 0.36 + i * 0.1, lo })); yield;
+  Z.finger = [0, 1, 2].map((i) => fingerSponge(5310 + i, { n: 3 + i * 2, H: 0.32 + i * 0.1, lo })); yield;
+  Z.vase = [0, 1, 2].map((i) => { const t = tubeSponges(5320 + i, { n: 2 + (i % 2), h: 0.24 + i * 0.05, r: 0.06 + i * 0.012, rings: lo ? 3 : 5 }); t.solid = false; t.nbR = 0.2; return lab(t, 'Vase sponge', null); }); yield;
+  Z.crust = [0, 1, 2, 3].map((i) => { const t = encrust(5330 + i, { r: 0.16 + i * 0.06, h: 0.025 + (i % 2) * 0.02, lobes: 0.6, detail: lo ? 1 : 2, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, 'Encrusting sponge', null); }); yield;
+  Z.bryo = [0, 1, 2].map((i) => laceBryo(5340 + i, { R: 0.09 + i * 0.03, lo })); yield;
+  Z.fan = [0, 1, 2].map((i) => { const t = seaFan(5350 + i, { h: 0.45 + i * 0.16 }); t.solid = false; t.nbR = 0.3; return lab(t, 'Sea fan', null); }); yield;
+  Z.jewelMat = jewelMaterial(); yield;
+  Z.jewel = [0, 1, 2, 3].map((i) => jewelDome(5370 + i, { r: 0.12 + i * 0.035, h: 0.016 + (i % 2) * 0.008, segs: lo ? 7 : 9 })); yield;
+  Z.urchin = [0, 1].map((i) => lab(lo ? urchinLo(5380 + i) : urchin(5380 + i, { spines: 44 + i * 8, len: 0.8 + i * 0.25, body: [0.2, 0.05, 0.24] }), 'Purple sea urchin', null)); yield;
+  Z.star = [0, 1, 2].map((i) => lab(seastar(5390 + i, { arms: 5, fat: 2.4 + i * 0.5, curl: 0.03, thin: 1, detail: lo ? 1 : 2 }), 'Biscuit star', null)); yield;
+  Z.star11 = [lab(seastar(5395, { arms: 11, fat: 1.3, curl: 0.06, thin: 1.2, detail: lo ? 1 : 2 }), 'Eleven-armed sea star', null)]; yield;
+  Z.feather = [0, 1].map((i) => { const t = featherStar(5400 + i, { arms: lo ? 5 : 10 + i * 2, L: 0.16 + i * 0.04 }); t.solid = false; return lab(t, 'Feather star', null); }); yield;
+  Z.alga = [0, 1, 2].map((i) => { const t = tuft(5410 + i, { h: 0.12 + i * 0.05, depth: lo ? 1 : 3 }); t.solid = false; return lab(t, 'Red algae', null); }); yield;
+  Z.grass = [0, 1].map((i) => { const t = grassPatch(5420 + i, { n: lo ? 9 : 16, r: 0.5 + i * 0.2, h: 0.38 + i * 0.12, w: 0.02, segs: lo ? 2 : 3, sway: 0.16 }); t.solid = false; return lab(t, 'Seagrass', null); }); yield;
+  Z.hash = [0, 1].map((i) => { const t = pebblePatch(5430 + i, { n: lo ? 8 : 18, r: 0.45, size: lo ? 0.045 : 0.035, flat: 0.25, col: [0.92, 0.88, 0.82], growth: 0, mode: 2 }); t.solid = false; return lab(t, 'Shell hash', null); }); yield;
   return Z;
 }
 function providers() {
@@ -821,7 +822,7 @@ function* layoutB(ctx) {
 
 export function register(terrain, env) {
   initNB2Materials(); initNB3Materials();
-  init(env.tier);
+  unit('rockyreef', () => init(env.tier));
   providers();
   stagedNB2(layoutP, 8).forEach((p, i) => terrain.populators.push(statWrap('rrP' + i, p)));
   addStaged(terrain, 'rrA', layoutA, 48);

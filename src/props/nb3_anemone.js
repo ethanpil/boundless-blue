@@ -74,23 +74,23 @@ const mk = (tier, kind, seed, m, extra = {}) => {
 };
 const MORPH_OF = { mag: 'magnificent', magL: 'magnificent', magB: 'magnificent', magC: 'magnificent', bub: 'bubble', bubL: 'bubble', bubM: 'bubble', bubB: 'bubble', carp: 'carpet', leath: 'leathery', tube: 'tube', mush: 'mushroom' };
 const SUB_OF = { mag: 'magM', magL: 'magM', magB: 'magM', magC: 'magM', bub: 'bubM', bubL: 'bubM', bubM: 'bubM', bubB: 'bubM', carp: 'carpM', leath: 'leathM', tube: 'tubeM', mush: 'mushM' };
-export function initAnemoneField(tier) {
+export function* initAnemoneField(tier) {
   const S = (k) => 7100 + k * 37;
-  A.mag = [0, 3, 5].map((m, i) => drainG(mk(tier, 'mag', S(i), MORPH.magnificent[m], { R: 0.34 + i * 0.06 })));
-  A.bub = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bub', S(10 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m)));
-  A.magL = [0, 3, 5].map((m, i) => drainG(mk(tier, 'magL', S(80 + i), MORPH.magnificent[m], { R: 0.32 + i * 0.06 })));
-  A.bubL = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bubL', S(90 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m)));
-  A.bubM = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bubM', S(95 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m)));
-  A.bubB = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bubB', S(97 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m)));
-  A.magB = [0, 3, 5].map((m, i) => drainG(mk(tier, 'magB', S(85 + i), MORPH.magnificent[m], { R: 0.32 + i * 0.06 })));
-  A.magC = [0, 2, 6].map((m, i) => drainG(mk(tier, 'magC', S(88 + i), MORPH.magnificent[m], { R: 0.34 + i * 0.06 })));
-  A.carp = [0, 1, 3].map((m, i) => drainG(mk(tier, 'carp', S(20 + i), MORPH.carpet[m], { R: 0.35 + i * 0.08 })));
-  A.leath = [0, 1].map((m, i) => drainG(mk(tier, 'leath', S(30 + i), MORPH.leathery[m])));
-  A.tube = [0, 1, 3].map((m, i) => drainG(mk(tier, 'tube', S(40 + i), MORPH.tube[m])));
-  A.mush = [[0, 1], [2, 3], [4, 5]].map((p, i) => drainG(mk(tier, 'mush', S(50 + i), p.flatMap((j) => MORPH.mushroom[j]))));
-  A.rock = [0, 2, 3, 6].map((k, i) => drain(rockJob(AN_ROCKS[k], S(60 + i))));
-  A.zoa = [0, 1, 2, 3].map((i) => polypMat(S(70 + i), { n: 14 + i * 4, r: 0.14 + i * 0.05, size: 0.018 + (i % 2) * 0.006, zoanthid: true }));
-  for (const t of A.zoa) { t.label = 'Zoanthids'; t.fact = 'Zoanthids are colonial polyps; some carry palytoxin, one of the most potent toxins known.'; }
+  A.mag = [0, 3, 5].map((m, i) => drainG(mk(tier, 'mag', S(i), MORPH.magnificent[m], { R: 0.34 + i * 0.06 }))); yield;
+  A.bub = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bub', S(10 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m))); yield;
+  A.magL = [0, 3, 5].map((m, i) => drainG(mk(tier, 'magL', S(80 + i), MORPH.magnificent[m], { R: 0.32 + i * 0.06 }))); yield;
+  A.bubL = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bubL', S(90 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m))); yield;
+  A.bubM = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bubM', S(95 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m))); yield;
+  A.bubB = [0, 1, 3, 5].map((m, i) => drainG(tagged(mk(tier, 'bubB', S(97 + i), MORPH.bubble[m], { R: 0.08 + i * 0.015 }), m))); yield;
+  A.magB = [0, 3, 5].map((m, i) => drainG(mk(tier, 'magB', S(85 + i), MORPH.magnificent[m], { R: 0.32 + i * 0.06 }))); yield;
+  A.magC = [0, 2, 6].map((m, i) => drainG(mk(tier, 'magC', S(88 + i), MORPH.magnificent[m], { R: 0.34 + i * 0.06 }))); yield;
+  A.carp = [0, 1, 3].map((m, i) => drainG(mk(tier, 'carp', S(20 + i), MORPH.carpet[m], { R: 0.35 + i * 0.08 }))); yield;
+  A.leath = [0, 1].map((m, i) => drainG(mk(tier, 'leath', S(30 + i), MORPH.leathery[m]))); yield;
+  A.tube = [0, 1, 3].map((m, i) => drainG(mk(tier, 'tube', S(40 + i), MORPH.tube[m]))); yield;
+  A.mush = [[0, 1], [2, 3], [4, 5]].map((p, i) => drainG(mk(tier, 'mush', S(50 + i), p.flatMap((j) => MORPH.mushroom[j])))); yield;
+  A.rock = [0, 2, 3, 6].map((k, i) => drain(rockJob(AN_ROCKS[k], S(60 + i)))); yield;
+  A.zoa = [0, 1, 2, 3].map((i) => polypMat(S(70 + i), { n: 14 + i * 4, r: 0.14 + i * 0.05, size: 0.018 + (i % 2) * 0.006, zoanthid: true })); yield;
+  for (const t of A.zoa) { t.label = 'Zoanthids'; t.fact = 'Zoanthids are colonial polyps; some carry palytoxin, one of the most potent toxins known.'; } yield;
   return A;
 }
 // per-segment palette jobs (rock_gen.js provide): fresh shapes in this segment's colour morphs

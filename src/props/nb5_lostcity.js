@@ -476,17 +476,17 @@ export const recipeOf = (g) => recipe(g, 'nb5lc', (g) => {
   // fields: pinnacle field density; young: share of venting spires; towers: chance of a big tower per chunk
   return { fields: 0.8 + 0.6 * u(0), young: 0.35 + 0.45 * u(1), towers: 0.35 + 0.5 * u(2), talus: 0.5 + 0.9 * u(3), serp: 0.5 + 0.9 * u(4), veins: 0.4 + 0.9 * u(5), coral: 0.4 + 0.8 * u(6), upW: 0.55 + 0.3 * u(7) };
 });
-export function initLostCity(tier) {
-  H.mat = { pool: poolMaterial(), haze: hazeMaterial(), carb: carbMaterial() };
+export function* initLostCity(tier) {
+  H.mat = { pool: poolMaterial(), haze: hazeMaterial(), carb: carbMaterial() }; yield;
   // startup fallbacks (low resolution; every segment generates its own)
   const run = (it) => { let r; do r = it.next(); while (!r.done); return r.value; };
-  H.spire = [run(spireG(9101, 'low', 0)), run(spireG(9102, 'low', 1)), run(spireG(9103, 'low', 0))].map((t) => warmTpl(t));
-  H.tower = [run(towerG(9111, 'low'))];
-  H.fallen = [run(fallenG(9121, 'low'))];
-  H.serp = [run(named(rockJob(SERP[0], 9131), LC.serp))];
-  H.talus = [run(named(rockJob(TALUS[0], 9141), LC.talus))];
-  H.coral = [0, 1, 2].map((i) => lab(blackCoral(9151 + i, { h: 0.35 + i * 0.15 }), LC.coral[0], LC.coral[1]));
-  H.sponge = [0, 1, 2].map((i) => { const t = encrust(9161 + i, { r: 0.08 + i * 0.04, h: 0.05 + i * 0.02, lobes: 0.6, detail: 1 }); t.solid = false; return lab(t, LC.sponge[0], LC.sponge[1]); });
+  H.spire = [run(spireG(9101, 'low', 0)), run(spireG(9102, 'low', 1)), run(spireG(9103, 'low', 0))].map((t) => warmTpl(t)); yield;
+  H.tower = [run(towerG(9111, 'low'))]; yield;
+  H.fallen = [run(fallenG(9121, 'low'))]; yield;
+  H.serp = [run(named(rockJob(SERP[0], 9131), LC.serp))]; yield;
+  H.talus = [run(named(rockJob(TALUS[0], 9141), LC.talus))]; yield;
+  H.coral = [0, 1, 2].map((i) => lab(blackCoral(9151 + i, { h: 0.35 + i * 0.15 }), LC.coral[0], LC.coral[1])); yield;
+  H.sponge = [0, 1, 2].map((i) => { const t = encrust(9161 + i, { r: 0.08 + i * 0.04, h: 0.05 + i * 0.02, lobes: 0.6, detail: 1 }); t.solid = false; return lab(t, LC.sponge[0], LC.sponge[1]); }); yield;
   return H;
 }
 // the landmark plus its lookup structures (obstacle capsules, base points), each in a step of its own

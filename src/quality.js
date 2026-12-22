@@ -66,12 +66,20 @@ export function tierFor(g, ua = '', touchMac = false, cores = 4) {
   return 'high'; // unknown desktop GPU: the controller steps down if it cannot keep up
 }
 
+// What earlier visits measured on this device: names say little about a phone (every iPhone is "Apple GPU"), so a device
+// that ran the low tier at full rate and full density for 45 s starts as medium next time, and one that could not keep
+// up with every saving made starts a tier lower, for good. { gpu, tier, low: true once it failed }
+const LEARN = 'boundlessBlue.measured', BELOW = { medium: 'low', high: 'medium', ultra: 'high' };
+const learned = (gpu) => { try { const L = JSON.parse(localStorage.getItem(LEARN)); return L && L.gpu === gpu && PRESETS[L.tier] ? L : null; } catch (e) { return null; } };
+const learn = (o) => { try { localStorage.setItem(LEARN, JSON.stringify(o)); } catch (e) { /* storage blocked */ } };
+
 export function detectTier(renderer, requested = 'auto') {
   let t = requested;
   if (!PRESETS[t]) {
     const ua = navigator.userAgent;
     const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // iPadOS reports a Mac UA
-    t = tierFor(gpuName(renderer), ua, touchMac, navigator.hardwareConcurrency || 4);
+    const gpu = gpuName(renderer), L = learned(gpu);
+    t = L ? L.tier : tierFor(gpu, ua, touchMac, navigator.hardwareConcurrency || 4);
   }
   TIER = t;
   setWaterQuality(t); // baked into every water-patched shader as WQ
@@ -117,7 +125,7 @@ export const qualityController = () => ACTIVE;
 export class AdaptiveResolution {
   constructor(renderer, onResize, preset, fpsCap, enabled) {
     this.renderer = renderer; this.onResize = onResize; this.preset = preset;
-    const phone = this.phone = preset === PRESETS.low && PHONE.test(navigator.userAgent);
+    const phone = this.phone = PHONE.test(navigator.userAgent) && (preset === PRESETS.low || preset === PRESETS.medium);
     this.enabled = enabled;
     this._dpr();
     this.scale = phone ? 1 : preset.resStart;
@@ -130,6 +138,7 @@ export class AdaptiveResolution {
     this.level = this.minLevel;
     this.features = this.ladder[this.level];
     this.post = null; this.sun = null;
+    this.topFor = 0; this.floorFor = 0; this.saver = false; // seconds at full quality with room to spare / at the lowest and still slow
     this.slowFor = 0; this.roomFor = 0; this.sinceUp = 1e9; this.stableFor = 0; this.backoff = 0;
     this.lastDown = 'res'; this.lastUp = 'feat'; this.undo = null; // undo: state before the last step up
     renderer.setPixelRatio(this.baseDPR * this.scale);
@@ -140,7 +149,7 @@ export class AdaptiveResolution {
   _dpr() {
     const dpr = window.devicePixelRatio || 1;
     this.baseDPR = Math.min(dpr, this.phone ? 1 : this.preset.dprMax);
-    this.scaleMax = this.phone && this.enabled ? Math.max(1, Math.min(dpr, 2) / this.baseDPR) : 1;
+    this.scaleMax = this.phone && this.enabled && !this.saver ? Math.max(1, Math.min(dpr, 2) / this.baseDPR) : 1;
   }
   // Follow the window to a screen of another density (or a browser zoom): otherwise a window moved from a 1x to a
   // 2x monitor stays blurry, or the reverse keeps paying for 2x. The scale (and the feature level) are kept.
@@ -153,6 +162,17 @@ export class AdaptiveResolution {
   dprChanged() {
     this._dpr();
     this._setScale(Math.min(this.scale, this.scaleMax));
+  }
+  // Battery saver (main.js: 30 frames a second): no density above 1 either.
+  setSaver(on, cap) { this.saver = on; this.fpsCap = cap; this.slowFor = this.roomFor = 0; this.frameAvg = cap > 0 ? 1000 / cap : 16; this.dprChanged(); }
+  // Remember what this device can do (detectTier, next visit).
+  _measure(slow, room, win) {
+    if (this.saver || (this.fpsCap > 0 && this.fpsCap < 50)) return;
+    this.topFor = room && this.level === 0 && this.scale >= this.scaleMax - 1e-3 ? this.topFor + win : slow ? 0 : this.topFor;
+    this.floorFor = slow && this.level === this.ladder.length - 1 && this.scale <= this.resMin + 1e-3 ? this.floorFor + win : 0;
+    const gpu = gpuName(this.renderer), L = learned(gpu);
+    if (this.floorFor > 15 && BELOW[TIER]) { this.floorFor = 0; learn({ gpu, tier: BELOW[TIER], low: true }); }
+    else if (this.topFor > 45 && TIER === 'low' && !(L && L.low)) { this.topFor = 0; learn({ gpu, tier: 'medium' }); }
   }
   get fps() { return 1000 / this.frameAvg; }
   get gpuMs() { return this.post && this.post.gpuValid ? this.post.gpuMs : 0; }
@@ -226,6 +246,7 @@ export class AdaptiveResolution {
     const slow = gpu ? gpu > target * 0.92 && this.frameAvg > target * 1.05 : this.frameAvg > target * 1.1;
     let room = gpu ? gpu < target * 0.62 && this.frameAvg < target * 1.08 : this.frameAvg < target * 1.03;
     if (this.level === 1 && this.minLevel === 0 && this.scale >= 1) room = room && gpu < target * 0.4; // bonus extras
+    this._measure(slow, room, win);
     this.slowFor = slow ? this.slowFor + win : 0;
     this.roomFor = room ? this.roomFor + win : 0;
     const resStep = this.scale < 0.76 || this.level <= this.minLevel || this.lastUp === 'feat';

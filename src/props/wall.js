@@ -64,19 +64,19 @@ function cavernTpl(seed) {
   return t;
 }
 
-export function initWall() {
+export function* initWall() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(900 + i * 17 + o));
-  W.fan = R(10, (s) => seaFan(s, { h: 1.2 + (s % 4) * 0.25 }));
-  W.ear = [...R(4, (s) => elephantEar(s, { H: 0.9 + (s % 3) * 0.2, W: 0.8 + (s % 4) * 0.15, detail: 3 })), ...R(4, (s) => elephantEar(s, { H: 0.6, W: 0.5, th: 0.05, detail: 2 }), 5)];
-  W.black = R(6, (s) => blackCoral(s, { h: 0.9 + (s % 3) * 0.3 }));
-  W.plate = R(8, (s) => shelfPlate(s, { R: 0.55 + (s % 4) * 0.17 }));
-  W.whip = R(6, (s) => seaWhips(s, { n: 1 + (s % 3), h: 1.6 + (s % 3) * 0.5 }));
-  W.crin = R(6, (s) => featherStar(s, { arms: 8 + (s % 3) * 3, L: 0.2 + (s % 3) * 0.05, up: 0.4 + (s % 4) * 0.15 }));
-  W.enc = R(10, (s) => encrust(s, { r: 0.16 + (s % 4) * 0.05, h: 0.07 + (s % 3) * 0.035, lobes: 0.55, detail: 1, ridges: s % 3 === 0 ? 0.3 : 0, elong: 1 + (s % 3) * 0.35 }));
-  W.encHi = R(6, (s) => encrust(s, { r: 0.16 + (s % 4) * 0.05, h: 0.07 + (s % 3) * 0.035, lobes: 0.55, detail: 2, ridges: s % 3 === 0 ? 0.3 : 0, elong: 1 + (s % 3) * 0.35 }), 3);
-  W.sun = R(5, (s) => sunCorals(s, { n: 6 + (s % 4) * 3 }));
-  W.ledge = R(6, ledgeTpl);
-  W.cave = R(4, cavernTpl);
+  W.fan = R(10, (s) => seaFan(s, { h: 1.2 + (s % 4) * 0.25 })); yield;
+  W.ear = [...R(4, (s) => elephantEar(s, { H: 0.9 + (s % 3) * 0.2, W: 0.8 + (s % 4) * 0.15, detail: 3 })), ...R(4, (s) => elephantEar(s, { H: 0.6, W: 0.5, th: 0.05, detail: 2 }), 5)]; yield;
+  W.black = R(6, (s) => blackCoral(s, { h: 0.9 + (s % 3) * 0.3 })); yield;
+  W.plate = R(8, (s) => shelfPlate(s, { R: 0.55 + (s % 4) * 0.17 })); yield;
+  W.whip = R(6, (s) => seaWhips(s, { n: 1 + (s % 3), h: 1.6 + (s % 3) * 0.5 })); yield;
+  W.crin = R(6, (s) => featherStar(s, { arms: 8 + (s % 3) * 3, L: 0.2 + (s % 3) * 0.05, up: 0.4 + (s % 4) * 0.15 })); yield;
+  W.enc = R(10, (s) => encrust(s, { r: 0.16 + (s % 4) * 0.05, h: 0.07 + (s % 3) * 0.035, lobes: 0.55, detail: 1, ridges: s % 3 === 0 ? 0.3 : 0, elong: 1 + (s % 3) * 0.35 })); yield;
+  W.encHi = R(6, (s) => encrust(s, { r: 0.16 + (s % 4) * 0.05, h: 0.07 + (s % 3) * 0.035, lobes: 0.55, detail: 2, ridges: s % 3 === 0 ? 0.3 : 0, elong: 1 + (s % 3) * 0.35 }), 3); yield;
+  W.sun = R(5, (s) => sunCorals(s, { n: 6 + (s % 4) * 3 })); yield;
+  W.ledge = R(6, ledgeTpl); yield;
+  W.cave = R(4, cavernTpl); yield;
   lab(W.fan, 'Gorgonian sea fan', 'Sea fans grow across the current to sieve plankton from the passing water');
   lab(W.ear, 'Elephant ear sponge', 'A single large sponge can filter thousands of litres of water a day');
   lab(W.black, 'Black coral', 'Named for its black skeleton; the living tissue is white, green or orange');

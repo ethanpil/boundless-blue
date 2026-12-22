@@ -15,7 +15,7 @@ export class WorkerPool {
     this.lastProgress = 0; // when a job last went out or came back
     this.workers = [];
     for (let i = 0; i < n; i++) {
-      const w = new Worker(new URL('./world.worker.js', import.meta.url), { type: 'module' });
+      const w = new Worker(typeof WORKER_URL === 'string' ? new URL(WORKER_URL, document.baseURI) : new URL('./world.worker.js', import.meta.url), { type: 'module' }); // (WORKER_URL: the built one, tools/build.mjs)
       w.job = null;
       w.onmessage = (e) => this._done(w, e.data);
       w.onerror = (e) => { e.preventDefault(); this._fail(e.message || 'worker error'); };

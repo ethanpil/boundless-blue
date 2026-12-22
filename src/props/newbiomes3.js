@@ -3,6 +3,7 @@
 // weed clumps (rock_gen.js providers, <= 2 ms slices ahead of the camera), so nothing repeats from one
 // visit to the next. Each biome registers staged populators (layout slices <= ~3 ms, then merge stages).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, statWrap, NBSTATS, NBDBG } from './nb_common.js';
 import { initNB2Materials, stagedNB2 } from './nb2_common.js';
@@ -19,9 +20,9 @@ export function registerNewBiomeProps3(terrain, env) {
   initNBMaterials();
   initNB2Materials();
   initNB3Materials();
-  initAnemoneField(env.tier);
-  initSargassum(env.tier);
-  initJellyLake(env.tier);
+  unit('anemone', () => initAnemoneField(env.tier));
+  unit('sargassum', () => initSargassum(env.tier));
+  unit('jellylake', () => initJellyLake(env.tier));
   anemoneProviders(provide);
   sargassumProviders(provide);
   jellyLakeProviders(provide);

@@ -2,6 +2,7 @@
 // generated per segment through the rock_gen providers (<= 2 ms slices ahead of the camera), placed by staged
 // layout chains (nb4_common.addStaged: layout slices, registration, 4k-vertex merge parts).
 import { ENV } from './core.js';
+import { unit } from './units.js';
 import { initMaterials } from './materials.js';
 import { initNBMaterials, NBSTATS } from './nb_common.js';
 import { initNB2Materials } from './nb2_common.js';
@@ -18,7 +19,7 @@ export function registerNewBiomeProps5(terrain, env) {
   initNB2Materials();
   initNB3Materials();
   initNB4Materials();
-  initLostCity(env.tier);
+  unit('lostcity', () => initLostCity(env.tier));
   lostCityProviders(provide);
   const ms = performance.now() - t0;
   NBSTATS.init5 = ms;

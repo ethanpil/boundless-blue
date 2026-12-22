@@ -42,6 +42,7 @@ const P = {
   exitfull: '<path d="M9 4v5H4M15 4v5h5M20 15h-5v5M9 20v-5H4"/>',
   eye: '<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/>',
   cc: '<rect x="3" y="6" width="18" height="12" rx="2.2"/><path d="M10.4 10.4a2 2 0 1 0 0 3.2M16.4 10.4a2 2 0 1 0 0 3.2"/>',
+  battery: '<rect x="3.5" y="7.5" width="15" height="9" rx="2"/><path d="M21 10.5v3M7 10.5v3M10 10.5v3"/>',
   stats: '<path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',

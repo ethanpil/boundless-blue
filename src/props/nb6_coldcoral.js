@@ -45,18 +45,18 @@ export const recipeOf = (g) => recipe(g, 'nb6cc', (g) => {
   return { darwin, live: (darwin ? 0.45 : 0.75) + 0.5 * u(0), orange: 0.25 + 0.45 * u(1), dead: 0.6 + 0.6 * u(2), rubble: 0.6 + 0.8 * u(3),
     lobster: 0.4 + 0.9 * u(4), brittle: 0.4 + 1.0 * u(5), urchin: 0.3 + 0.8 * u(6), anemone: 0.3 + 0.9 * u(7), moundFact: u(8) < 0.5 ? 'mound' : 'mingulay' };
 });
-export function initColdCoral(tier) {
-  CC.mat = lopheliaMaterial();
-  CC.white = [0, 1].map((i) => labelLive(warmTpl(drainJob(colonyJob(9100 + i, colOpts(tier, 1.0 + 0.3 * i, false))), [0]), false));
-  CC.orange = [0, 1].map((i) => labelLive(warmTpl(drainJob(colonyJob(9110 + i, colOpts(tier, 0.9 + 0.35 * i, true))), [0]), true));
-  CC.dead = [0, 1].map((i) => lab(warmTpl(drainJob(colonyJob(9120 + i, deadOpts(tier, 1.0 + 0.4 * i))), [0]), NAME.dead, CC_FACTS.dead));
-  CC.bush = [0, 1, 2, 3].map((i) => labelLive(bush(9190 + i, i < 2 ? LIVE_WHITE : LIVE_ORANGE), i >= 2)); // white, white, salmon, salmon
-  CC.rubble = [0, 1].map((i) => lab(rubble(9130 + i), 'Coral rubble', CC_FACTS.rubble));
-  CC.lobster = [0, 1].map((i) => lab(squatLobster(9140 + i), 'Squat lobster (Munida)', CC_FACTS.rubble));
-  CC.brittle = [0, 1].map((i) => lab(brittleStar(9150 + i), 'Brittle star', null));
-  CC.urchin = [0, 1].map((i) => lab(pencilUrchin(9160 + i), 'Pencil urchin (Cidaris)', null));
-  CC.anemone = [0, 1].map((i) => lab(anemone(9170 + i), 'Sea anemone', null));
-  CC.xeno = [0, 1, 2].map((i) => { const t = xeno(9180 + i, i % 3); return lab(t, 'Xenophyophore', null); });
+export function* initColdCoral(tier) {
+  CC.mat = lopheliaMaterial(); yield;
+  CC.white = [0, 1].map((i) => labelLive(warmTpl(drainJob(colonyJob(9100 + i, colOpts(tier, 1.0 + 0.3 * i, false))), [0]), false)); yield;
+  CC.orange = [0, 1].map((i) => labelLive(warmTpl(drainJob(colonyJob(9110 + i, colOpts(tier, 0.9 + 0.35 * i, true))), [0]), true)); yield;
+  CC.dead = [0, 1].map((i) => lab(warmTpl(drainJob(colonyJob(9120 + i, deadOpts(tier, 1.0 + 0.4 * i))), [0]), NAME.dead, CC_FACTS.dead)); yield;
+  CC.bush = [0, 1, 2, 3].map((i) => labelLive(bush(9190 + i, i < 2 ? LIVE_WHITE : LIVE_ORANGE), i >= 2)); yield; // white, white, salmon, salmon
+  CC.rubble = [0, 1].map((i) => lab(rubble(9130 + i), 'Coral rubble', CC_FACTS.rubble)); yield;
+  CC.lobster = [0, 1].map((i) => lab(squatLobster(9140 + i), 'Squat lobster (Munida)', CC_FACTS.rubble)); yield;
+  CC.brittle = [0, 1].map((i) => lab(brittleStar(9150 + i), 'Brittle star', null)); yield;
+  CC.urchin = [0, 1].map((i) => lab(pencilUrchin(9160 + i), 'Pencil urchin (Cidaris)', null)); yield;
+  CC.anemone = [0, 1].map((i) => lab(anemone(9170 + i), 'Sea anemone', null)); yield;
+  CC.xeno = [0, 1, 2].map((i) => { const t = xeno(9180 + i, i % 3); return lab(t, 'Xenophyophore', null); }); yield;
   return CC;
 }
 export function coldCoralProviders(provide) {

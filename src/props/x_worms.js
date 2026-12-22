@@ -12,6 +12,7 @@
 // registered as a 'worm-bommie' POI so the camera looks down at it on the way in.
 import { Builder, Batch, T, TAU, staged, groundOf, presence, budgetK, orient, rotY, rotZ, poi } from './core.js';
 import { MAT } from './materials.js';
+import { unit } from './units.js';
 import { statWrap } from './nb_common.js';
 import { mulberry32 } from '../noise.js';
 
@@ -164,7 +165,9 @@ function layout(ctx) {
 }
 
 export function register(terrain, env) {
-  W_HI = Array.from({ length: 12 }, (_, i) => worm(i + 1, false));
-  W_LO = Array.from({ length: 8 }, (_, i) => worm(i + 31, true));
+  unit('worms', function* () {
+    W_HI = Array.from({ length: 12 }, (_, i) => worm(i + 1, false)); yield;
+    W_LO = Array.from({ length: 8 }, (_, i) => worm(i + 31, true));
+  });
   staged(layout, 6).forEach((p, i) => terrain.populators.push(statWrap('xworm' + i, p)));
 }

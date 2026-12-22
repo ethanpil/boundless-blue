@@ -18,6 +18,7 @@ import { make, pickCond, freighter, galleon } from './wreck_types.js';
 import { sailship, tug, trawler, destroyer, yacht, paddle, section, smallBoat } from './wreck_types2.js';
 import { submarine, fighter, bomber, seaplane } from './wreck_air.js';
 import { initDebris } from './wreck_debris.js';
+import { ready } from './units.js';
 
 // ---------- kinds ----------
 // conds: resting-state weights; big: a main slot (else a small slot, which may lie under the flight path when low);
@@ -58,10 +59,10 @@ export function designFor(kind, seed, o = {}) {
 }
 
 // ---------- startup ----------
-export function initWreck() {
+export function* initWreck() {
   // the hull templates are generated per segment; these keys stay for the overlay naming pass in index.js
   T.ship = { wood: [], woodBow: [], woodStern: [], steel: [], steelBow: [], steelStern: [], plane: [], sub: [] };
-  initDebris();
+  yield* initDebris();
 }
 
 // ---------- names ----------
@@ -596,7 +597,7 @@ function patchSteps(ctx, fs, sp, mid, gr) {
 
 export function layoutWreck(ctx) {
   // look ahead: plan the wreck segments coming up and queue their builds
-  for (let s = ctx.s0; s <= ctx.s1 + 460; s += 60) for (const e of ctx.weights(s)) if (e.key === 'wreck' && e.g) { const pl = segmentPlan(ctx, e.g); for (const sl of pl.slots) jobOf(ctx, sl); }
+  if (ready('wreck')) for (let s = ctx.s0; s <= ctx.s1 + 460; s += 60) for (const e of ctx.weights(s)) if (e.key === 'wreck' && e.g) { const pl = segmentPlan(ctx, e.g); for (const sl of pl.slots) jobOf(ctx, sl); }
   const pumpSteps = [];
   for (let k = 0; k < Math.min(24, Q.jobs.length * 6); k++) pumpSteps.push(() => pump(0.95));
   if (presence(ctx, 'wreck') <= 0) return pumpSteps.length ? { batches: [], more: pumpSteps } : null;

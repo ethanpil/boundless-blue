@@ -2,7 +2,13 @@
   "name": "boundless-blue-tools",
   "private": true,
   "type": "module",
-  "description": "Node-side audit harnesses for Boundless Blue (not shipped)",
-  "scripts": { "audit": "node --import ./audit/register.mjs audit/run.mjs" },
-  "devDependencies": { "three": "0.186.1" }
+  "description": "Build step and Node-side audit harnesses for Boundless Blue (not shipped)",
+  "scripts": {
+    "build": "node build.mjs",
+    "audit": "node --import ./audit/register.mjs audit/run.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.186.1"
+  }
 }

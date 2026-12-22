@@ -11,6 +11,7 @@
 // One merged batch per material per chunk (slices are spatially sorted, so frustum culling still drops the side
 // out of view); a per-chunk triangle cap per tier. Nothing gets a label; only big items get an obstacle.
 import { Builder, Batch, T, TAU, vn3, sstep, lerp, rotX, rotY, mul3, orient, groundOf, staged, propClear } from './core.js';
+import { unit } from './units.js';
 import { MAT } from './materials.js';
 import { groundY, pickW } from './scatter.js';
 import { rockInto } from './shapes.js';
@@ -338,10 +339,10 @@ const grassT = () => fam('grass', () => ({ patch: [...(T.turtleFar || []), ...(T
 const K = (w, t, sc, o = {}) => ({ w, t, sc, n: [1, 3], cr: 3, tint: tinted(WHITE), ...o });
 const rockTint = (k, mul = 1) => { const c = BIOMES[k].rock; return tinted([[c[0] * mul * 1.6, c[1] * mul * 1.6, c[2] * mul * 1.6], [c[0] * mul * 1.45, c[1] * mul * 1.5, c[2] * mul * 1.5]], 0.12); };
 const sandTint = (k, mul = 1) => { const c = BIOMES[k].sand; return tinted([[c[0] * mul, c[1] * mul, c[2] * mul]], 0.08); };
-export function initFarField() {
+export function* initFarField() {
   if (built) return;
   built = true;
-  const c = coralT(), r = rockT();
+  const c = coralT(); yield; const r = rockT(); yield;
   const reefKinds = [
     K(4, c.mound, [0.8, 1.5], { ys: [0.7, 1.2], cr: 4.5 }),
     K(1.2, c.bommie, [0.9, 1.6], { big: 2.5, n: [1, 2], cr: 4 }),
@@ -364,35 +365,35 @@ export function initFarField() {
   FAR.softcoral = { capK: 1.3, far: [K(3, c.softRock, [1.1, 1.9], { big: 2.5 }), K(2, c.bommie, [0.9, 1.5], { big: 2.5 }), K(1.5, c.crust, [1.0, 1.7])], maxSlope: 0.45, in: [4, 12], cell: 4, dens: 2.0, floor: 0.3, loD: 12, kinds: [
     K(4, c.softRock, [0.9, 1.8], { n: [1, 3], cr: 4, big: 2.5 }), K(2.5, c.softTree, [0.9, 1.8], { n: [3, 6], cr: 3 }), K(1.5, c.crust, [0.9, 1.6], { cr: 4 }),
     K(0.8, c.bommie, [0.8, 1.4], { big: 2.5 }), K(1.2, c.fan, [0.9, 1.6], { sway: true, lowSkip: true }), K(0.8, r.pile, [0.8, 1.6], { tint: rockTint('softcoral') }),
-  ] };
+  ] }; yield;
   FAR.champagne = { capK: 0.95, far: [K(2, c.softRock, [1.0, 1.7]), K(2, c.bommie, [0.9, 1.4]), K(1.5, r.outcrop, [0.9, 1.5], { tint: rockTint('champagne', 0.9) })], maxSlope: 0.45, in: [4, 12], cell: 5, dens: 1.6, floor: 0.35, loD: 12, kinds: [
     K(2, c.head, [0.8, 1.6], { n: [2, 4] }), K(2, c.softRock, [0.8, 1.5]), K(1.5, c.softTree, [0.8, 1.4], { n: [2, 4] }),
     K(1.5, r.pile, [0.7, 1.5], { tint: rockTint('champagne', 0.9) }), K(1.5, c.crust, [0.8, 1.4]), K(1, c.mound, [0.8, 1.3]),
-  ] };
+  ] }; yield;
   FAR.anemone = { capK: 0.76, far: [K(3, c.anemRock, [1.1, 1.9], { n: [1, 2] }), K(2, c.carpet, [1.2, 2.0], { n: [1, 3] }), K(1, r.outcrop, [0.9, 1.5], { tint: rockTint('anemone') })], maxSlope: 0.45, in: [4, 12], cell: 4, dens: 2.0, floor: 0.3, loD: 8, kinds: [
     K(4, c.carpet, [0.9, 1.8], { n: [2, 5], cr: 4 }), K(4, c.anemRock, [0.9, 1.7], { n: [1, 3], cr: 3.5 }), K(0.8, r.rock, [0.7, 1.6], { tint: rockTint('anemone') }),
     K(1, r.shells, [0.9, 1.5], { n: [1, 2] }), K(0.4, c.softTree, [0.8, 1.3]),
-  ] };
+  ] }; yield;
   FAR.seamount = { capK: 1.3, far: [K(3, r.pile, [1.2, 2.2], { tint: rockTint('seamount'), big: 2 }), K(2, r.outcrop, [1.0, 1.8], { tint: rockTint('seamount') }), K(1, c.softRock, [1.0, 1.6])], maxSlope: 0.45, in: [5, 16], cell: 5, dens: 2.2, floor: 0.4, loD: 12, kinds: [
     K(3, r.pile, [0.9, 2.0], { tint: rockTint('seamount'), big: 2 }), K(2, r.outcrop, [0.8, 1.6], { tint: rockTint('seamount') }), K(2.5, c.fan, [1.0, 2.0], { sway: true, n: [2, 5] }),
     K(1.5, c.sponge, [0.9, 1.6], { n: [1, 3] }), K(1.5, c.crust, [0.9, 1.5]), K(1, c.softRock, [0.8, 1.4]),
-  ] };
+  ] }; yield;
   const cc = coldT();
   FAR.coldcoral = { capK: 1.0, far: [K(3, cc.big, [1.0, 1.6], { big: 2.4 }), K(2, cc.mound, [1.0, 1.8])], in: [5, 16], cell: 7, dens: 2.0, dark: 60, floor: 0.35, kinds: [
     K(3, cc.mound, [0.9, 1.8], { big: 2.4, cr: 4 }), K(1.5, cc.big, [0.9, 1.5], { big: 2.4, n: [1, 1] }), K(2.5, cc.bush, [0.8, 1.6], { n: [2, 6] }),
     K(1, cc.sponge, [0.8, 1.4]), K(1, r.rock, [0.7, 1.5], { tint: rockTint('coldcoral') }),
-  ] };
+  ] }; yield;
   FAR.tidepool = { in: [4, 10], cell: 5, dens: 0.8, floor: 0.4, kinds: [
     K(3, r.pile, [0.6, 1.3], { tint: rockTint('tidepool', 1.1) }), K(2, c.carpet, [0.6, 1.1], { n: [1, 3] }), K(1, r.algae, [0.6, 1.2]),
-  ] };
+  ] }; yield;
   // ---- kelp family: plants follow the forest's own grove field, so the canopy overhead has stipes under it
   const kp = kelpT(), kelpKinds = (k) => [
     K(4, kp.plant, [0.8, 1.3], { fit: 0.9, sway: true, n: [2, 4], cr: 3.5, upright: true }),
     K(2.5, kp.turfRock, [0.8, 1.7], { n: [1, 3] }), K(2, r.rock, [0.8, 2.0], { tint: rockTint(k, 1.1) }), K(1.5, r.pile, [0.8, 1.6], { tint: rockTint(k, 1.1) }),
     K(1.5, kp.under, [0.9, 1.5], { sway: true, n: [2, 4], lowSkip: true }),
   ];
-  FAR.kelp = { capK: 0.65, swayLow: true, in: [5, 16], cell: 6, dens: 2.2, floor: 0.25, grove: true, kinds: kelpKinds('kelp') };
-  FAR.otterkelp = { capK: 0.65, swayLow: true, in: [5, 16], cell: 6, dens: 2.2, floor: 0.3, kinds: kelpKinds('otterkelp') };
+  FAR.kelp = { capK: 0.65, swayLow: true, in: [5, 16], cell: 6, dens: 2.2, floor: 0.25, grove: true, kinds: kelpKinds('kelp') }; yield;
+  FAR.otterkelp = { capK: 0.65, swayLow: true, in: [5, 16], cell: 6, dens: 2.2, floor: 0.3, kinds: kelpKinds('otterkelp') }; yield;
   // ---- meadows and shallows
   const gr = grassT();
   if (gr.patch.length) {
@@ -409,51 +410,51 @@ export function initFarField() {
       K(1.5, gr.patch, [0.8, 1.1], { sway: true, n: [2, 4], upright: true, lowSkip: true }),
     ] };
   }
-  FAR.jellylake = { in: [6, 16], cell: 6, dens: 1.0, floor: 0.3, maxSlope: 0.4, kinds: [K(3, r.algae, [0.8, 1.5], { n: [2, 4] }), K(1, c.sponge, [0.7, 1.2]), K(1, r.rock, [0.6, 1.3], { tint: rockTint('jellylake', 1.1) })] };
+  FAR.jellylake = { in: [6, 16], cell: 6, dens: 1.0, floor: 0.3, maxSlope: 0.4, kinds: [K(3, r.algae, [0.8, 1.5], { n: [2, 4] }), K(1, c.sponge, [0.7, 1.2]), K(1, r.rock, [0.6, 1.3], { tint: rockTint('jellylake', 1.1) })] }; yield;
   // ---- sand, silt and lava: sparse, but never empty
   const dp = deepT();
-  FAR.whaleshark = { in: [8, 20], cell: 9, dens: 0.6, floor: 0.15, capK: 0.6, kinds: [K(2, r.rock, [0.7, 1.6], { tint: rockTint('whaleshark', 1.2) }), K(1.5, r.outcrop, [0.7, 1.3], { tint: rockTint('whaleshark', 1.2) }), K(1.5, r.algae, [0.8, 1.4]), K(1, r.shells, [0.9, 1.5])] };
+  FAR.whaleshark = { in: [8, 20], cell: 9, dens: 0.6, floor: 0.15, capK: 0.6, kinds: [K(2, r.rock, [0.7, 1.6], { tint: rockTint('whaleshark', 1.2) }), K(1.5, r.outcrop, [0.7, 1.3], { tint: rockTint('whaleshark', 1.2) }), K(1.5, r.algae, [0.8, 1.4]), K(1, r.shells, [0.9, 1.5])] }; yield;
   FAR.whalefall = { in: [12, 26], cell: 9, dens: 0.7, floor: 0.15, capK: 0.6, carcass: 15, kinds: [
     K(3, r.pile, [0.8, 1.6], { tint: tinted([[0.3, 0.28, 0.27], [0.26, 0.24, 0.24]]) }), K(1.5, r.outcrop, [0.7, 1.4], { tint: tinted([[0.28, 0.26, 0.25]]) }), K(1, c.head, [0.6, 1.1]),
     K(1, r.rock, [0.6, 1.4], { tint: rockTint('whalefall') }), K(1, r.shells, [0.8, 1.4]),
-  ] };
+  ] }; yield;
   FAR.deepplain = { in: [6, 18], cell: 8, dens: 0.8, dark: 55, floor: 0.2, capK: 0.7, kinds: [
     K(2, dp.vase, [0.8, 1.5]), K(2, dp.pen, [1.0, 1.6], { sway: true, n: [2, 5], lowSkip: true }), K(1, r.rock, [0.6, 1.3], { tint: rockTint('deepplain') }), K(1.5, dp.xeno, [0.8, 1.5], { n: [2, 5] }),
     K(1, r.burrow, [0.7, 1.2], { n: [2, 4], tint: sandTint('deepplain', 1.1) }),
-  ] };
-  FAR.hadal = { in: [6, 20], cell: 8, dens: 0.6, dark: 50, floor: 0.25, maxSlope: 0.35, capK: 0.6, kinds: [K(1, dp.vase, [0.7, 1.3], { maxSlope: 0.35 }), K(2, r.rock, [0.8, 1.8], { tint: rockTint('hadal', 1.2), maxSlope: 0.35 }), K(1.5, dp.xeno, [0.8, 1.4], { maxSlope: 0.35, n: [2, 4] })] };
+  ] }; yield;
+  FAR.hadal = { in: [6, 20], cell: 8, dens: 0.6, dark: 50, floor: 0.25, maxSlope: 0.35, capK: 0.6, kinds: [K(1, dp.vase, [0.7, 1.3], { maxSlope: 0.35 }), K(2, r.rock, [0.8, 1.8], { tint: rockTint('hadal', 1.2), maxSlope: 0.35 }), K(1.5, dp.xeno, [0.8, 1.4], { maxSlope: 0.35, n: [2, 4] })] }; yield;
   const icy = (k) => [K(2, r.pile, [0.9, 1.8], { tint: rockTint(k, 1.2) }), K(1.5, r.outcrop, [0.8, 1.5], { tint: rockTint(k, 1.2) }), K(1, dp.vase, [0.8, 1.4]), K(1.5, dp.softCold, [0.8, 1.5], { n: [2, 4] })];
-  FAR.polar = { in: [6, 18], cell: 8, dens: 0.9, floor: 0.25, capK: 0.7, kinds: icy('polar') };
-  FAR.iceedge = { in: [6, 18], cell: 8, dens: 0.9, floor: 0.25, capK: 0.7, kinds: icy('iceedge') };
+  FAR.polar = { in: [6, 18], cell: 8, dens: 0.9, floor: 0.25, capK: 0.7, kinds: icy('polar') }; yield;
+  FAR.iceedge = { in: [6, 18], cell: 8, dens: 0.9, floor: 0.25, capK: 0.7, kinds: icy('iceedge') }; yield;
   // ---- vents, carbonate towers, drowned forest
   const vt = ventT(), cb = carbT(), wd = woodT();
   FAR.vents = { capK: 0.7, in: [6, 18], cell: 8, dens: 1.2, dark: 90, floor: 0.3, kinds: [
     K(2.5, vt.chimney, [0.6, 1.4], { big: 2.5, cr: 5, n: [1, 3], upright: true }), K(2, r.pile, [0.8, 1.7], { tint: rockTint('vents', 1.1) }), K(2, vt.mat, [0.8, 1.5], { n: [1, 3] }),
     K(1.5, vt.worms, [0.8, 1.4], { n: [1, 3], upright: true }),
-  ] };
+  ] }; yield;
   FAR.lostcity = { in: [6, 18], cell: 8, dens: 1.2, dark: 60, floor: 0.3, kinds: [
     K(3, cb.spire, [0.5, 1.3], { big: 2.5, cr: 4, n: [1, 4], upright: true }), K(2, cb.rubble, [0.7, 1.5], { n: [1, 3] }),
-  ] };
+  ] }; yield;
   FAR.sunkenforest = { capK: 0.85, in: [6, 18], cell: 5, dens: 1.8, floor: 0.35, loD: 12, kinds: [
     K(3, wd.stump, [0.8, 1.5], { big: 1.8, upright: true, n: [1, 4] }), K(1.5, wd.snag, [0.7, 1.3], { big: 2.5, upright: true }), K(1, wd.tree, [0.8, 1.3], { big: 2.5, upright: true, n: [1, 2] }),
     K(2, wd.log, [0.8, 1.4], { n: [1, 3] }), K(1, r.rock, [0.6, 1.3], { tint: rockTint('sunkenforest', 1.1) }), K(1, r.algae, [0.8, 1.4]),
-  ] };
+  ] }; yield;
   // ---- wrecks and ruins: debris fields and more hull outlines; a ruined city on a street grid
   const wr = wreckT(), stn = stoneT();
   FAR.wreck = { capK: 0.55, in: [6, 16], cell: 5, dens: 1.5, floor: 0.25, loD: 12, kinds: [
     K(3, wr.plate, [1.0, 1.8], { n: [2, 5], cr: 4 }), K(2, wr.frames, [1.0, 1.6], { n: [1, 3], upright: true }), K(1.5, wr.girder, [1.0, 1.6], { n: [1, 3] }),
     K(0.8, wr.boiler, [0.9, 1.3], { n: [1, 1] }), K(1.5, r.pile, [0.9, 1.7], { tint: rockTint('wreck', 1.1) }), K(1, r.outcrop, [0.7, 1.3], { tint: rockTint('wreck', 1.1) }),
     K(0.5, wr.hull, [9, 16], { n: [1, 1], dMin: 50, hull: true, upright: true }),
-  ], feats: { n: [1, 2], kind: { t: wr.hull, sc: [10, 16], hull: true, upright: true }, d: [45, 85] } };
+  ], feats: { n: [1, 2], kind: { t: wr.hull, sc: [10, 16], hull: true, upright: true }, d: [45, 85] } }; yield;
   FAR.ruins = { capK: 0.7, in: [5, 14], cell: 5, dens: 2.0, floor: 0.35, grid: 17, loD: 10, kinds: [
     K(3, stn.wall, [0.9, 1.3], { big: 2.2, line: true, n: [1, 3] }), K(1.5, stn.colonnade, [0.9, 1.2], { big: 2.2, line: true, n: [1, 2] }),
     K(2, stn.block, [0.8, 1.4], { n: [2, 4], cr: 3.5 }), K(1.5, stn.heap, [0.9, 1.5], { n: [1, 2] }), K(1, stn.fallen, [0.8, 1.2], { upright: true }),
     K(0.8, stn.platform, [0.8, 1.3], { n: [1, 1], dMin: 20, big: 1.5, line: true }),
-  ], feats: { n: [2, 3], kind: { t: [...stn.stepped, ...stn.tower], sc: [0.9, 1.25], big: 3, line: true }, d: [40, 90] } };
+  ], feats: { n: [2, 3], kind: { t: [...stn.stepped, ...stn.tower], sc: [0.9, 1.25], big: 3, line: true }, d: [40, 90] } }; yield;
   // zone packs (src/zones/): z.far(kit) returns the zone's recipe, built from the shared far template families
   const kit = { K, rockTint, sandTint, tinted, many, fam, WHITE, SOFT, T, coral: c, rock: r, cold: cc, kelp: kp, kelpKinds, grass: gr, deep: dp,
     vent: vt, carb: cb, wood: wd, wreck: wr, stone: stn, reefKinds };
-  for (const z of ZONES) if (z.far) FAR[z.key] = z.far(kit);
+  for (const z of ZONES) if (z.far) FAR[z.key] = z.far(kit); yield;
   T.far = FAR;
 }
 
@@ -718,7 +719,7 @@ function place(env, R, e, K, x, s, cd, big, rng, yaw) {
 
 export const FARSTATS = { hero: 0, heroMax: 0 }; // ms spent stamping hero meshes (total, slowest single stamp)
 export function registerFarField(terrain, env) {
-  initFarField();
+  unit('far', initFarField);
   // every populator registered so far stamps its meshes into the chunk's hero footprint grid as it returns them
   const has = (ctx) => ctx._farAny ?? (ctx._farAny = ctx.segments.some((g) => FAR[g.key]));
   for (let i = 0; i < terrain.populators.length; i++) {

@@ -1,8 +1,20 @@
 """No-cache static dev server (browsers otherwise keep serving stale ES modules).
-Usage: python tools/serve.py [port] [root]   (defaults: 8100, repo root)"""
+index.html asks for the bundles in dist/; this server sends those requests to the modules in src/, so an edit shows on
+the next reload. With "built" as the third argument it serves dist/ as the live site does.
+Usage: python tools/serve.py [port] [root] [built]   (defaults: 8100, repo root)"""
 import functools, http.server, os, sys
 
+built = len(sys.argv) > 3 and sys.argv[3] == 'built'
+
 class Handler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if not built and path.startswith('/dist/'):
+            self.send_response(302)
+            self.send_header('Location', '/src/' + path[6:])
+            self.end_headers()
+        else:
+            super().do_GET()
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()

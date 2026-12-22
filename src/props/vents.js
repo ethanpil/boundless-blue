@@ -972,23 +972,23 @@ export function shimmerMesh(em, rng) { return smokeMesh(em, rng); }
 
 // ---------- init: startup fallbacks + per-segment palette providers ----------
 const N_CHIMNEY = { low: 6, medium: 7, high: 8, ultra: 9 };
-export function initVents() {
+export function* initVents() {
   smokeMaterial(); glowMaterial();
   // fallbacks (used only until a segment's own palette is ready)
   const fb = makeSite(SITES[0], 4242);
-  T.chimney = [drain(edificeG(fb, 11, 'medium', 'spire')), drain(edificeG(makeSite(SITES[1], 4243), 12, 'medium', 'flange')), drain(edificeG(fb, 13, 'medium', 'candelabra')),
-    drain(edificeG(makeSite(SITE_BY.relict, 4244), 14, 'medium', 'stump'))];
-  T.worms = [drain(thicketG(1, { n: 36, r: 0.45, h: 1.0, tier: 'medium' })), drain(thicketG(2, { n: 28, r: 0.4, h: 0.6, small: true, tier: 'medium' }))];
+  T.chimney = [yield* edificeG(fb, 11, 'medium', 'spire'), yield* edificeG(makeSite(SITES[1], 4243), 12, 'medium', 'flange'), yield* edificeG(fb, 13, 'medium', 'candelabra'),
+    yield* edificeG(makeSite(SITE_BY.relict, 4244), 14, 'medium', 'stump')]; yield;
+  T.worms = [drain(thicketG(1, { n: 36, r: 0.45, h: 1.0, tier: 'medium' })), drain(thicketG(2, { n: 28, r: 0.4, h: 0.6, small: true, tier: 'medium' }))]; yield;
   T.ventMussels = [1, 2, 3, 4].map((s) => {
     const t = musselBed(60 + s, { n: 16 + s * 9, r: 0.35 + s * 0.15, col: [0.3, 0.22, 0.1], edge: [0.58, 0.48, 0.24], len: 0.1 + s * 0.012 });
     t.label = 'Vent mussel bed'; t.fact = 'Vent mussels carry bacteria in their gills that turn sulphide or methane into food.'; t.drape = true;
     return t;
-  });
-  T.ventClams = [1, 2, 3].map((s) => clamBed(70 + s, { n: 10 + s * 5, L: 1 + s * 0.5 }));
-  T.ventShells = [1, 2].map((s) => clamBed(80 + s, { n: 12 + s * 6, L: 1.4 + s * 0.4, dead: true }));
-  T.mat = [0, 1, 2, 0, 1, 0].map((c, i) => bacterialMat(90 + i, { col: c }));
-  T.ventRubble = [1, 2, 3].map((s) => { const b = new Builder(), rng = mulberry32(s * 31); drain(rubbleG(b, fb, rng, 5 + s * 2, 0, 0.6 + s * 0.2, 0.18 + s * 0.04)); const t = b.build(); t.label = 'Chimney rubble'; t.fact = 'Sulphide chimneys are brittle: rubble from collapsed spires piles up around every vent.'; return t; });
-  T.ventRock = makePool('vents', 'ventRock', 5, 7);
+  }); yield;
+  T.ventClams = [1, 2, 3].map((s) => clamBed(70 + s, { n: 10 + s * 5, L: 1 + s * 0.5 })); yield;
+  T.ventShells = [1, 2].map((s) => clamBed(80 + s, { n: 12 + s * 6, L: 1.4 + s * 0.4, dead: true })); yield;
+  T.mat = [0, 1, 2, 0, 1, 0].map((c, i) => bacterialMat(90 + i, { col: c })); yield;
+  T.ventRubble = [1, 2, 3].map((s) => { const b = new Builder(), rng = mulberry32(s * 31); drain(rubbleG(b, fb, rng, 5 + s * 2, 0, 0.6 + s * 0.2, 0.18 + s * 0.04)); const t = b.build(); t.label = 'Chimney rubble'; t.fact = 'Sulphide chimneys are brittle: rubble from collapsed spires piles up around every vent.'; return t; }); yield;
+  T.ventRock = makePool('vents', 'ventRock', 5, 7); yield;
   // per-segment palettes: fresh chimneys and thickets for every vents segment
   provide('vents', 'chimney', PLAN_N, (seg, k, tier) => {
     if (k >= (N_CHIMNEY[tier] || 8)) return null;

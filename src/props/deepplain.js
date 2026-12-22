@@ -294,28 +294,28 @@ function seismometer(seed) { // lost ocean-bottom seismometer: frame, instrument
   return t;
 }
 
-export function initDeepplain() {
+export function* initDeepplain() {
   const R = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(1700 + i * 23 + o));
-  D.pen = R(6, seaPen);
-  D.umb = R(4, umbellula);
-  D.lily = R(5, stalkedCrinoid);
-  D.basket = R(5, venusBasket);
-  D.cloud = R(4, cloudSponge);
-  D.xeno = R(6, xeno);
-  D.mound = R(5, burrowMound);
-  D.brittle = R(6, brittleStar);
-  D.pig = R(3, seaPig);
-  D.stone = R(5, dropstone);
-  D.anem = [1, 2].map((k) => anemone(k + 300, { tentacles: 20, tlen: 0.12, rows: 2, disc: 0.06, height: 0.05, thick: 0.008, body: [0.9, 0.8, 0.75], tent: [0.95, 0.85, 0.8] }));
-  D.mussel = R(5, (s) => cheapMussels(s, { n: 26, r: 0.45, L: 0.1, col: [0.32, 0.25, 0.14], edge: [0.55, 0.45, 0.25] }));
-  D.vert = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map((s, i) => vertebra(1800 + i, s));
-  D.rib = [1.4, 1.7, 2.0, 2.3].map((L, i) => rib(1900 + i, L));
+  D.pen = R(6, seaPen); yield;
+  D.umb = R(4, umbellula); yield;
+  D.lily = R(5, stalkedCrinoid); yield;
+  D.basket = R(5, venusBasket); yield;
+  D.cloud = R(4, cloudSponge); yield;
+  D.xeno = R(6, xeno); yield;
+  D.mound = R(5, burrowMound); yield;
+  D.brittle = R(6, brittleStar); yield;
+  D.pig = R(3, seaPig); yield;
+  D.stone = R(5, dropstone); yield;
+  D.anem = [1, 2].map((k) => anemone(k + 300, { tentacles: 20, tlen: 0.12, rows: 2, disc: 0.06, height: 0.05, thick: 0.008, body: [0.9, 0.8, 0.75], tent: [0.95, 0.85, 0.8] })); yield;
+  D.mussel = R(5, (s) => cheapMussels(s, { n: 26, r: 0.45, L: 0.1, col: [0.32, 0.25, 0.14], edge: [0.55, 0.45, 0.25] })); yield;
+  D.vert = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map((s, i) => vertebra(1800 + i, s)); yield;
+  D.rib = [1.4, 1.7, 2.0, 2.3].map((L, i) => rib(1900 + i, L)); yield;
   // the same ribs fallen flat: both ends rest on the ooze
-  D.ribFlat = [1.4, 1.7, 2.0, 2.3].map((L, i) => { const t = rib(1900 + i, L), tp = t.nbTips[0]; return setBase(t, [0, -0.02, 0, tp[0], tp[1], tp[2]]); });
-  D.jaw = [mandible(1950, 1), mandible(1950, -1)];
-  D.skull = [skull(1960), skull(1961)];
-  D.anchor = anchor(1970);
-  D.obs = seismometer(1971);
+  D.ribFlat = [1.4, 1.7, 2.0, 2.3].map((L, i) => { const t = rib(1900 + i, L), tp = t.nbTips[0]; return setBase(t, [0, -0.02, 0, tp[0], tp[1], tp[2]]); }); yield;
+  D.jaw = [mandible(1950, 1), mandible(1950, -1)]; yield;
+  D.skull = [skull(1960), skull(1961)]; yield;
+  D.anchor = anchor(1970); yield;
+  D.obs = seismometer(1971); yield;
   lab(D.pen, 'Sea pen', 'A colony of polyps; many sea pens glow when touched');
   lab(D.umb, 'Deep-sea sea pen (Umbellula)', 'Its polyps sway on a stalk up to two metres tall to catch drifting food');
   lab(D.lily, 'Sea lily (stalked crinoid)', 'Sea lilies are animals related to sea stars, and can creep along on their stalks');

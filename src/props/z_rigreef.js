@@ -13,6 +13,7 @@
 // obstacle capsule each; a leg (and its braces) that would come within the flight tube of the real route is left out.
 import { Builder, Batch, TAU, vn3, fbm3, sstep, lerp, presence, budgetK, CHUNK, T } from './core.js';
 import { MAT } from './materials.js';
+import { unit } from './units.js';
 import { seastar } from './shapes.js';
 import { encrust, cheapMussels } from './nb_shapes.js';
 import { cullBase } from './reef_shapes.js';
@@ -325,22 +326,22 @@ function farMound(seed, { rx = 1.8, h = 0.5, det = 1, pal }) {
   const t = b.build(); t.solid = false; return t;
 }
 
-function init(tier) {
+function* init(tier) {
   if (G.metr) return G;
   const hi = tier === 'high' || tier === 'ultra';
-  G.metr = [0, 1, 2, 3, 4, 5].map((i) => lab(metridium(9100 + i, { h: 0.26 + (i % 3) * 0.09, det: tier === 'low' ? 0 : 1 }), NAME.metr, FACT.metr));
-  G.straw = [0, 1, 2, 3].map((i) => { const t = encrust(9120 + i, { r: 0.16 + i * 0.05, h: 0.03 + (i % 2) * 0.012, lobes: 0.7, detail: hi ? 2 : 1, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, NAME.straw, FACT.straw); });
-  G.sponge = [0, 1, 2].map((i) => { const t = encrust(9130 + i, { r: 0.14 + i * 0.05, h: 0.035 + i * 0.01, lobes: 0.6, detail: 1, elong: 1 + i * 0.3 }); t.solid = false; return lab(t, NAME.sponge, null); });
-  G.mussel = [0, 1, 2].map((i) => { const t = cheapMussels(9140 + i, { n: tier === 'low' ? 7 : 10 + i * 3, r: 0.12 + i * 0.04, L: 0.08, col: [0.06, 0.065, 0.09], edge: [0.3, 0.25, 0.2] }); t.solid = false; return lab(t, NAME.mussel, null); });
-  G.scallop = [0, 1].map((i) => lab(scallop(9150 + i), NAME.scallop, null));
-  G.bat = [0, 1, 2].map((i) => lab(seastar(9160 + i, { arms: 5, fat: 1.3 + i * 0.2, curl: 0.02, thin: 0.75, detail: 2 }), NAME.bat, null));
-  G.spined = [0, 1].map((i) => lab(seastar(9165 + i, { arms: 5, fat: 2.4, curl: 0.05, thin: 1, detail: 2, spines: hi ? 14 : 6 }), NAME.spined, null));
-  G.sunflower = [0, 1].map((i) => lab(seastar(9170 + i, { arms: 16 + i * 4, fat: 2.6, curl: 0.03, thin: 0.8, detail: hi ? 3 : 2 }), NAME.sunflower, null));
-  G.anode = [0, 1].map((i) => anode(9175 + i));
+  G.metr = [0, 1, 2, 3, 4, 5].map((i) => lab(metridium(9100 + i, { h: 0.26 + (i % 3) * 0.09, det: tier === 'low' ? 0 : 1 }), NAME.metr, FACT.metr)); yield;
+  G.straw = [0, 1, 2, 3].map((i) => { const t = encrust(9120 + i, { r: 0.16 + i * 0.05, h: 0.03 + (i % 2) * 0.012, lobes: 0.7, detail: hi ? 2 : 1, elong: 1 + (i % 3) * 0.3 }); t.solid = false; return lab(t, NAME.straw, FACT.straw); }); yield;
+  G.sponge = [0, 1, 2].map((i) => { const t = encrust(9130 + i, { r: 0.14 + i * 0.05, h: 0.035 + i * 0.01, lobes: 0.6, detail: 1, elong: 1 + i * 0.3 }); t.solid = false; return lab(t, NAME.sponge, null); }); yield;
+  G.mussel = [0, 1, 2].map((i) => { const t = cheapMussels(9140 + i, { n: tier === 'low' ? 7 : 10 + i * 3, r: 0.12 + i * 0.04, L: 0.08, col: [0.06, 0.065, 0.09], edge: [0.3, 0.25, 0.2] }); t.solid = false; return lab(t, NAME.mussel, null); }); yield;
+  G.scallop = [0, 1].map((i) => lab(scallop(9150 + i), NAME.scallop, null)); yield;
+  G.bat = [0, 1, 2].map((i) => lab(seastar(9160 + i, { arms: 5, fat: 1.3 + i * 0.2, curl: 0.02, thin: 0.75, detail: 2 }), NAME.bat, null)); yield;
+  G.spined = [0, 1].map((i) => lab(seastar(9165 + i, { arms: 5, fat: 2.4, curl: 0.05, thin: 1, detail: 2, spines: hi ? 14 : 6 }), NAME.spined, null)); yield;
+  G.sunflower = [0, 1].map((i) => lab(seastar(9170 + i, { arms: 16 + i * 4, fat: 2.6, curl: 0.03, thin: 0.8, detail: hi ? 3 : 2 }), NAME.sunflower, null)); yield;
+  G.anode = [0, 1].map((i) => anode(9175 + i)); yield;
   const cd = hi ? 1 : 0;
-  G.clump = { metr: [0, 1, 2, 3].map((i) => lifeClump(9300 + i, 'metr', cd)), straw: [0, 1, 2, 3, 4].map((i) => lifeClump(9310 + i, 'straw', cd)), sponge: [0, 1].map((i) => lifeClump(9320 + i, 'sponge', cd)) };
-  G.pipe = [0, 1].map((i) => debris(9180 + i, false));
-  G.beam = [0, 1].map((i) => debris(9185 + i, true));
+  G.clump = { metr: [0, 1, 2, 3].map((i) => lifeClump(9300 + i, 'metr', cd)), straw: [0, 1, 2, 3, 4].map((i) => lifeClump(9310 + i, 'straw', cd)), sponge: [0, 1].map((i) => lifeClump(9320 + i, 'sponge', cd)) }; yield;
+  G.pipe = [0, 1].map((i) => debris(9180 + i, false)); yield;
+  G.beam = [0, 1].map((i) => debris(9185 + i, true)); yield;
   // far field (zones/rigreef.js far(kit) reads kit.T.rig)
   const shellPal = [[0.82, 0.8, 0.76], [0.55, 0.56, 0.6], [0.72, 0.66, 0.58], [0.3, 0.3, 0.36]];
   const lifePal = [C.metr[0], C.straw[0], C.straw[2], C.musD, C.spon[0], C.metr[1]].map((c) => c.map((v) => Math.min(1, v * 1.15)));
@@ -350,7 +351,7 @@ function init(tier) {
     mound: [0, 1, 2].map((i) => farMound(9220 + i, { rx: 2.2, h: 0.55, pal: shellPal })),
     clump: [0, 1, 2].map((i) => farMound(9230 + i, { rx: 0.9, h: 0.6, pal: lifePal, det: 1 })),
     debris: [G.pipe[0], G.beam[0]].map((t) => { const c = Object.create(Object.getPrototypeOf(t)); Object.assign(c, t); c.solid = false; c.label = null; return c; }),
-  };
+  }; yield;
   return G;
 }
 
@@ -666,7 +667,7 @@ function* layoutB(ctx) {
 }
 
 export function register(terrain, env) {
-  init(env.tier);
+  unit('rigreef', () => init(env.tier));
   addStaged(terrain, 'rigP', layoutP, 4);
   addStaged(terrain, 'rigA', layoutA, 40);
   addStaged(terrain, 'rigB', layoutB, 60);

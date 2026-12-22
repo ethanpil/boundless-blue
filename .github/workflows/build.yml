@@ -1,0 +1,31 @@
+# Keeps dist/ (what the live site runs) in step with src/: rebuilds it after a push to main and commits the result.
+name: build
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'index.html', 'sw.js', 'tools/build.mjs', 'tools/package-lock.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: build-${{ github.ref }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+        working-directory: tools
+      - name: Commit dist
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git add dist index.html sw.js
+          if git diff --cached --quiet; then echo "dist is up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build"
+          git push
+          # a push made with the workflow's own token does not start a Pages build by itself
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

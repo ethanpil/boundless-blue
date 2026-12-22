@@ -99,19 +99,19 @@ export const recipeOf = (g) => recipe(g, 'nb4bb', (g) => {
     grassCol: [[L(0x123010), L(0x2e6a1c), L(0x6a6a2a)], [L(0x163812), L(0x3a7a22), L(0x7a7032)], [L(0x10280e), L(0x2a5a1a), L(0x5a5a26)]][Math.floor(u(9) * 3)],
   };
 });
-export function initBay(tier) {
-  B.root = DROPS.map((d, i) => [rootTpl(6100 + i * 7, d, false)]);
-  B.rootFar = DROPS.map((d, i) => [rootTpl(6150 + i * 7, d, true)]);
-  B.trunk = [trunkTpl(6200), trunkTpl(6201)];
-  B.pen = [0, 1, 2, 3, 4].map((i) => glowPen(6300 + i));
-  B.pansy = [0, 1, 2, 3].map((i) => seaPansy(6400 + i));
-  B.cassio = [0, 1, 2].map((i) => lab(cassiopea(6500 + i), 'Upside-down jellyfish (Cassiopea)', 'It lies bell-down on the bottom so the algae living in its frilly arms can soak up the light.'));
-  B.leaves = [leafPatch(6601, 16, 0.4), leafPatch(6602, 24, 0.55), leafPatch(6603, 10, 0.3)];
-  B.floatLeaves = [leafPatch(6611, 12, 0.7, true), leafPatch(6612, 8, 0.5, true)];
+export function* initBay(tier) {
+  B.root = DROPS.map((d, i) => [rootTpl(6100 + i * 7, d, false)]); yield;
+  B.rootFar = DROPS.map((d, i) => [rootTpl(6150 + i * 7, d, true)]); yield;
+  B.trunk = [trunkTpl(6200), trunkTpl(6201)]; yield;
+  B.pen = [0, 1, 2, 3, 4].map((i) => glowPen(6300 + i)); yield;
+  B.pansy = [0, 1, 2, 3].map((i) => seaPansy(6400 + i)); yield;
+  B.cassio = [0, 1, 2].map((i) => lab(cassiopea(6500 + i), 'Upside-down jellyfish (Cassiopea)', 'It lies bell-down on the bottom so the algae living in its frilly arms can soak up the light.')); yield;
+  B.leaves = [leafPatch(6601, 16, 0.4), leafPatch(6602, 24, 0.55), leafPatch(6603, 10, 0.3)]; yield;
+  B.floatLeaves = [leafPatch(6611, 12, 0.7, true), leafPatch(6612, 8, 0.5, true)]; yield;
   lab(B.leaves, 'Fallen mangrove leaves', 'Fallen mangrove leaves feed crabs and microbes, the base of the whole lagoon food web.');
   lab(B.floatLeaves, 'Floating mangrove leaves', null);
   for (const t of [...B.leaves, ...B.floatLeaves]) t.solid = false;
-  B.grass = [0, 1, 2].map((i) => turtleGrass(6700 + i, i, [L(0x123010), L(0x2e6a1c), L(0x6a6a2a)]));
+  B.grass = [0, 1, 2].map((i) => turtleGrass(6700 + i, i, [L(0x123010), L(0x2e6a1c), L(0x6a6a2a)])); yield;
   return B;
 }
 function turtleGrass(seed, k, pal) {
