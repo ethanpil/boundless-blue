@@ -181,3 +181,8 @@ from general knowledge; no page has been opened for any of these, so none is sho
 | `blGolden` | Golden butterflyfish live only in the Red Sea and the Gulf of Aden, often resting under table corals by day. | none yet |
 | `blPyramid` | Pyramid butterflyfish feed on plankton in open water above the reef, in schools of hundreds. | none yet |
 | `blBlacktip` | Blacktip reef sharks live in water so shallow that their dorsal fins break the surface. | none yet |
+| `puPup` | Sea lion pups gather in groups to play, and carry sea stars, shells and seaweed about as toys. | none yet |
+| `puMother` | A mother sea lion finds her own pup in the crowd by its call and its smell. | none yet |
+| `puBarber` | Barberfish clean parasites off other fish, and off turtles and sharks. | none yet |
+| `gpGrouper` | Camouflage groupers gather by the thousand in a few reef passes each year and spawn around the full moon. | none yet |
+| `gpConvict` | Convict tangs graze in crowds, which lets them swamp the fish that guard patches of algae. | none yet |

@@ -293,6 +293,16 @@ Static site on GitHub Pages, served from `main` (root). The live page runs the b
 - **Shafts and contact shadows:** where the sun shadow map exists (high, ultra) the shaft march tests it, so beams stop at hulls and coral heads. The AO pass adds a short march toward the sun for contact shadows. All tiers look shafts up at their old screen place.
 - **Speed test** (`?bench=1`, More > Performance details): six zones at fixed places, flat-out and live frame times. Everything above was timed under software rendering only: use this on real devices.
 
+## Six bright zones (2026-12-22)
+- **Zones:** `dolphinbay`, `mobulas`, `parrotreef`, `butterflylagoon`, `pups`, `grouperpass`: ordinary zone packs, names only on screen (`docs/FACTS_PENDING.md`). Each has a scene of the same name that runs one act at a time in its own zone.
+- **Stage** (`scenes/stage.js`): the base class of those scenes. An act is a method named like its kind; it returns `{ actors, tick(A, c, dt), end? }`, or null when `fit()` finds no room (always honour a 0). `c` has no `vy`. Kind names are global: `triggerEvent` gives a kind to the first scene that lists it, so a new kind must be unique (`sharkwall` was taken).
+  - `hero()` is one posed animal in its own encounter. `flock()` poses every member of one encounter: `HOLD` then has 15 numbers per member (`_holdAll` in encounter.js, any length over 29) and each member has its own `Actor`. HOLDs of 14-15 numbers still pose member 0 only.
+  - `cam.brake` slows the craft for an act, `cam.alt` lowers or lifts it, `cam.pmax` is the steepest gaze. `threat()` takes at most eight points per group and tick. An animal that must not swim off when an act ends gets `e.dying = true` (it fades in its pose).
+- **Species field `beh.eye: [lo, hi]`** holds a school at that height relative to the path instead of the seabed.
+- **Bright reefs** (`props/z_brightreefs.js`): one configuration per zone for the reef's own layout (`layoutReefKind` in reef.js): communities, palettes, showpieces and `cover(x, s)`. `POOL_USERS` in reef.js must list the zone. `layoutCushions` adds patches of small bushy corals; `layoutSlope` dresses the faces of the grouper pass, which the shared layout leaves half bare.
+- **Granite and lava** (`props/z_galapagos.js`): `SITES` lists the zones it dresses (galapagos, pups).
+- `passHalf` / `passCover` in zones/grouperpass.js are shared by the floor, its tint and the props: change them once, there.
+
 ## Debugging
 - `__ocean.advance(seconds)` steps the simulation without rAF (the preview pane throttles rAF). `__ocean.bench(w, h, n)` measures GPU ms per frame at a fixed size. Benchmarks are unreliable while other tabs render the app.
 - `window.__ocean` exposes the scene, camera, terrain, shape, seq, creatures, post and U.

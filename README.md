@@ -62,7 +62,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | Param | Meaning |
 | --- | --- |
 | `seed=<int>` | fixed world seed (default: random each load) |
-| `biome=<key>` | starting zone: `reef softcoral wall kelp seagrass mangrove sandflat pelagic cave wreck ruins vents deepplain tidepool abyss polar seamount sargassum champagne jellylake sunkenforest anemone bluehole otterkelp whaleshark biobay iceedge hadal lostcity coldcoral whalefall blackwater brinepool galapagos rockyreef ctpass sardinerun rigreef squidrun bluechase` (default: random) |
+| `biome=<key>` | starting zone: `reef softcoral wall kelp seagrass mangrove sandflat pelagic cave wreck ruins vents deepplain tidepool abyss polar seamount sargassum champagne jellylake sunkenforest anemone bluehole otterkelp whaleshark biobay iceedge hadal lostcity coldcoral whalefall blackwater brinepool galapagos rockyreef ctpass sardinerun rigreef squidrun bluechase dolphinbay mobulas parrotreef butterflylagoon pups grouperpass` (default: random) |
 | `time=<phase>` | starting time of day: `dawn morning day afternoon dusk night` (default: random) |
 | `weather=<kind>` | lock the weather: `clear crystal overcast rain plankton surge` |
 | `day=<minutes>` | length of a full day/night cycle (default 60) |
@@ -71,7 +71,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `quality=low\|medium\|high\|ultra` | force a quality tier (default: chosen from the GPU, then adjusted at runtime) |
 | `wake=0` | let the screen dim and sleep as usual |
 | `surprise=<kind>` | trigger a rare encounter soon after load: `divers sub rov glider kaiju` |
-| `event=<kind>` | trigger a rare wildlife event, signature moment, macro moment or reaction at the first chance: `sperm hammerheads devilrays octopus bayhunt curtain lampsoff jellyarc cathedral bubblenet sharkwall mantaloop thresher macro macro-nudi macro-mantis macro-seahorse worms sealion escort sardineball gannets brydes sailhunt flyingfish marlin tunaboil cormorants sealions squidcharge` (each needs a fitting zone, e.g. `biome=reef&event=worms`, `biome=pelagic&event=escort`, `biome=sardinerun&event=brydes`) |
+| `event=<kind>` | trigger a rare wildlife event, signature moment, macro moment or reaction at the first chance: `sperm hammerheads devilrays octopus bayhunt curtain lampsoff jellyarc cathedral bubblenet sharkwall mantaloop thresher macro macro-nudi macro-mantis macro-seahorse worms sealion escort sardineball gannets brydes sailhunt flyingfish marlin tunaboil cormorants sealions squidcharge spinleap helix bubblering race mobleaps tornado somersault mobriver crunch headbutt tangswarm cloud sharkpass breath tumble starfish nosey parade rush sharkfile carpet` (each needs a fitting zone, e.g. `biome=reef&event=worms`, `biome=pelagic&event=escort`, `biome=sardinerun&event=brydes`) |
 | `ruinstyle=<style>` | force a sunken-city style: `greco egypt maya khmer minoan pagoda atlantis` |
 | `captions=0` | hide zone captions |
 | `start=<metres>` | start further along the path |

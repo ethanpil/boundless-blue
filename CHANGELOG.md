@@ -5,6 +5,13 @@ All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepac
 ## [2026-12-22]
 
 ### Added
+- Six bright, busy zones. Their animals show names only until their facts have been checked against sources.
+  - Dolphin Playground: spinner dolphins leap and spin, twine round each other, play with bubble rings and race the craft.
+  - Mobula Party: devil rays leap and slap back down, turn in a great wheel, somersault, and stream past in crowds.
+  - Parrotfish Parade: a candy-coloured reef top where bumphead parrotfish crunch coral and ram heads, with swarms of tangs.
+  - Butterflyfish Lagoon: clouds of yellow and white butterflyfish, small reef sharks and turtles over coral gardens.
+  - Sea Lion Nursery: pups tumble together, toss a sea star, nose up to the lens and follow their mothers between granite boulders.
+  - Grouper Gathering: groupers burst upward to spawn in a reef pass while grey reef sharks file through.
 - A start screen: pictures of every zone, search by zone or by animal, moods, favourites, and a choice between Watch and Explore.
 - During a dive: follow an animal, stay here, go back, and choose the next stop.
 - Real surface scans (CC0) for sand, rock, coral, steel, wood and bark on every device.

@@ -13,6 +13,7 @@ const QUALITY = process.env.QUALITY || 'high', SHOTS = +(process.env.SHOTS || 3)
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'thumbs');
 const THREE_DIR = [path.join(__dirname, 'node_modules/three'), '/home/user/boundless-blue/tools/node_modules/three'].find((d) => fs.existsSync(d));
 const TIME = { biobay: 'night', blackwater: 'night' };   // everything else: day, clear weather
+const ACT = { dolphinbay: 'helix', butterflylagoon: 'cloud', pups: 'tumble' }; // an act to start first, so that the zone's own animals are in view
 const W = 640, H = 360, TW = 320, TH = 180;
 
 async function open(browser, key) {
@@ -46,7 +47,7 @@ async function shoot(P, key) {
     await a.jumpTo(key); Math.random = rnd; window.__gate = true;
   }, [key, TIME[key] || 'day', [...key + SEED].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) / 9973]);
   P.key = key;
-  const res = await page.evaluate(async ([SHOTS, TW, TH]) => {
+  const res = await page.evaluate(async ([SHOTS, TW, TH, act]) => {
     const o = window.__ocean, post = o.post, real = post.render, cv = document.querySelector('canvas');
     const small = document.createElement('canvas'); small.width = 64; small.height = 36;
     const sx = small.getContext('2d', { willReadFrequently: true });
@@ -55,8 +56,9 @@ async function shoot(P, key) {
     const step = async (sec) => { post.render = () => {}; for (let i = 0; i < sec; i++) { o.advance(1); await new Promise((r) => setTimeout(r, 5)); } post.render = real; };
     let best = -1, url = '', scores = [];
     await step(3);
+    if (act) { o.creatures.director.triggerEvent(act); await step(2); }
     for (let k = 0; k < SHOTS; k++) {
-      if (k) await step(7);
+      if (k) await step(act ? 2 : 7);
       o.advance(6 / 30);                       // real frames (god rays accumulate); read back in the same task
       sx.drawImage(cv, 0, 0, 64, 36);
       const d = sx.getImageData(0, 0, 64, 36).data;
@@ -72,7 +74,7 @@ async function shoot(P, key) {
       if (score > best) { best = score; kx.drawImage(cv, 0, 0, TW, TH); url = keep.toDataURL('image/webp', 0.8); }
     }
     return { url, scores };
-  }, [SHOTS, TW, TH]);
+  }, [SHOTS, TW, TH, ACT[key]]);
   if (!res.url.startsWith('data:image/webp')) throw new Error('no webp from the canvas');
   const buf = Buffer.from(res.url.split(',')[1], 'base64');
   fs.writeFileSync(path.join(OUT, key + '.webp'), buf);
