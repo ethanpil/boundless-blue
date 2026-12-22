@@ -424,9 +424,9 @@ const app = {
   get hovering() { return hover; }, setHover(v) { hover = !!v; },
   // Follow the animal that pick() returned (its uid), or stop (0). following: its name, or '' (it swam off, or none).
   follow(uid, name = '') { followName = uid ? name : ''; director.setFollow(uid); if (!uid && creatures) creatures.director.seek = null; if (uid) hover = false; },
-  // battery saver: 30 frames a second, and no density above one pixel per CSS pixel
   // follow a screen faster than 60 Hz instead of stopping at 60
   get fast() { return fast; }, setFast(v) { fast = !!v; savePref('fast', fast ? 'on' : 'off'); applySaver(); },
+  // battery saver: 30 frames a second, and no density above one pixel per CSS pixel
   get saver() { return saver; }, setSaver(v) { saver = !!v; savePref('saver', saver ? 'on' : 'off'); applySaver(); },
   // the start screen (src/start.js) when the page opens
   get startOn() { return loadPref('start', 'on') !== 'off'; }, setStart(v) { savePref('start', v ? 'on' : 'off'); },
@@ -709,14 +709,17 @@ function updateEnvironment(C) {
 }
 
 // The shadow map is drawn every frame, on medium every second one (its box moves only when it is drawn). The controller can
-// take the shadows away (quality.js, shadowMap 0): they fade out, and then the map is no longer drawn.
+// take the shadows away (quality.js, shadowMap 0): they fade out, and then the map is no longer drawn. The same
+// where there is no sun to speak of (the deep zones: under 0.2 of about 3; a moonlit reef has 0.3).
 let shadowTick = 0, shadowOz = 0;
 function sunShadow(dt) {
-  const sh = sun.shadow, on = res.features.shadowMap > 0, k = sh.intensity;
+  const sh = sun.shadow, on = res.features.shadowMap > 0 && sun.intensity > 0.2, k = sh.intensity;
   sh.intensity = on ? Math.min(0.8, k + dt) : Math.max(0, k - dt);
   sh.autoUpdate = false;
   if ((on || k > 0) && (tier !== 'medium' || (shadowTick++ & 1) === 0 || shadowOz !== Oz || !sh.map)) { sh.needsUpdate = true; shadowOz = Oz; }
 }
+// For timing loops that draw without a tick (bench.js, __ocean.bench): frame i draws the shadow map as the dive would.
+window.__ocean.shadowFrame = (i) => { if (SHADOWS && sun.shadow.intensity > 0 && (tier !== 'medium' || (i & 1) === 0)) sun.shadow.needsUpdate = true; };
 
 // Shadow frustum follows the camera (centred Q.shadowBox[1] m ahead), snapped to shadow texels to avoid shimmer.
 const sunU = new THREE.Vector3(), sunV = new THREE.Vector3(), sunC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -1006,7 +1009,7 @@ window.__ocean.bench = (w = 1280, h = 720, n = 20) => {
   director.setAspect(w / h); post.setSize();
   const gl = renderer.getContext(), px = new Uint8Array(4);
   const run = (k) => { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now();
-    for (let i = 0; i < k; i++) { renderer.info.reset(); post.render(time); }
+    for (let i = 0; i < k; i++) { renderer.info.reset(); window.__ocean.shadowFrame(i); post.render(time); }
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / k; };
   run(3);
   return { ms: +run(n).toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };

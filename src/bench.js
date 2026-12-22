@@ -18,7 +18,7 @@ function flatOut(o) {
   const t0 = performance.now();
   let n = 0;
   // (at least 3 frames; stop after 1.5 s on a slow device)
-  while (n < FLAT_N && (n < 3 || performance.now() - t0 < 1500)) { o.renderer.info.reset(); o.post.render(t); n++; }
+  while (n < FLAT_N && (n < 3 || performance.now() - t0 < 1500)) { o.renderer.info.reset(); o.shadowFrame(n); o.post.render(t); n++; }
   sync();
   return (performance.now() - t0) / n;
 }
