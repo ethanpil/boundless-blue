@@ -168,16 +168,16 @@ export function loft(gb, prof, nL, nA, partFn) {
     const u = i / nL;
     const t = t1 * (0.5 - 0.5 * Math.cos(PI * u));
     prof(t, o);
-    const z = 0.5 - t, part = partFn ? partFn(t) : 0;
+    const z = 0.5 - t, part = partFn ? partFn(t) : 0, gw = part === PART.BEAK ? 2 : 0; // (aG.w 2: takes the girth gene with the skin)
     if (i === 0 || i === nL || (o.wid < 1e-5 && o.top < 1e-5)) {
-      const id = gb.v(0, o.yc, z, part, 0, 0, 0);
+      const id = gb.v(0, o.yc, z, part, 0, 0, gw);
       rings.push(new Array(nA).fill(id));
       continue;
     }
     const ring = [];
     for (let j = 0; j < nA; j++) {
       section(o, (j / nA) * PI * 2, sp);
-      ring.push(gb.v(sp[0], sp[1], z, part, sp[2], o.wid > 0 ? sp[0] / o.wid : 0, 0));
+      ring.push(gb.v(sp[0], sp[1], z, part, sp[2], o.wid > 0 ? sp[0] / o.wid : 0, gw));
     }
     rings.push(ring);
   }
@@ -188,7 +188,7 @@ export function loft(gb, prof, nL, nA, partFn) {
     // blend the part number, and the pixels between "skin" and "shell" ran through every material in between.
     if (G[A[0] * 4] !== G[B[0] * 4] && i > 0 && i < nL - 1) {
       const pt = G[A[0] * 4];
-      B = B.map((b) => { const d = gb.v(P[b * 3], P[b * 3 + 1], P[b * 3 + 2], pt, G[b * 4 + 1], G[b * 4 + 2], G[b * 4 + 3]); (gb.D || (gb.D = [])).push([d, b]); return d; });
+      B = B.map((b) => { const d = gb.v(P[b * 3], P[b * 3 + 1], P[b * 3 + 2], pt, G[b * 4 + 1], G[b * 4 + 2], pt === PART.BEAK ? 2 : 0); (gb.D || (gb.D = [])).push([d, b]); return d; });
     }
     for (let j = 0; j < nA; j++) {
       const j1 = (j + 1) % nA;
@@ -537,7 +537,7 @@ function face(gb, sp, prof, det, X) {
       const K = X.whisk;
       for (let i = 0; i < K.n; i++) {
         const f = K.n > 1 ? i / (K.n - 1) : 0.5, p = at(K.t * (0.75 + 0.5 * ((i * 0.618) % 1)), K.v - 0.3 * f, side), L = K.len * (0.65 + 0.35 * Math.sin((0.25 + f * 0.6) * PI)), dn = 0.1 + 0.5 * f;
-        tube(gb, [p, [p[0] + side * L * 0.55, p[1] - L * dn * 0.4, p[2] - L * 0.12], [p[0] + side * L * 0.85, p[1] - L * dn, p[2] - L * 0.45]], [L * 0.012, L * 0.008, 0], 3, () => [PART.TOOTH, 0, 0, 0]);
+        tube(gb, [p, [p[0] + side * L * 0.55, p[1] - L * dn * 0.4, p[2] - L * 0.12], [p[0] + side * L * 0.85, p[1] - L * dn, p[2] - L * 0.45]], [L * 0.012, L * 0.008, 0], 3, () => [PART.TOOTH, 0, 0, 2]);
       }
     }
   }
@@ -553,7 +553,9 @@ function face(gb, sp, prof, det, X) {
   if (X.nose) pad(X.nose.t, X.nose.v ?? 0.3, X.nose.r, [1.15, 0.8, 0.8], [0, 0.3, 1]);
   if (X.beak) { // a parrotfish's fused teeth: a pale plate above and one below the mouth line, on the front of the face
     const K = X.beak, p = at(K.t, K.v, 1);
+    const n0 = gb.count, G = gb.G;
     for (const q of [0.42, -0.42]) sphere(gb, 0, p[1] + q * K.h, p[2] - 0.004, 1, 4, 10, PART.TOOTH, [0, 0, 1], [K.w, K.h * 0.5, K.d], 0);
+    for (let i = n0; i < gb.count; i++) G[i * 4 + 3] = 2; // (as the whiskers: they ride on the skin, whatever the girth)
   }
   if (X.blow) pad(X.blow[0], 1, X.blow[1], [1.3, 0.3, 0.8], [0, 1, 0]);
 }

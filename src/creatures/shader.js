@@ -515,7 +515,7 @@ vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 5
   float gi = crGi, fs = crFs, pt = aG.x, md = aMot.x;
   if (md > 3.5 && md < 4.5) { if (pt > 5.5 && pt < 6.5) crPos.y *= fs; else crPos.xz *= gi; }
   else if (md < 5.5 || md > 6.5 && md < 8.5) {
-    if (pt < 0.5 || pt > 9.5 || (pt > 3.5 && pt < 4.5) || (pt > 7.5 && aG.w > 1.5)) crPos.xy *= gi; // (aG.w > 1.5: inside a gape mouth)
+    if (pt < 0.5 || pt > 9.5 || (pt > 3.5 && pt < 4.5) || (pt > 7.5 && aG.w > 1.5)) crPos.xy *= gi; // (aG.w > 1.5: inside a gape mouth, beaks, whiskers)
     else if (pt > 0.5 && pt < 1.5) crPos.xy *= vec2(gi, gi * fs);
     else if (pt > 1.5 && pt < 2.5 || pt > 6.5 && pt < 7.5) crPos.xy *= gi * mix(1.0, fs, 0.6);
     else if (pt > 2.5 && pt < 3.5) { crPos.xy *= fs; crPos.z -= (fs - 1.0) * 0.12 * aG.w; } // tail fin: taller and longer
@@ -619,7 +619,7 @@ vec2 qb = vec2(-vLoc.z + abs(vLoc.x) * qf, vLoc.y - abs(vLoc.x) * clamp(0.5 + 0.
 bool crWr = crMode == 0.0 || crMode == 1.0 || crMode == 3.0;
 vec2 m1 = crPat(vPat.x, (crWr && vPat.x > 30.5) ? qb : q, crT, vN, vPat.y, vPat.z, sd, crPart);
 vec2 m2 = crPat(vPat.w, (crWr && vPat.w > 30.5) ? qb : q, crT, vN, vPat2.x, vPat2.y, sd + 3.1, crPart);
-m1 *= vVar.w; m2 *= mix(1.0, vVar.w, 0.6); // individual pattern intensity
+m1 *= vPat.x == 40.0 ? 1.0 : vVar.w; m2 *= mix(1.0, vVar.w, 0.6); // individual pattern intensity
 bool crFin = (crPart > 0.5 && crPart < 3.5) || (crPart > 6.5 && crPart < 7.5);
 float crRough = fract(vPat2.w);
 float crGlowAmt = floor(vPat2.w) * 0.1;
