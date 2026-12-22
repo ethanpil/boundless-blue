@@ -91,13 +91,14 @@ class Mobulas extends Stage {
   }
   _loops(A, c, dt) {
     const sh = this.dir.sys.shape;
-    if (A.t > 32) return false;
-    let mx = 0, my = 0, mz = 0, m = 0;
+    if (A.t > 45) return false;
+    let busy = false, mx = 0, my = 0, mz = 0, m = 0;
     for (const a of A.actors) {
       if (a.e.done) continue;
       a.t += dt;
       // the spot it loops at travels ahead of the lens
       const sp = c.s + 4.2 + Math.abs(a.o) * 0.5, tx = sh.pathX(sp) + a.o * 1.6, ty = sh.pathY(sp) - 0.95, tz = -sp;
+      if (a.st < 2) busy = true; // (the act lasts until every ray is out of its loops)
       if (a.st === 0) {
         const d = a.to(tx, ty, tz);
         a.seek(dt, tx, ty, tz, clamp(d * 0.6, 1.0, 2.2));
@@ -110,12 +111,12 @@ class Mobulas extends Stage {
         if (th > PI * 2 * 4 - 0.05 + 0.4 * a.k) { a.st = 2; a.t = 0; a.th = wrap(th); a.roll = 0; a.hx = Math.atan2(c.fx, c.fz) + a.side * 0.9; }
       } else { // up and away to its own side
         a.steer(dt, a.hx, 0.45 * (1 - smooth(a.t / 3)), 2.4);
-        if (a.t > 4.5) return false;
+        if (a.t < 4.5) busy = true;
       }
       a.write();
       mx += a.x; my += a.y; mz += a.z; m++;
     }
-    if (!m) return false;
+    if (!m || !busy) return false;
     this.gaze(mx / m, my / m + 0.1, mz / m, dt, 0.8, 0.5, 2.5);
     return true;
   }
