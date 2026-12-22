@@ -1686,8 +1686,10 @@ export class Encounter {
         if (steered) { // a big swimmer sees the slope it is swimming toward, and pitches up in time (it can only climb by swimming)
           const V3 = i * 3, x2 = x + V[V3] * 1.6 + F[V3] * SZ[i] * 0.5, s2 = s - V[V3 + 2] * 1.6 - F[V3 + 2] * SZ[i] * 0.5;
           const f2 = sh.floorAt(x2, s2), c2 = ceil ? Math.min(sh.ceilingAt(x2, s2), 0) : 0;
-          if (f2 > fl && f2 + m * 2 < ce) fl = f2;
-          if (c2 < ce && c2 - m * 2 > fl) ce = c2;
+          // (not a face too steep to swim over: it turns away from that)
+          const up = 1 + 0.6 * h2(x2 - x, s2 - s);
+          if (f2 > fl && f2 - fl < up && f2 + m * 2 < ce) fl = f2;
+          if (c2 < ce && ce - c2 < up && c2 - m * 2 > fl) ce = c2;
         }
         FLO[i] = fl + m; CEI[i] = Math.min(ce - this.mCeil * 0.6, this.surfY);
         // low rocks and coral heads under it count as floor too (a school holding at the bottom sat inside them)
@@ -1840,7 +1842,7 @@ export class Encounter {
         const rx = px + wx * tc - cx, ry = py + wy * tc - cy, rz = pz + wz * tc - cz;
         const t = clamp(-(rx * f0x + ry * f0y + rz * f0z), (bs.c - bs.h) * L, (bs.c + bs.h) * L);
         const bx = rx + f0x * t, by = ry + f0y * t, bz = rz + f0z * t, bd = h3(bx, by, bz) || 1e-4;
-        const want = (this.camCap ? 6 + 0.15 * L : 1.8 + L * 1.1) + this.alertR, clr = bd - bs.r * L;
+        const want = Math.max(1, (this.camCap ? 6 + 0.15 * L : 1.8 + L * 1.1) + this.alertR), clr = bd - bs.r * L;
         if (clr < want) {
           const push = (want - clr) / want * (2.5 + spd0 * 2) * 1.3 * (1 - tc * 0.12) * (1 + STL[i]), up = by + f0y * 2 >= 0 ? 0.6 : -0.6;
           dvx += bx / bd * push * 0.5; dvz += bz / bd * push * 0.5; dvy += (by / bd + (this.camCap ? up : up * 0.4)) * push;
@@ -1903,7 +1905,8 @@ export class Encounter {
         }
       }
       let nx = px + vx * dt, ny = py + vy * dt, nz = pz + vz * dt;
-      if (hi > lo) { if (ny < lo - 0.4) { ny = lo - 0.4; if (vy < 0) vy = 0; } if (ny > hi + 0.3) { ny = hi + 0.3; if (vy > 0) vy = 0; } }
+      if (steered && needFloor) { if (ny > this.surfY + 0.3) { ny = this.surfY + 0.3; if (vy > 0) vy = 0; } } // (lo and hi are partly those ahead; the terrain fix has the exact ones here)
+      else if (hi > lo) { if (ny < lo - 0.4) { ny = lo - 0.4; if (vy < 0) vy = 0; } if (ny > hi + 0.3) { ny = hi + 0.3; if (vy > 0) vy = 0; } }
       let ctop = Infinity;
       if (ceilClamp) { // exact ceiling right here and over the head (ice keels are cliffs, cave roofs): never swim up into it
         const hx = nx + F[i3] * SZ[i] * 0.45, hz = nz + F[i3 + 2] * SZ[i] * 0.45;
@@ -1934,7 +1937,7 @@ export class Encounter {
         }
       }
       if (this.obs.length) { // exact correction (after the heading update) only when the clearance budget could be used up
-        this.CLR[i] -= h3(nx - px, ny - py, nz - pz) + 0.01; // actual displacement (incl. camera-bubble pushes)
+        this.CLR[i] -= h3(P[i3] - px, P[i3 + 1] - py, P[i3 + 2] - pz) + 0.01; // actual displacement (incl. camera-bubble pushes)
         if (this.CLR[i] < 0.05) {
           if (!this._pushOut(i, P, V, ctop)) { P[i3] = px; P[i3 + 1] = Math.min(py, ctop); P[i3 + 2] = pz; V[i3] = V[i3 + 1] = V[i3 + 2] = 0; this._unstick(i); } // wedged: undo the step
           this.CLR[i] = Math.min(this._clear(i, P[i3], P[i3 + 1], P[i3 + 2], 1, this._obsList(P[i3], P[i3 + 2])), 1.8) - (this.elong ? this.SZ[i] * 0.45 : 0);
