@@ -103,7 +103,7 @@ export function livery(kind, rng, o = {}) {
     L.base = o.base || (t < 0.4 ? [0.26, 0.21, 0.15] : t < 0.75 ? [0.3, 0.24, 0.17] : [0.23, 0.21, 0.17]);
     L.tar = [0.06, 0.05, 0.04];
     L.paint = o.paint || (rng() < 0.4 ? [[0.32, 0.22, 0.06], [0.08, 0.14, 0.2], [0.25, 0.06, 0.04], [0.5, 0.48, 0.42]][(rng() * 4) | 0] : null);
-    L.mode = 0;
+    L.mode = 0.3;   // timber (materials.js)
   } else if (kind === 'grp') {
     L.top = o.top || (rng() < 0.6 ? [0.55, 0.55, 0.52] : [[0.08, 0.14, 0.25], [0.35, 0.05, 0.04], [0.06, 0.06, 0.06], [0.5, 0.45, 0.32]][(rng() * 4) | 0]);
     L.bottom = o.bottom || [[0.25, 0.05, 0.04], [0.05, 0.07, 0.14], [0.07, 0.07, 0.07]][(rng() * 3) | 0];
@@ -143,7 +143,7 @@ export function paintAt(Lv, x, y, z, plate, wl, o, extra = 0) {
     const v = 0.72 + 0.5 * plate + 0.15 * (n - 0.5);
     let c = Lv.base;
     if (Lv.paint && y > wl + 0.4 && n > 0.35) c = [lerp(c[0], Lv.paint[0], 0.45), lerp(c[1], Lv.paint[1], 0.45), lerp(c[2], Lv.paint[2], 0.45)];
-    o[0] = c[0] * v; o[1] = c[1] * v; o[2] = c[2] * v; o[3] = Lv.growth * (0.7 + 0.5 * n); o[4] = 0;
+    o[0] = c[0] * v; o[1] = c[1] * v; o[2] = c[2] * v; o[3] = Lv.growth * (0.7 + 0.5 * n); o[4] = 0.3;
   } else if (Lv.kind === 'grp') {
     const n = 0.5 + 0.5 * fbm3(x * 0.6, y * 0.6, z * 0.3, 2, sd), c = y < wl ? Lv.bottom : Lv.top, v = 0.85 + 0.25 * n + 0.1 * plate;
     const dirt = 0.15 + 0.3 * n; // fouling film
@@ -275,7 +275,7 @@ export function* buildHullG(b, H, Lv, rng, opt) {
         plateMod(Lv, pr, o);
       },
       inner: (i, j, o) => { const h = h01(i, j, side, sd), v = 0.6 + 0.5 * h; if (wood) { o[0] = 0.13 * v; o[1] = 0.1 * v; o[2] = 0.07 * v; } else { o[0] = 0.15 * v; o[1] = 0.07 * v; o[2] = 0.045 * v; } o[3] = Lv.growth * 0.5; o[4] = Lv.mode; },
-      edge: (i, j, o) => { if (wood) { o[0] = 0.3; o[1] = 0.24; o[2] = 0.16; o[3] = 0.3; o[4] = 0; } else { o[0] = 0.28; o[1] = 0.12; o[2] = 0.06; o[3] = 0.4; o[4] = 4; } },
+      edge: (i, j, o) => { if (wood) { o[0] = 0.3; o[1] = 0.24; o[2] = 0.16; o[3] = 0.3; o[4] = 0.3; } else { o[0] = 0.28; o[1] = 0.12; o[2] = 0.06; o[3] = 0.4; o[4] = 4; } },
       open: { i0: cutLo > 0, i1: cutHi < 1, j1: true },
     });
     inner[side] = { P, r };
@@ -392,12 +392,12 @@ export function* addDeckG(b, info, rng, d = {}) {
     out: () => [0, 1, 0], tear: wood ? 0.08 : 0.18,
     color: (i, j, k, m, o) => {
       const q = (j * W2 + i) * 3, t = tone(k, m);
-      if (wood) { const v = 0.75 + 0.45 * t; o[0] = 0.25 * v; o[1] = 0.2 * v; o[2] = 0.14 * v; o[3] = Lv.growth * 1.1; o[4] = 0; }
+      if (wood) { const v = 0.75 + 0.45 * t; o[0] = 0.25 * v; o[1] = 0.2 * v; o[2] = 0.14 * v; o[3] = Lv.growth * 1.1; o[4] = 0.3; }
       else paintAt(Lv, P[q], P[q + 1] + 30, P[q + 2], t, -99, o, 0.25);
       if (d.color) d.color(P[q], P[q + 1], P[q + 2], o);
     },
-    inner: (i, j, o) => { o[0] = 0.07; o[1] = 0.055; o[2] = 0.045; o[3] = 0.15; o[4] = wood ? 0 : 4; },
-    edge: (i, j, o) => { if (wood) { o[0] = 0.28; o[1] = 0.22; o[2] = 0.15; o[3] = 0.2; o[4] = 0; } else { o[0] = 0.26; o[1] = 0.11; o[2] = 0.06; o[3] = 0.3; o[4] = 4; } },
+    inner: (i, j, o) => { o[0] = 0.07; o[1] = 0.055; o[2] = 0.045; o[3] = 0.15; o[4] = wood ? 0.3 : 4; },
+    edge: (i, j, o) => { if (wood) { o[0] = 0.28; o[1] = 0.22; o[2] = 0.15; o[3] = 0.2; o[4] = 0.3; } else { o[0] = 0.26; o[1] = 0.11; o[2] = 0.06; o[3] = 0.3; o[4] = 4; } },
     open: { i0: info.cutLo > 0 && i0 === 0, i1: info.cutHi < 1 && i1 === nu },
   });
   // beams left spanning the open areas; some broken and sagging

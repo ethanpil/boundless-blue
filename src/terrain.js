@@ -69,7 +69,7 @@ function floorMaterial() {
     key: 'floor',
     vertexHead: 'attribute vec4 aDetail; varying vec4 vDetail;',
     // values shared between the colour, normal and roughness stages of main()
-    fragmentHead: 'varying vec4 vDetail; float fRockH; float fRock; vec4 fN1; vec4 fN2; vec4 fLF; float fSandH; vec4 fRip; float fFw0; float fCaK = 1.0;\n#define UW_CA_K fCaK\n#if WQ >= 2\nvec2 fDtH = vec2(0.0);\n#endif\n',
+    fragmentHead: 'varying vec4 vDetail; float fRock; vec4 fN1; vec4 fN2; vec4 fLF; vec4 fRip; vec3 fSfG; float fCaK = 1.0;\n#define UW_CA_K fCaK\n#if WQ >= 2\nvec2 fDtH = vec2(0.0);\n#endif\n',
     patch(sh) {
       sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvDetail = aDetail;');
       sh.fragmentShader = sh.fragmentShader
@@ -96,17 +96,9 @@ function floorMaterial() {
             vec4 n3 = texture2D(uNoiseTex, vWPos.xz * 0.5);
             // the finest layers ease to their mean once their features shrink under ~2 px (no sparkle at range)
             float fFw = length(fwidth(vWPos));
-            fFw0 = fFw;
             n3 = mix(vec4(0.5), n3, 1.0 - smoothstep(0.02, 0.07, fFw));
             fRock = clamp(max(vDetail.y, smoothstep(0.35, 0.7, steep)), 0.0, 1.0);
             float sandDet = 0.7 + 0.46 * (fN1.r * 0.45 + fN2.g * 0.35 + n3.b * 0.2);
-#if WQ == 0
-            fSandH = n3.a;
-#else
-            fSandH = texture2D(uNoiseTex, vWPos.xz * 0.3125 + fN2.ba).a;
-#endif
-            fSandH = mix(0.5, fSandH, 1.0 - smoothstep(0.03, 0.1, fFw));
-            fSandH *= 1.0 - smoothstep(0.3, 0.6, steep);   // planar grain: it would streak down walls
             vec4 tri = vec4(0.5);
             vec3 bw = pow(abs(wNg), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
 #if WQ == 0
@@ -170,6 +162,36 @@ function floorMaterial() {
 #endif
               diffuseColor.rgb *= 1.0 + rh * (1.0 - fRock);
             }
+            {
+              // scanned sand and rock (surfaces.js). Sand turns to coral rubble in patches and where life encrusts it;
+              // rock is craggy or worn limestone by place, read at two scales on medium and up
+              vec3 sx = dFdx(vWPos), sy = dFdy(vWPos);
+              fSfG = vec3(0.0);
+              vec4 a = vec4(0.0); float aw = 0.0;
+              if (fRock < 0.98) {
+                float rb = smoothstep(0.5, 0.62, fN2.a * 0.6 + fN1.r * 0.4 + vDetail.z * 0.35 - 0.06);
+                vec4 b = vec4(0.0); float bwm = 0.0;
+                if (rb < 0.99) { a = sfTri(vWPos, wNg, sx, sy, 2.0, SF_SAND); aw = sfWarm; }
+                if (rb > 0.01) { b = sfTri(vWPos, wNg, sx, sy, 2.0, SF_RUBBLE); bwm = sfWarm; b.xyz *= 0.8; }
+                a = mix(a, b, rb); aw = mix(aw, bwm, rb);
+              }
+              if (fRock > 0.02) {
+                float rl = smoothstep(0.44, 0.56, fLF.b * 0.7 + tri.g * 0.3);
+                vec4 r = vec4(0.0); float rw = 0.0;
+                if (rl < 0.99) { r = sfTri(vWPos, wNg, sx, sy, 4.0, SF_CRAG) * (1.0 - rl); rw = sfWarm * (1.0 - rl); }
+                if (rl > 0.01) { vec4 q = sfTri(vWPos, wNg, sx, sy, 4.0, SF_LIME); q.xyz *= 2.0; r += q * rl; rw += sfWarm * rl; }
+#if WQ >= 1
+                vec4 r2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), wNg, sx, sy, 16.0, SF_CRAG);
+                r = r * 0.85 + r2 * 0.7; rw = (rw + sfWarm) * 0.6;
+#endif
+                r.xyz *= 1.15;
+                a = mix(a, r, fRock); aw = mix(aw, rw, fRock);
+              }
+              diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * vec3(1.12, 1.0, 0.82), 0.35 * fRock);
+              diffuseColor.rgb *= sfTint(a.w, aw, 1.7);
+              fSfG = a.xyz * 1.5;
+              fCaK *= clamp(1.0 + a.w * 1.6, 0.4, 1.6);
+            }
             // large patches of darker silt and paler sand
             diffuseColor.rgb *= 0.86 + 0.28 * fLF.g;
             // encrusting life (coralline algae, turf, sponges; kelp-forest reds; bacterial mats at the vents)
@@ -202,7 +224,6 @@ function floorMaterial() {
               }
             }
 #endif
-            fRockH = tri.a + (rockF - 0.5) * 0.3 * (1.0 - smoothstep(0.004, 0.012, fFw));
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
@@ -219,16 +240,15 @@ function floorMaterial() {
             g.xz += rg * amp;
 #endif
             normal = normalize(normal - mat3(viewMatrix) * g);
-            // screen-space bump from the micro-relief: sand grain and triplanar rock height (works at any slope)
-            float H = fSandH * 0.07 * (1.0 - fRock) + (fRockH * 0.55 * (1.0 - 0.5 * smoothstep(0.015, 0.06, fFw0)) + fSandH * 0.06) * fRock;
-            vec2 dH = vec2(dFdx(H), dFdy(H));
+            // relief of the scanned sand and rock, then the close-up grain
+            normal = sfBump(normal, fSfG, 1.0);
 #if WQ >= 2
-            dH += fDtH;
-#endif
+            vec2 dH = fDtH;
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
             vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
             float det = dot(sx, r1);
             normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2));
+#endif
           }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           roughnessFactor = mix(0.95, 0.84 + 0.12 * fN1.b, fRock);  // rough stone and matte sand (no wet sheen under water: UW_MATTE)`)
@@ -304,7 +324,7 @@ function ceilingMaterial() {
     key: 'ceiling',
     uniforms: { uCellTex: { value: cellTexture() } },
     vertexHead: 'attribute float aIce; varying float vIce;',
-    fragmentHead: `varying float vIce; float fCeilH; float fCeilK;
+    fragmentHead: `varying float vIce; float fCeilH; vec3 fSfG; float fCeilK;
       uniform sampler2D uCellTex;
       // triplanar uCellTex with the tiling breakup (as nrTri in water.js)
       vec4 cellTri(vec3 p, vec3 w, float P, float k) {
@@ -336,10 +356,14 @@ function ceilingMaterial() {
             vec4 c = cellTri(vWPos, bw, 8.0, fCeilK + 3.0);
             float crest = 1.0 - smoothstep(0.0, 0.3, c.g);
             diffuseColor.rgb *= (0.74 + 0.42 * n.g) * mix((0.86 + 0.24 * c.b) * (0.9 + 0.16 * crest), 1.0, 0.6 * vIce);
+            vec4 s = sfTri(vWPos, wNg, dFdx(vWPos), dFdy(vWPos), 4.0, SF_LIME);
+            diffuseColor.rgb *= sfTint(s.w, sfWarm, 1.6 * (1.0 - vIce));
+            fSfG = s.xyz * 2.0 * (1.0 - vIce);
             fCeilH = 0.09 * c.r * c.r + 0.03 * c.a * c.a + 0.2 * n.r;   // dishes recessed, crests toward the viewer
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
+            normal = sfBump(normal, fSfG, 1.0);
             float H = fCeilH * (1.0 - 0.7 * vIce);
             vec2 dH = vec2(dFdx(H), dFdy(H));
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);

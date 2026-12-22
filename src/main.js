@@ -1,7 +1,8 @@
 // Boundless Blue — entry point: renderer, floating origin, biome blending, conditions, frame loop,
 // and the `app` control API shared by the keyboard and the touch/mouse control deck (hud.js).
 import * as THREE from 'three';
-import { U, Caustics, makeNoiseTexture } from './water.js';
+import { U, Caustics, makeNoiseTexture, waterQuality } from './water.js';
+import { SurfaceLibrary } from './surfaces.js';
 import { BIOMES, BIOME_KEYS, BiomeSequence, WorldShape, sv, blueHoleOf, lostCityTowerOf } from './biomes.js';
 import { Terrain } from './terrain.js';
 import { Background, Surface, MarineSnow } from './env.js';
@@ -68,6 +69,9 @@ scene.add(world);
 const noiseJob = workers && workers.run({ type: 'noise', size: 256 });
 U.uNoiseTex.value = makeNoiseTexture(256, noiseJob ? new Uint8Array(256 * 256 * 4) : undefined);
 const caustics = new Caustics(Q.caustics);
+// scanned surfaces: 1024 px on high and ultra, 512 px below (textures/)
+const surfaces = new SurfaceLibrary(renderer, U, waterQuality() >= 2 ? 1024 : 512, [2, 4, 8, 16][waterQuality()]);
+surfaces.load();
 
 const sun = new THREE.DirectionalLight(0xffffff, 2.5);
 const hemi = new THREE.HemisphereLight(0x88ccff, 0x0a2030, 1.0);
@@ -868,6 +872,7 @@ function tick(dt, draw) {
   terrain.sky.syncUniforms(Oz);
   updateEnvironment(C);
   // the caustic pattern moves slowly: weak GPUs refresh it at half rate
+  surfaces.update();
   if (!Q.causticHalfRate || (causticFrame++ & 1) === 0) caustics.update(renderer, time);
   background.update(camera);
   surface.update(camera, paused ? 0 : dt, camera.position.y > -16 && !shape.hasCeiling(s + 30) && C.night < 0.6, Oz);

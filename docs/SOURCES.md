@@ -227,3 +227,21 @@ fading fizz; animal-linked: wakes of big bodies passing close, splash-plunges of
 dolphins diving from the surface, breach and tail-slap thumps of whales near the surface, the whoosh and scatter
 of a strike, the lunge of a feeding whale; whale fall: sharks tearing (head-shake whooshes over a low grind),
 thrashing when displaced, snaps at scraps, fish scattering, sharks sweeping in. No on-screen text claims any of these.
+
+## Surface scans (`textures/`)
+All from [Poly Haven](https://polyhaven.com/textures), licensed CC0 (https://polyhaven.com/license, read 2026-12-22).
+Repacked by `tools/textures.py`: brightness, warmth and slope only, in our own layout.
+
+| Layer | Asset | Authors |
+|---|---|---|
+| sand | [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) | Dario Barresi |
+| rubble | [Coral Mud 01](https://polyhaven.com/a/coral_mud_01) | Rob Tuytel |
+| limestone | [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) | Dimitrios Savva, Rico Cilliers |
+| crag | [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi, Rico Cilliers |
+| pitted | [Rock Pitted Mossy](https://polyhaven.com/a/rock_pitted_mossy) | Dimitrios Savva, Rico Cilliers |
+| basalt | [Lichen Rock](https://polyhaven.com/a/lichen_rock) | Rico Cilliers |
+| stone | [Worn Rock Natural 01](https://polyhaven.com/a/worn_rock_natural_01) | Rob Tuytel, Dimitrios Savva |
+| coralstone | [Coral Fort Wall 01](https://polyhaven.com/a/coral_fort_wall_01) | Dimitrios Savva, Rico Cilliers |
+| rust | [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) | Amal Kumar |
+| wood | [Rough Wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel |
+| bark | [Bark Willow 02](https://polyhaven.com/a/bark_willow_02) | Charlotte Baglioni |

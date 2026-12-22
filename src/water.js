@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { noiseTextureData } from './noise.js';
 import { detailTexture, DETAIL } from './detailtex.js';
+import { SURF_GLSL } from './surfaces.js';
 
 // Shader quality for every water-patched material: 0 low, 1 medium, 2 high, 3 ultra.
 // quality.js sets it from the GPU tier before any material compiles; it is baked into the shaders as WQ.
@@ -48,6 +49,7 @@ export const U = {
   uSkyOrigin: { value: new THREE.Vector2(-1e5, -1e5) }, // render-space xz of texel (0,0)
   uSkySize: { value: 256 },
   uSkyActive: { value: 0 },
+  uSurf: { value: null },   // scanned surfaces (surfaces.js), every tier
   // Close-up detail texture (detailtex.js), high and ultra only: set by applyWater at the first compile that needs it.
   uDetailTex: { value: null },
   uDetailK: { value: new THREE.Vector4(1, 1, 1, 1) },   // slope scale per layer
@@ -196,6 +198,7 @@ uniform float uSkyActive;
 ${TILE_BREAKUP}
 ${SWELL_GLSL}
 ${DETAIL_GLSL}
+${SURF_GLSL}
 float skyVis(vec3 wp) {
   if (uSkyActive < 0.5) return 1.0;
   vec2 p = wp.xz - uSunDir.xz / max(uSunDir.y, 0.35) * (wp.y - uSurfaceY) * 0.5;
@@ -338,12 +341,14 @@ const LIGHT_PATCH = /* glsl */`
 #ifdef UW_CA_K
   ca *= UW_CA_K;   // the material's own micro-relief breaks the caustic net up (pits and grain shade it)
 #endif
-  reflectedLight.directDiffuse *= Tl * (0.45 + 2.0 * ca);
+  reflectedLight.directDiffuse *= Tl * (0.6 + 1.25 * ca);   // (0.45 + 2.0 ca: the net outshone the surface it fell on)
 #ifdef UW_MATTE
   // Under water a wet stone, sand grain or coral reflects far less than the same surface in air: against water
   // (n 1.33) rock and tissue (n ~1.5) have a Fresnel F0 of about 0.005, not the 0.04 three assumes for air, so the
   // broad sheen that made scenery look like plastic is mostly gone (metals keep theirs). Caustics are focused
   // sunlight landing on the surface: they brighten the diffuse term, and the sheen only a little.
+  // (sunlit scenery was lit too dimly against the water behind it: a reef at noon read as dusk)
+  reflectedLight.directDiffuse *= 1.25; reflectedLight.indirectDiffuse *= 1.45;
   float uwF = mix(0.22, 1.0, metalnessFactor);
   reflectedLight.directSpecular *= Tl * (0.6 + 0.4 * ca) * uwF;
 #else

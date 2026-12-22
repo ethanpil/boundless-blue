@@ -105,6 +105,7 @@ varying vec2 vFx;
 `;
 const BARK_F = /* glsl */`
 varying vec2 vFx;
+vec4 bSf = vec4(0.0);   // slope of the scanned bark along the tube's own coordinates, and its brightness
 vec3 bBump(vec3 sp, vec3 sn, vec2 dH, float fd) {
   vec3 sx = dFdx(sp), sy = dFdy(sp);
   vec3 r1 = cross(sy, sn), r2 = cross(sn, sx);
@@ -146,6 +147,10 @@ function barkMaterial() {
               diffuseColor.rgb *= (0.5 + 0.62 * plate) * (0.88 + 0.24 * grain);
               // pale, sun-bleached crests; dark wet furrows
               diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.16, 1.12), smoothstep(0.75, 0.95, plate) * 0.5);
+              vec2 bq = vec2(q.x * 2.0, q.y * 0.5);
+              bSf = sfRead(bq, dFdx(bq), dFdy(bq), SF_BARK);
+              diffuseColor.rgb *= sfTint(bSf.z, bSf.w, 0.9);
+              bSf.xy = vec2(dot(bSf.xy, dFdx(bq)), dot(bSf.xy, dFdy(bq)));   // as screen derivatives of the height
               bH = plate * 0.85 + c.g * 0.15;
             }
             // silt dusting and a faint green algal film on up-facing wood (world space, periods divide 1024)
@@ -160,7 +165,7 @@ function barkMaterial() {
           }`)
         .replace('#include <normal_fragment_maps>', /* glsl */`
           #include <normal_fragment_maps>
-          normal = bBump(-vViewPosition, normal, vec2(dFdx(bH), dFdy(bH)) * 0.045, faceDirection);`);
+          normal = bBump(-vViewPosition, normal, vec2(dFdx(bH), dFdy(bH)) * 0.03 + bSf.xy * 0.6, faceDirection);`);
     },
   });
 }

@@ -104,6 +104,7 @@ gl_Position = projectionMatrix * mvPosition;
 const F_HEAD = /* glsl */`
 varying vec2 vFx;
 float pCaK = 1.0;
+vec3 pSfG = vec3(0.0);   // height gradient of the scanned surface (pSurf)
 #define UW_CA_K pCaK
 vec3 pTriW(vec3 n) { vec3 w = n * n; w *= w; return w / (w.x + w.y + w.z + 1e-5); }
 vec4 pTri(vec3 p, vec3 w, float P) {
@@ -139,6 +140,8 @@ pA = mix(vec4(0.5), pA, 1.0 - smoothstep(0.04, 0.14, pFw));
 // relief: lumps of 12-50 cm (stretched, so the light visibly breaks up on them) and 3-12 cm grain on top
 float pH = clamp((pA.r - 0.5) * 2.5 + 0.5, 0.0, 1.0) * 1.4 + pB.g * 0.32;
 float pBumpK = 0.1;   // relief strength (m per unit of pH): strong enough that the light breaks up on it
+float pHs = 0.0;          // the smooth part of the relief: the only height bumped by screen derivatives (they are taken
+                          // per 2 x 2 pixel block, so anything near pixel size shades in squares)
 float pMode = vFx.y;
 float pLod = log2(max(pFw, 1e-4) * 256.0);   // mip level of a 1 m tile whose texel matches the pixel footprint
 // Value breakup at two scales (12-50 cm and 3-12 cm). The noise channels cluster near 0.5, so they are stretched
@@ -164,6 +167,43 @@ vec4 pL = vec4(0.5);
 `;
 
 const COLOR_STATIC = COLOR_COMMON + /* glsl */`
+{
+  // The scanned surface (surfaces.js), by material class: brightness and warmth over the vertex colour, real relief
+  // in the normal. sK colour strength, sG relief strength, sN how far the vertex colour is pulled toward the drab
+  // tans of real rock and reef (painted hues on big smooth forms read as plastic). Medium and up read it at four
+  // times the scale as well: that breaks the repetition and gives big faces their own shape.
+  float sL = -1.0, sP = 2.0, sK = 1.5, sG = 1.4, sN = 0.25;
+  if (pMode < 0.2) { sL = SF_CORAL; sP = 1.0; sK = 1.1; sG = 1.0; }                      // generic hard props
+  else if (pMode < 0.5) { sL = SF_WOOD; sK = 1.7; sG = 1.8; }                            // timber (mode 0.3)
+  else if (pMode < 1.5) { sL = SF_STONE; sP = 1.0; sK = 0.8; sG = 0.9; }                 // brain coral: grain on the ridges
+  else if (pMode < 2.5) { sL = SF_CORAL; sP = 1.0; sK = 0.85; sG = 1.2; sN = 0.3; }       // massive coral, sponge
+  else if (pMode < 3.5) { sL = SF_BASALT; sP = 1.0; }                                    // hot mineral
+  else if (pMode < 4.5) { sL = SF_RUST; sG = 2.5; sN = 0.0; }                            // rusty steel
+  else if (pMode > 5.5 && pMode < 6.97) {                                                // rock and dressed stone
+    float rk = fract(pMode);
+    sL = rk < 0.2 ? SF_CRAG : rk < 0.3 ? SF_LIME : rk < 0.6 ? SF_STONE : rk < 0.75 ? SF_PIT : rk < 0.88 ? SF_BASALT : SF_CRAG;
+    sG = sL == SF_LIME || sL == SF_STONE ? 2.8 : 1.6;
+    sK = 1.8; sN = 0.7;
+  } else if (pMode > 7.5 && pMode < 8.5) { sL = SF_CORAL; sP = 1.0; sK = 0.8; sG = 0.8; sN = 0.0; }
+  else if (pMode > 8.5) { sL = SF_CORAL; sP = 1.0; sK = 0.6; sG = 0.6; }
+  if (sL >= 0.0) {
+    vec3 sx = dFdx(vWPos), sy = dFdy(vWPos);
+    vec4 s = sL == SF_WOOD ? sfTri(vWPos.xzy, pN.xzy, sx.xzy, sy.xzy, sP, sL).xzyw   // (grain along the planks)
+                           : sfTri(vWPos, pN, sx, sy, sP, sL);
+    float sw = sfWarm;
+#if WQ >= 1
+    if (sL != SF_WOOD) { vec4 s2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), pN, sx, sy, sP * 4.0, sL); s = s * 0.8 + s2 * 0.7; sw = (sw + sfWarm) * 0.65; }
+#endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * vec3(1.16, 1.0, 0.78), sN);
+    diffuseColor.rgb *= sfTint(s.w, sw, sK);
+    pSfG = s.xyz * sG;
+    pCaK *= clamp(1.0 + s.w * 1.6, 0.4, 1.6);
+    // Everything below that reads the 1 m noise tile (speckle, pores, the edges of turf and crusts) follows the scan
+    // instead: magnified, the noise showed its 4 mm texels as squares, and growth now settles by the real relief.
+    pB = clamp(vec4(0.5) + s.w * vec4(1.0, 0.9, 1.0, 1.1) + (pA.gbra - 0.5) * 0.4, 0.0, 1.0);
+    pH = mix(pH, 0.5 + s.w, 0.5);
+  }
+}
 if (pMode > 0.5 && pMode < 1.5) {
   // Brain coral: a maze of ridges and valleys with real relief. The maze is a gyroid (three sine products, no
   // texture): its level lines on a curved surface meander, fork and close like the valleys of a brain coral, and
@@ -182,6 +222,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   float rid = mix(smoothstep(-0.75, 0.75, q), 0.5, smoothstep(0.5, 1.3, fwidth(q)));
   diffuseColor.rgb *= mix(vec3(0.7, 0.78, 0.68), vec3(1.1, 1.08, 1.04), rid);
   pH = rid * 0.85 + pB.g * 0.15;
+  pHs = rid * 0.85;
   pBumpK = 0.028;
 } else if ((pMode > 1.5 && pMode < 2.5) || (pMode > 7.5 && pMode < 8.5)) {
   // Massive coral / rough sponge / clam mantle: hummocky growth (lumps of 8-20 cm from a smooth tap: this is what
@@ -192,9 +233,10 @@ if (pMode > 0.5 && pMode < 1.5) {
 #else
   float lump = clamp((pA.r - 0.5) * 2.0 + 0.5, 0.0, 1.0);
 #endif
-  float d = smoothstep(0.42, 0.68, pB.a);
+  float d = smoothstep(0.3, 0.75, pB.a);
   diffuseColor.rgb *= (0.84 + 0.28 * d) * mix(0.8, 1.1, lump);
   pH = lump * 0.7 + d * 0.3;
+  pHs = lump * 0.7;
   pBumpK = 0.16;
 } else if (pMode > 3.5 && pMode < 4.5) {
   // rusty steel: vertical rust streaks + scaling
@@ -209,11 +251,12 @@ if (pMode > 0.5 && pMode < 1.5) {
   vec4 i1 = nrTri(vWPos, pW, 2.0, ik), i2 = nrTri(vWPos, pW, 8.0, ik + 2.0);
   diffuseColor.rgb *= 0.86 + 0.28 * i2.g;
   pH = (1.0 - abs(2.0 * i1.r - 1.0)) * 0.55 + i2.b * 0.45;
+  pHs = pH;
   pBumpK = 0.055;
 } else if (pMode > 6.97 && pMode < 7.5) {
   // gold: smooth metal
   diffuseColor.rgb *= 0.92 + 0.16 * pB.g;
-  pH = pB.r * 0.3;
+  pH = pHs = pB.r * 0.3;
   pBumpK = 0.006;
 } else if (pMode > 8.5 && pMode < 9.5) {
   // bushy coral (corymbose Acropora, Pocillopora): a mass of rounded branch tips, raised and pale, with
@@ -225,7 +268,8 @@ if (pMode > 0.5 && pMode < 1.5) {
   diffuseColor.rgb *= 0.52 + 0.75 * tip;
   diffuseColor.rgb += vec3(0.02, 0.03, 0.05) * tip * fract(pMode) * 4.0;
   pH = tip * 0.9 + pB.g * 0.1;
-  pBumpK = 0.07;
+  pHs = tip * 0.9;
+  pBumpK = 0.05;
 } else if (pMode > 5.5 && pMode < 6.97) {
   // rock / dressed stone: per-template texture key picks scale, offset and channel mix
   float rk = fract(pMode);
@@ -247,7 +291,6 @@ if (pMode > 0.5 && pMode < 1.5) {
   diffuseColor.rgb *= 1.0 - crack * 0.6;
   float pit = 1.0 - smoothstep(0.1, 0.24, pB.a);                       // pitting (the dark specks above, as hollows)
   pH = n * 0.8 - crack * 0.7 + pB.g * 0.2 - strata * 0.3 * smoothstep(-0.2, 0.6, band) - pit * 0.35;
-  pBumpK = 0.22;
 }
 if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)) {
   // encrusting growth (algae, coralline, sponges) on up-facing surfaces
@@ -329,11 +372,12 @@ const NORMAL_BUMP = /* glsl */`
 #include <normal_fragment_maps>
 // (the relief eases off as its finer features approach the pixel: derivatives are taken per 2 x 2 pixel quad, so
 // near-pixel relief shades in blocks)
-normal = pBump(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)) * pBumpK * (1.0 - 0.55 * smoothstep(0.008, 0.04, pFw))
+normal = pBump(-vViewPosition, normal, vec2(dFdx(pHs), dFdy(pHs)) * pBumpK * (1.0 - 0.55 * smoothstep(0.008, 0.04, pFw))
 #if WQ >= 2
   + pDtH
 #endif
   , faceDirection);
+if (pSfG != vec3(0.0)) normal = sfBump(normal, pSfG, 1.0);
 `;
 
 const EMISSIVE_STATIC = /* glsl */`
@@ -366,19 +410,29 @@ if ((pMode > 0.5 && pMode < 2.5) || (pMode > 8.5 && pMode < 9.5))
 #endif
 `;
 
-// style 4: gorgonian fan sheet cut into a net: only the crests of the ridged noise (alpha) survive, so
-// ~60% of the sheet is cut near the camera (a lacy mesh) and less with distance (the silhouette stays).
-// One projection (the sheet's dominant axis), not a triplanar blend: blending pulls the ridged values to
-// their mean and the sheet would stay solid.
+// style 4: gorgonian fan sheet cut into a net, on one projection (the sheet's dominant axis).
 const LATTICE = /* glsl */`
+pHs = pH;
 pBumpK = 0.03;
 if (pMode > 3.5 && pMode < 4.5) {
   vec3 an = abs(pN);
   vec2 lp = an.x > an.y && an.x > an.z ? vWPos.yz : (an.y > an.z ? vWPos.xz : vWPos.xy);
-  float net = texture2D(uNoiseTex, lp * 2.0).a * 0.7 + texture2D(uNoiseTex, lp * 4.0 + 0.37).a * 0.3;
-  float thr = mix(0.7, 0.61, smoothstep(4.0, 22.0, length(vWPos - cameraPosition)));
-  if (net < thr) discard;
-  diffuseColor.rgb *= 0.5 + 0.65 * smoothstep(thr, thr + 0.07, net); // darker cut edges: axes and branchlets
+  // cell walls of a jittered 1/32 m lattice (cell ids wrapped at 1024 m: floating origin). It is computed, so the mesh
+  // stays clean at any magnification; with distance the cells double (to 1/8 m) so a far fan is still a net, not a sheet.
+  float nlv = clamp(ceil(log2(max(length(fwidth(lp)), 1e-5) * 64.0)), 0.0, 2.0), nF = 32.0 / exp2(nlv);
+  vec2 nq = lp * nF, ni = floor(nq), nf = nq - ni;
+  float n1 = 9.0, n2 = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 o = vec2(float(i), float(j));
+    vec3 h = fract(mod(ni + o, 1024.0 * nF).xyx * vec3(0.1031, 0.103, 0.0973));
+    h += dot(h, h.yzx + 33.33);
+    vec2 r = o + 0.12 + 0.76 * fract((h.xx + h.yz) * h.zy) - nf;
+    float d = dot(r, r);
+    if (d < n1) { n2 = n1; n1 = d; } else if (d < n2) n2 = d;
+  }
+  float nfw = length(fwidth(lp)) * nF, wall = sqrt(n2) - sqrt(n1), thr = 0.2 + nfw * 0.35;
+  if (wall > thr && nfw < 1.1) discard;
+  diffuseColor.rgb *= 0.6 + 0.5 * (1.0 - smoothstep(0.0, thr, wall)); // darker cut edges: axes and branchlets
 } else if (pMode > 0.5 && pMode < 2.5) {
   // kelp (1) and seagrass (2) blades carry epiphytes: pale bryozoan crusts and a fine dusting of diatoms, in patches
   float ep = smoothstep(0.64, 0.69, pA.b * 0.6 + pB.a * 0.5);

@@ -13,7 +13,7 @@ function barrel(seed, steel) {
   b.lathe(12, 6, (v) => [steel ? 0.3 + 0.01 * Math.sin(v * 25) : 0.27 + 0.07 * Math.sin(v * Math.PI), v * (steel ? 0.9 : 0.85)], null, (v, a, x, y, z, o) => {
     const hoop = !steel && (Math.abs(v - 0.15) < 0.05 || Math.abs(v - 0.85) < 0.05) ? 0.5 : 1;
     const c = steel ? [0.32, 0.14, 0.07] : [0.32 * hoop, 0.22 * hoop, 0.13 * hoop];
-    o[3] = c[0]; o[4] = c[1]; o[5] = c[2]; o[6] = 0.6; o[7] = steel ? 4 : 0;
+    o[3] = c[0]; o[4] = c[1]; o[5] = c[2]; o[6] = 0.6; o[7] = steel ? 4 : 0.3;
   });
   for (const top of [0, 1]) {
     const c = b.v(0, top * (steel ? 0.9 : 0.85), 0, 0, top ? 1 : -1, 0, 0.2, 0.15, 0.1, 0.5, steel ? 4 : 0), base = top ? 12 * 6 : 0;
