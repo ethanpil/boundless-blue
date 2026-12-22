@@ -28,9 +28,9 @@ export function zoneGroup(z) {
 // What a viewer is in the mood for. A zone may be in several; a new zone needs a place in at least one.
 export const MOODS = [
   { id: 'calm', label: 'Calm', keys: ['seagrass', 'sandflat', 'jellylake', 'softcoral', 'pelagic', 'sargassum', 'sunkenforest', 'mangrove', 'kelp', 'champagne', 'dolphinbay'] },
-  { id: 'big', label: 'Big animals', keys: ['whaleshark', 'pelagic', 'seamount', 'bluehole', 'whalefall', 'polar', 'iceedge', 'galapagos', 'otterkelp', 'bluechase', 'sardinerun', 'dolphinbay'] },
+  { id: 'big', label: 'Big animals', keys: ['whaleshark', 'pelagic', 'seamount', 'bluehole', 'whalefall', 'polar', 'iceedge', 'galapagos', 'otterkelp', 'bluechase', 'sardinerun', 'dolphinbay', 'mobulas'] },
   { id: 'colour', label: 'Colourful', keys: ['reef', 'softcoral', 'wall', 'anemone', 'champagne', 'ctpass', 'rockyreef', 'tidepool'] },
-  { id: 'action', label: 'Action', keys: ['sardinerun', 'bluechase', 'whalefall', 'ctpass', 'squidrun', 'galapagos', 'dolphinbay'] },
+  { id: 'action', label: 'Action', keys: ['sardinerun', 'bluechase', 'whalefall', 'ctpass', 'squidrun', 'galapagos', 'dolphinbay', 'mobulas'] },
   { id: 'dark', label: 'Dark & glowing', keys: ['biobay', 'blackwater', 'squidrun', 'abyss', 'vents', 'deepplain', 'hadal', 'brinepool', 'lostcity', 'coldcoral'] },
   { id: 'made', label: 'Wrecks & ruins', keys: ['wreck', 'ruins', 'rigreef', 'cave', 'lostcity'] },
   { id: 'ice', label: 'Ice', keys: ['polar', 'iceedge'] },

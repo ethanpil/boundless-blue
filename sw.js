@@ -2,7 +2,7 @@
 // The page itself comes from the network when that answers within 4 s, so an update shows on the next visit; scripts
 // carry their version in the address, so a stored one is never out of date; pictures are shown from the store and
 // refreshed behind it.
-const FILES = ["dist/start.js?v=1793c2fc1f","dist/main.js?v=2dba2e63ce","dist/worker.js?v=1b4d39636f"];
+const FILES = ["dist/start.js?v=d67397b207","dist/main.js?v=678dee8389","dist/worker.js?v=758714bfbf"];
 const CODE = 'bb-code', MEDIA = 'bb-media', PAGE = './';
 
 self.addEventListener('install', (e) => {

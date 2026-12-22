@@ -8,6 +8,7 @@ import { camRequest, easeCam, camBusy } from './index.js';
 import { FXK } from '../fx.js';
 
 export const TAU = Math.PI * 2;
+const G = 9.81;
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const wrap = (a) => a - TAU * Math.round(a / TAU);
 export const note = (sys, t) => { if (sys.env && typeof sys.env.note === 'function') sys.env.note(t); };
@@ -161,7 +162,7 @@ export class Stage {
     const sh = this.dir.sys.shape;
     if (A.end) A.end(A);
     for (const a of A.actors) a.release(sh);
-    this.cam.wT = 0; this.cam.pmax = 0.45; this.act = null;
+    this.cam.wT = 0; this.cam.pmax = 0.45; this.cam.alt = 0; this.act = null;
     this.next = this.zt + this.rr(this.o.gap[0], this.o.gap[1]);
   }
   mark() { this.dir.pace.mark(); }
@@ -205,6 +206,74 @@ export class Stage {
     const e = sys.spawn(sp, plan);
     if (e) { e.visible = true; e.hunted = true; dir.seen.set(sp.key, dir.clock); }
     return e;
+  }
+
+  // ---- leaping
+  // An act's tick: the actors cruise abreast ahead of the lens (lanes a.dx, a.dy, a.ds round A.S); one after the other
+  // they turn in, charge at the surface, leave it, and fall back in where the camera is looking. A takes: S, vb, next,
+  // leaps: 0, max; spin (rad/s about the body's length; 0 none); flop: true = lands flat on its belly, and glides off;
+  // pace [lo, hi] s between leaps; fd / gy: how far ahead of the lens and under the surface the leaps cross the view.
+  leaps(A, c, dt) {
+    const sys = this.dir.sys, sh = sys.shape, sy = sys.U.uSurfaceY.value;
+    A.vb += (Math.max(0.3, c.speed - clamp((A.S - c.s - (A.lead || 4.6)) * 0.3, -1.2, 1.2)) - A.vb) * Math.min(1, dt * 1.5);
+    A.S += A.vb * dt;
+    { // the frame the leaps cross: ahead of the lens and a little under the surface; the camera holds on it
+      const k = Math.min(1, dt * 2), fd = A.fd || 7.2, fx = c.x + c.fx * fd, fz = c.z + c.fz * fd;
+      if (A.fx === undefined) { A.fx = fx; A.fz = fz; A.rx = -c.fz; A.rz = c.fx; }
+      A.fx += (fx - A.fx) * k + c.vx * dt * (1 - k); A.fz += (fz - A.fz) * k + c.vz * dt * (1 - k); A.rx += (-c.fz - A.rx) * k; A.rz += (c.fx - A.rz) * k;
+    }
+    const done = A.leaps >= A.max || A.t > 46;
+    A.next -= dt;
+    if (!done && A.next <= 0) {
+      let b = null;
+      for (const a of A.actors) if (a.st === 0 && !a.e.done && a.t > 1.5 && (!b || a.n < b.n || (a.n === b.n && a.t > b.t))) b = a;
+      if (b) { b.st = 1; b.t = 0; b.n++; b.q = 0; b.tx = this.rr(-1.3, 1.3); b.pull = false; // (where its leap crosses the frame, metres from its middle)
+         A.leaps++; }
+      A.next = A.leaps % 3 === 2 ? 0.6 * A.pace[0] : this.rr(A.pace[0], A.pace[1]);
+    }
+    let live = 0, busy = false;
+    for (const a of A.actors) {
+      if (a.e.done) continue;
+      live++; a.t += dt;
+      const s = A.S + a.ds, x = sh.pathX(s) + a.dx, y = clamp(sh.pathY(s) + a.dy, a.over(sh, dt, 0.5), sy - 1.1);
+      if (a.st === 0) { // cruising abreast, each in its own lane
+        a.seek(dt, x, y, -s - 5, clamp(A.vb + (s + a.z) * 0.5, 0.8, 5));
+        a.roll *= 1 - Math.min(1, dt * 2);
+      } else if (a.st === 1) { // down a little for the run-up, then up at full power, the spin starting under water
+        busy = true;
+        const ex = A.fx + A.rx * a.tx, ez = A.fz + A.rz * a.tx, d = Math.hypot(ex - a.x, ez - a.z);
+        if (!a.pull && (d < 2.1 || (a.t > 1 && (ex - a.x) * a.fx + (ez - a.z) * a.fz < 0))) a.pull = true;
+        const up = a.pull;
+        a.agil = up ? 3.2 : 2.6;
+        a.steer(dt, up ? a.psi : Math.atan2(ex - a.x, ez - a.z), up ? 1.15 : clamp((Math.max(sy - (A.run || 5.2), a.over(sh, dt, 0.5)) - a.y) * 0.5, -0.5, 0.3), up ? 6.6 : 4.4);
+        if (up) { a.q = Math.min(a.q + dt * 9, A.spin); a.roll += a.q * dt * Math.sin(clamp(a.th, 0, 1)); if (a.y > sy - 3) this.trail(a.x - a.fx * 0.5, a.y - a.fy * 0.5, a.z - a.fz * 0.5, a.fx * a.v, a.fy * a.v, a.fz * a.v, 2, 0.3); }
+        if (a.y > sy - 0.15 * a.L) {
+          a.st = 2; a.t = 0; a.vx = a.fx * a.v * 0.8; a.vz = a.fz * a.v * 0.8; a.vy = Math.max(5.2, a.fy * a.v); a.th0 = a.th; a.T = 2 * a.vy / G; a.q = A.spin * (1.1 + 0.27 * this.dir.rng());
+          this.splash(a.x, a.z, a.vx, a.vz, 1.1, 0.8); this.mark();
+        } else if (a.t > 4) { a.st = 0; a.t = 0; }
+      } else if (a.st === 2) { // in the air: a ballistic arc, turning about its own length
+        busy = true;
+        a.vy -= G * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; a.roll += a.q * dt;
+        a.th = a.th0 + ((A.flop ? -0.08 : -0.95) - a.th0) * smooth(a.t / a.T); a.yr = 0; a.pr = 0; a._f(); a.pose(dt);
+        if (a.y < sy - 0.1 && a.vy < 0) {
+          a.st = 3; a.t = 0; a.v = A.flop ? 1.2 : 5.2;
+          if (A.flop) { a.roll = 0; a.q = 0; }
+          a.e.event = { type: 'splash', t: 0 }; // (heard as a splash)
+          this.splash(a.x, a.z, a.vx, a.vz, A.flop ? 1.9 : 1.7, A.flop ? 1.1 : 2.6); this.mark();
+        }
+      } else { // back under in a sheath of bubbles, the spin running out, then level
+        busy = busy || a.t < 1.2;
+        a.q *= 1 - Math.min(1, dt * 2.6); a.roll += a.q * dt;
+        a.agil = 1.8; a.dec = 3.2;
+        a.steer(dt, a.psi, a.t < 0.45 ? (A.flop ? -0.05 : -0.95) : clamp((y - a.y) * 0.4, -0.5, 0.5), 2.6);
+        if (a.t < 0.9) this.trail(a.x - a.fx * 0.7, a.y - a.fy * 0.7, a.z - a.fz * 0.7, a.fx * a.v * 0.6, a.fy * a.v, a.fz * a.v * 0.6, 4, 0.4);
+        if (a.t > 1.6) { a.dx = clamp((a.x - sh.pathX(-a.z)), -4.5, 4.5); if (Math.abs(a.dx) < 2) a.dx = a.dx < 0 ? -2 : 2; // (its new lane is where it came down)
+          a.st = 0; a.t = 0; a.e.event = null; a.roll = wrap(a.roll); a.agil = 1.6; }
+      }
+      a.write();
+    }
+    this.gaze(A.fx, sy - (A.gy || 2.3), A.fz, dt, 0.9, 0.45, 2);
+    return live > 0 && (!done || busy);
   }
 
   // ---- camera

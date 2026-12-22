@@ -17,6 +17,7 @@ import rigreef from './rigreef.js';
 import sardinerun from './sardinerun.js';
 import squidrun from './squidrun.js';
 import dolphinbay from './dolphinbay.js';
+import mobulas from './mobulas.js';
 
 export const SCENES = [react, animals, macro];
 SCENES.push(bluechase);
@@ -24,6 +25,7 @@ SCENES.push(rigreef);
 SCENES.push(sardinerun);
 SCENES.push(squidrun);
 SCENES.push(dolphinbay);
+SCENES.push(mobulas);
 
 export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, zoom: 1, kind: '' }); // (zoom: lens factor at full weight, 1 = the zone's own lens)
 // True while a signature moment or another scene module holds (or is still easing) a camera request. Ask this, not

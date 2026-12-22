@@ -25,6 +25,7 @@ import { zone as sardinerun } from './sardinerun.js';
 import { zone as squidrun } from './squidrun.js';
 import { zone as ctpass } from './ctpass.js';
 import { zone as dolphinbay } from './dolphinbay.js';
+import { zone as mobulas } from './mobulas.js';
 
 export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
 ZONES.push(bluechase);
@@ -33,3 +34,4 @@ ZONES.push(sardinerun);
 ZONES.push(squidrun);
 ZONES.push(ctpass);
 ZONES.push(dolphinbay);
+ZONES.push(mobulas);

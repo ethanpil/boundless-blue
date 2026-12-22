@@ -174,3 +174,5 @@ from general knowledge; no page has been opened for any of these, so none is sho
 | --- | --- | --- |
 | `spinner` | Spinner dolphins leap from the water and turn several times along their length before they fall back. | none yet |
 | `spinnerPod` | Spinner dolphins rest in shallow sandy bays by day and hunt offshore at night. | none yet |
+| `mobulaRun` | Pygmy devil rays gather in schools that can number in the thousands. | none yet |
+| `mobulaLeap` | Devil rays leap from the water and land flat with a loud slap; nobody knows for certain why. | none yet |
