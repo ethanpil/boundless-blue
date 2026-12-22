@@ -267,7 +267,9 @@ export class AdaptiveResolution {
     let room = gpu ? gpu < target * 0.62 && this.frameAvg < target * 1.08 : this.frameAvg < target * 1.03;
     if (this.level === 1 && this.minLevel === 0 && this.scale >= 1) room = room && gpu < target * 0.4; // bonus extras
     this._measure(slow, room, win);
-    this.loadFor = this.frameAvg > target * 1.1 && this.cpuAvg > target * 0.55 ? this.loadFor + win : 0;
+    // (a driver with a full queue blocks inside the draw calls, which looks like our own work: the GPU goes first)
+    const gpuFirst = gpu ? slow : this.level < Math.min(2, this.ladder.length - 1) && this.scale > this.resMin + 1e-3;
+    this.loadFor = !gpuFirst && this.frameAvg > target * 1.1 && this.cpuAvg > target * 0.55 ? this.loadFor + win : 0;
     if (this.loadFor >= 2.5 && LOAD.level < LOAD.max) this._load(1);
     this.easyFor = this.frameAvg < target * 1.03 ? this.easyFor + win : 0;
     if (LOAD.level > 0 && this.easyFor > 30 * 2 ** this.loadBack) this._load(-1);
