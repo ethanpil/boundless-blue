@@ -2,29 +2,30 @@
 // animals come in, keep company with the craft a few metres off the lens, and leave again. `VISITS` lists them; every
 // visit is one choreography with different numbers:
 //   the animals swim round the line of travel (radius R, height RY, w rad/s; w 0: abreast) at D metres ahead, D going
-//   from D[0] to D[1] over the T seconds the visit lasts. They come in from behind, or from ahead and turn; `spin` turns
+//   from D[0] to D[1] over the T seconds the visit lasts. They come in from behind, from the side (beyond the edge
+//   of the picture: in clear water nothing may fade in where it can be seen) or, in lamp-lit water, out of the dark ahead; `spin` turns
 //   them about their own length as they circle (seals and sea lions), `loop` makes them loop backward (manta), `trail`
 //   leaves bubbles.
 // Debug: ?event=<kind>.
 import { Stage, note, clamp, smooth } from './stage.js';
 
 const TAU = Math.PI * 2;
-// n: animals by tier; from: 'behind' | 'ahead'; y: height of the circle's middle over the route; v: extra speed at most
+// n: animals by tier; from: 'behind' | 'side' | 'ahead'; y: height of the circle's middle over the route; v: extra speed at most
 const VISITS = {
   polar: { first: [5, 9], gap: [22, 40], day: false, acts: {
     penguinrush: { hemi: 'S', key: 'adeliePenguin', n: [6, 8, 10, 12], from: 'behind', D: [3.2, 7], R: 1.7, RY: 1.0, y: 0.3, w: 0.75, T: 17, trail: 3, v: 3, note: 'Penguins rushing past' },
     emperorflight: { hemi: 'S', key: 'emperorPenguin', n: [3, 4, 5, 5], from: 'behind', D: [3.4, 6], R: 1.8, RY: 1.0, y: 0.2, w: 0.5, T: 17, trail: 3, v: 2.4, note: 'Emperor penguins' },
-    belugadance: { hemi: 'N', key: 'beluga', n: [3, 3, 4, 4], from: 'ahead', D: [7, 8.5], R: 3.0, RY: 1.2, y: -0.3, w: 0.28, T: 24, spin: 0.35, v: 2, note: 'Belugas come over for a look' },
-    whitevisit: { hemi: 'N', key: 'narwhal', n: [2, 3, 3, 3], from: 'ahead', D: [8, 9.5], R: 3.2, RY: 0.9, y: -0.8, w: 0.18, T: 22, v: 2, note: 'Narwhals' },
+    belugadance: { hemi: 'N', key: 'beluga', n: [3, 3, 4, 4], from: 'side', D: [7, 8.5], R: 3.0, RY: 1.2, y: -0.3, w: 0.28, T: 24, spin: 0.35, v: 2, note: 'Belugas come over for a look' },
+    whitevisit: { hemi: 'N', key: 'narwhal', n: [2, 3, 3, 3], from: 'side', D: [8, 9.5], R: 3.2, RY: 0.9, y: -0.8, w: 0.18, T: 22, v: 2, note: 'Narwhals' },
   } },
   iceedge: { first: [5, 9], gap: [22, 40], acts: {
-    narwhalrise: { key: 'narwhal', n: [3, 3, 4, 4], from: 'ahead', D: [7.5, 9], R: 3.1, RY: 0.9, y: -0.9, w: 0.2, T: 22, v: 2, note: 'Narwhals rising along the ice' },
+    narwhalrise: { key: 'narwhal', n: [3, 3, 4, 4], from: 'side', D: [7.5, 9], R: 3.1, RY: 0.9, y: -0.9, w: 0.2, T: 22, v: 2, note: 'Narwhals rising along the ice' },
     harpspin: { key: 'harpSeal', n: [2, 3, 3, 4], from: 'behind', D: [3.6, 5], R: 1.8, RY: 1.1, y: 0, w: 0.7, T: 18, spin: 1, trail: 1, v: 2.4, note: 'Harp seals at play' },
-    icebelugas: { key: 'beluga', n: [3, 3, 4, 4], from: 'ahead', D: [7, 8.5], R: 3.0, RY: 1.2, y: -0.3, w: 0.28, T: 24, spin: 0.35, v: 2, note: 'Belugas come over for a look' },
+    icebelugas: { key: 'beluga', n: [3, 3, 4, 4], from: 'side', D: [7, 8.5], R: 3.0, RY: 1.2, y: -0.3, w: 0.28, T: 24, spin: 0.35, v: 2, note: 'Belugas come over for a look' },
   } },
   anemone: { first: [6, 10], gap: [22, 40], day: true, acts: {
     raysquadron: { key: 'eagleRay', room: 1, n: [3, 3, 4, 5], from: 'behind', D: [4.6, 8], R: 2.6, RY: 0.5, y: 0.7, w: 0, T: 16, v: 2, note: 'Eagle rays in formation' },
-    turtlepair: { key: 'greenTurtle', n: [2, 2, 2, 3], from: 'ahead', D: [3.2, 3.8], R: 1.6, RY: 0.5, y: 0.1, w: 0.22, T: 22, v: 1, note: 'Green turtles over the anemones' },
+    turtlepair: { key: 'greenTurtle', n: [2, 2, 2, 3], from: 'side', D: [3.2, 3.8], R: 1.6, RY: 0.5, y: 0.1, w: 0.22, T: 22, v: 1, note: 'Green turtles over the anemones' },
   } },
   hadal: { first: [6, 10], gap: [16, 30], acts: {
     snailfishgather: { key: 'snailfish', n: [6, 7, 9, 11], from: 'ahead', D: [2.1, 1.9], R: 1.1, RY: 0.55, y: -0.15, w: 0.14, T: 30, v: 0.8, note: 'Snailfish drawn to the lights' },
@@ -38,8 +39,8 @@ const VISITS = {
     eelribbons: { key: 'seepEel', n: [4, 5, 6, 7], from: 'behind', D: [2.3, 3.6], R: 1.2, RY: 0.6, y: -0.1, w: 0.3, T: 22, v: 1.2, note: 'Eels weaving over the brine' },
   } },
   tidepool: { first: [6, 10], gap: [24, 42], day: true, acts: {
-    garibaldis: { key: 'garibaldi', n: [5, 6, 7, 8], from: 'ahead', D: [2.2, 2.6], R: 1.1, RY: 0.35, y: 0, w: 0.25, T: 18, v: 0.9, note: 'Garibaldi crowd the lens' },
-    sealcall: { key: 'harbourSeal', n: [1, 1, 2, 2], from: 'ahead', D: [3.3, 3.8], R: 0.9, RY: 0.3, y: 0.1, w: 0.45, T: 18, spin: 1, trail: 1, v: 1.6, note: 'A harbour seal drops in' },
+    garibaldis: { key: 'garibaldi', n: [5, 6, 7, 8], from: 'behind', D: [2.2, 2.6], R: 1.1, RY: 0.35, y: 0, w: 0.25, T: 18, v: 0.9, note: 'Garibaldi crowd the lens' },
+    sealcall: { key: 'harbourSeal', n: [1, 1, 2, 2], from: 'behind', D: [3.3, 3.8], R: 0.9, RY: 0.3, y: 0.1, w: 0.45, T: 18, spin: 1, trail: 1, v: 1.6, note: 'A harbour seal drops in' },
   } },
   mangrove: { first: [6, 10], gap: [22, 40], acts: {
     puppack: { key: 'lemonShark', n: [4, 5, 6, 7], from: 'behind', D: [2.4, 3.8], R: 1.6, RY: 0.35, y: 0, w: 0.4, T: 20, v: 1.4, note: 'Lemon shark pups on patrol' },
@@ -51,12 +52,12 @@ const VISITS = {
   } },
   seamount: { first: [5, 9], gap: [22, 40], day: true, acts: {
     tunastorm: { key: 'yellowfin', n: [8, 10, 12, 14], from: 'behind', D: [4, 10], R: 2.6, RY: 1.4, y: 0.3, w: 0.45, T: 15, v: 5, note: 'Yellowfin tuna storm through' },
-    summitmanta: { key: 'manta', room: 1.3, n: [1, 1, 2, 2], from: 'ahead', D: [5.2, 5.2], R: 4.6, RY: 0.2, y: -0.9, w: 0, T: 24, loop: true, v: 1.6, note: 'Manta looping' },
+    summitmanta: { key: 'manta', room: 1.3, n: [1, 1, 2, 2], from: 'side', D: [5.2, 5.2], R: 4.6, RY: 0.2, y: -0.9, w: 0, T: 24, loop: true, v: 1.6, note: 'Manta looping' },
   } },
   reef: { first: [6, 10], gap: [22, 40], day: true, acts: {
-    mantaloop: { key: 'manta', room: 1.3, n: [1, 1, 2, 2], from: 'ahead', D: [5.2, 5.2], R: 4.6, RY: 0.2, y: -0.2, w: 0, T: 24, loop: true, v: 1.6, note: 'Manta looping' },
+    reefmantas: { key: 'manta', room: 1.3, n: [1, 1, 2, 2], from: 'side', D: [5.2, 5.2], R: 4.6, RY: 0.2, y: -0.2, w: 0, T: 24, loop: true, v: 1.6, note: 'Manta looping' },
     sharkescort: { key: 'reefShark', n: [3, 3, 4, 5], from: 'behind', D: [4, 6.5], R: 2.3, RY: 0.7, y: 0.4, w: 0.22, T: 18, v: 2, note: 'Reef sharks fall in beside the craft' },
-    reefturtles: { key: 'greenTurtle', n: [2, 2, 3, 3], from: 'ahead', D: [3.2, 3.8], R: 1.6, RY: 0.6, y: 0.3, w: 0.22, T: 22, v: 1, note: 'Green turtles alongside' },
+    reefturtles: { key: 'greenTurtle', n: [2, 2, 3, 3], from: 'side', D: [3.2, 3.8], R: 1.6, RY: 0.6, y: 0.3, w: 0.22, T: 22, v: 1, note: 'Green turtles alongside' },
   } },
 };
 
@@ -73,9 +74,16 @@ class Visit extends Stage {
     if (!dir.sys.cache.has(dir.species(o.key), 0)) { dir.sys.wantLod(dir.species(o.key), 0); return null; } // (built in idle time, never in this frame)
     const n = this.fit(o.key, this.tierN(o.n), 1);
     if (!n) return null;
-    const behind = o.from === 'behind', psi0 = Math.atan2(c.fx, c.fz) + (behind ? 0 : Math.PI);
+    const behind = o.from === 'behind', beside = o.from === 'side', psi0 = Math.atan2(c.fx, c.fz) + (behind ? 0 : Math.PI);
+    // beside the picture's edge, whatever the window's shape: all on one side, the nearest one first
+    const cam = dir.sys.env.camera, half = Math.tan((cam ? cam.fov : 60) * Math.PI / 360) * Math.max(1, cam ? cam.aspect : 1.8), sd = dir.rng() < 0.5 ? -1 : 1;
     const at = (k) => {
-      const L = dir.species(o.key).size[1], f = behind ? -(5 + L * 0.4 + Math.max(1.1, 0.6 * L * (o.room || 0.8)) * k) : o.D[0] + 11 + 1.3 * k, side = k % 2 ? 1 : -1, s = Math.max(1, c.s + f), wide = behind ? Math.max(1.6 + L * 0.5, Math.min(3.4, o.R + 1.4)) : o.R * 0.8;
+      const L = dir.species(o.key).size[1];
+      if (beside) {
+        const f = 2 + 0.5 * o.D[0] + 0.5 * (k % 3), s = c.s + f, x = sh.pathX(s) + sd * (f * half * 1.25 + 2.5 + L * 0.7 + (0.8 + 0.6 * L) * k);
+        return [x, clamp(sh.pathY(s) + o.y + (dir.rng() - 0.5) * o.RY, sh.floorAt(x, s) + 0.6, dir.sys.U.uSurfaceY.value - 0.5), s, Math.atan2(-sd, -0.35), Math.max(1, c.speed)];
+      }
+      const f = behind ? -(5 + L * 0.4 + Math.max(1.1, 0.6 * L * (o.room || 0.8)) * k) : o.D[0] + 11 + 1.3 * k, side = k % 2 ? 1 : -1, s = Math.max(1, c.s + f), wide = behind ? Math.max(1.6 + L * 0.5, Math.min(3.4, o.R + 1.4)) : o.R * 0.8;
       const x = sh.pathX(s) + side * wide * (0.75 + 0.25 * dir.rng());
       return [x, clamp(sh.pathY(s) + o.y + (dir.rng() - 0.5) * o.RY, sh.floorAt(x, s) + 0.6, dir.sys.U.uSurfaceY.value - 0.5), s, psi0, c.speed + (behind ? 1.2 : 0)];
     };
@@ -84,7 +92,7 @@ class Visit extends Stage {
     for (const a of actors) {
       const L = a.L;
       a.agil = L > 3 ? 1.8 : 2.6; a.acc = 4; a.dec = 4; a.mp = 0.75; a.ph = (a.k / n) * TAU + 0.5; a.ds = 0.45 * L * ((a.k * 0.618) % 1 - 0.5) * (n > 4 ? 3 : 1.5);
-      a.o = a.k - (n - 1) / 2; a.side = a.k % 2 ? 1 : -1; // (the side it starts on, see at())
+      a.o = a.k - (n - 1) / 2; a.side = beside ? sd : a.k % 2 ? 1 : -1; // (the side it starts on, see at())
       a.clear = L > 3 ? 1.4 : clamp(0.55 + L * 0.35, 0.6, 1.1);
     }
     this.cam.pmax = 0.55; note(dir.sys, o.note);
