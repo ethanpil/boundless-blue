@@ -20,8 +20,9 @@ export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 // (spins, belly-up play). The pose buffer holds doubles: a float32 steps by centimetres at route distances.
 const LENS = { x: 0, y: 0, z: 0, dt: 0 }; // the camera, for the lens clearance below (Stage.tick)
 export class Actor {
-  constructor(e, x, y, z, psi, th, v) {
-    this.e = e; this.L = e.SZ[0]; this.H = new Float64Array(15); e.HOLD = this.H;
+  constructor(e, x, y, z, psi, th, v, i = 0) { // (i: which member of a flock)
+    if (i === 0) e.HOLD = new Float64Array(15 * e.n);
+    this.e = e; this.i = i; this.L = e.SZ[i]; this.H = i || e.n > 1 ? e.HOLD.subarray(i * 15, i * 15 + 15) : e.HOLD;
     this.x = x; this.y = y; this.z = z; this.psi = psi; this.th = th; this.v = v;
     this.yr = 0; this.pr = 0; this.bend = 0; this.tb = 0; this.bank = 0; this.arch = 0; this.amp = 0.8; this.roll = 0; this.ampK = 1;
     this.fx = 0; this.fy = 0; this.fz = 1;
@@ -89,8 +90,8 @@ export class Actor {
     H[6] = this.fx * v; H[7] = this.fy * v; H[8] = this.fz * v;
     H[9] = this.bend; H[10] = this.tb; H[11] = this.amp; H[12] = this.bank + this.roll; H[13] = this.w; H[14] = this.arch;
     const O = e.plan.orbit;
-    if (O) { O.x = this.x - 0.01; O.y = this.y; O.s = -this.z; e.orbA = 0; e.orbR = 0.01; }
-    if (e.SPIN) e.SPIN[0] = 0;
+    if (O && this.i === 0) { O.x = this.x - 0.01; O.y = this.y; O.s = -this.z; e.orbA = 0; e.orbR = 0.01; }
+    if (e.SPIN) e.SPIN[this.i] = 0;
     e.unseen = 0; e.visible = true;
   }
   // let go: it swims off on its own from exactly this pose, away to `side` of the route
@@ -98,7 +99,8 @@ export class Actor {
     const e = this.e;
     this.H[13] = 0; e.event = null;
     if (e.done) return;
-    e.BANK[0] = wrap(e.BANK[0]); this.x += this.ox; this.y += this.oy; this.z += this.oz;
+    e.BANK[this.i] = wrap(e.BANK[this.i]); this.x += this.ox; this.y += this.oy; this.z += this.oz;
+    if (this.i > 0) return; // (a flock's course is its first member's)
     const s = -this.z;
     e.ls = s; e.ll = this.x - sh.pathX(s); e.lh = Math.min(this.y, -1) - sh.pathY(s);
     e.route = 'cross'; e.vl = this.side * Math.max(0.6, e.speed); e.vs = e.speed * 0.6; e.latMax = 300;
@@ -195,6 +197,12 @@ export class Stage {
     e.visible = true; e.hunted = true;
     dir.seen.set(sp.key, dir.clock);
     return new Actor(e, x, y, -s, psi, 0, v);
+  }
+  // n posed animals in ONE encounter (a spawning rush, a file of sharks): place(k) => [x, y, s, psi, v]; an Actor for each
+  flock(key, c, n, place, over) {
+    const p0 = place(0), e = this.group(key, c, p0[0], p0[1], p0[2], n, { kind: 'school', formation: 'loose', spacing: 0.8, ...over }), out = [];
+    if (e) for (let k = 0; k < e.n; k++) { const p = k ? place(k) : p0, a = new Actor(e, p[0], p[1], -p[2], p[3], 0, p[4], k); a.k = k; out.push(a); }
+    return out;
   }
   // an ordinary group whose centre the scene moves (plan.orbit): kind 'bait', 'mill', 'pod', ...
   group(key, c, x, y, s, n, over) {

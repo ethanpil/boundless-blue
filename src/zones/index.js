@@ -29,6 +29,7 @@ import { zone as mobulas } from './mobulas.js';
 import { zone as parrotreef } from './parrotreef.js';
 import { zone as butterflylagoon } from './butterflylagoon.js';
 import { zone as pups } from './pups.js';
+import { zone as grouperpass } from './grouperpass.js';
 
 export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
 ZONES.push(bluechase);
@@ -41,3 +42,4 @@ ZONES.push(mobulas);
 ZONES.push(parrotreef);
 ZONES.push(butterflylagoon);
 ZONES.push(pups);
+ZONES.push(grouperpass);

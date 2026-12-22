@@ -6,13 +6,14 @@
 //   dolphinbay   islands of small coral heads on white sand (zones/dolphinbay.js bayPatch), sand-flat life between them
 import { Batch, Builder, TAU, presence, budgetK, tierK, floorSampler, staged, poi } from './core.js';
 import { MAT } from './materials.js';
-import { layoutReefKind, layoutReefMicroKind, reefTint, spurs, REEF } from './reef.js';
+import { layoutReefKind, layoutReefMicroKind, reefTint, spurs, specs, REEF } from './reef.js';
 import { putFloor, tintFrom, pickW, microSteps, clusterer, steps } from './scatter.js';
 import { sandSpecs } from './sandflat.js';
-import { mulberry32 } from '../noise.js';
+import { mulberry32, noise2 } from '../noise.js';
 import { statWrap } from './nb_common.js';
 import { bayPatch } from '../zones/dolphinbay.js';
 import { lagoonGarden } from '../zones/butterflylagoon.js';
+import { passCover, passHalf } from '../zones/grouperpass.js';
 
 // ---------------------------------------------------------------- Dolphin Playground
 const BAY = {
@@ -134,7 +135,53 @@ const LAG = {
   ],
 };
 
-const ZS = [BAY, PARROT, LAG];
+// Grouper Gathering: the slopes and terraces of a pass, carpeted with small plating and bushy corals; in the channel
+// between them only scattered heads on current-swept rubble and sand
+const PASSC = [[0.92, 0.55, 1.12], [1.15, 0.62, 0.34], [0.5, 0.74, 1.1], [1.12, 0.88, 0.32], [1.12, 0.46, 0.64], [0.7, 0.95, 0.42]];
+const passT = { stag: reefTint(PASSC, 0.14), finger: reefTint(PASSC, 0.14), plateC: reefTint([[1.05, 0.74, 0.5], [0.8, 0.68, 1.1], [0.66, 0.92, 0.72]], 0.14), lettuce: reefTint(PASSC, 0.12),
+  table: reefTint([[1.0, 0.76, 0.52], [0.82, 0.7, 1.1], [0.64, 0.84, 1.02]], 0.12), brain: reefTint([[1.02, 0.84, 0.5], [0.76, 0.95, 0.54]], 0.12), ...pastel([[1.1, 0.9, 1.2], [1.12, 0.84, 0.7], [0.9, 0.96, 1.28]]) };
+const PASS = {
+  key: 'grouperpass', thr: -9, arches: false, rows: 0.95, shows: ['tables', 'bommie', 'fans', 'tables'],
+  cover: (x, s) => passCover(x, s),
+  comms: [
+    { name: 'plating slope', w: { plateC: 5, table: 3, lettuce: 2 }, rows: 1.15, tint: [1.03, 1.0, 1.0], kn: { plating: 3, mixed: 1 }, tints: passT },
+    { name: 'bushy slope', w: { stag: 5, finger: 4, brain: 1.5 }, rows: 1.15, tint: [1.03, 1.0, 1.0], kn: { branchy: 3, massive: 1 }, tints: passT },
+    { name: 'pass garden', w: { soft: 3, fan: 2.5, stag: 2, anem: 1.5, brain: 1.5 }, rows: 1.1, tint: [1.03, 0.99, 1.02], kn: { mixed: 3 }, tints: passT },
+  ],
+  patches: [
+    { name: 'thicket', w: { stag: 5, finger: 3 }, kn: { branchy: 4 } },
+    { name: 'plates', w: { plateC: 4, table: 3 }, kn: { plating: 4 } },
+    { name: 'heads', w: { brain: 3, boulder: 2, anem: 2 }, kn: { massive: 4 }, rows: 1.2 },
+    { name: 'fans', w: { fan: 4, whip: 2, soft: 3 }, kn: { mixed: 2, plating: 1 } },
+  ],
+};
+
+// The slopes themselves: plates, tables, bushes and fans side by side up both faces, on a jittered 2.1 m lattice (the
+// shared layout spreads its colonies over the whole valley, which left the faces the viewer looks at half bare)
+const SLOPE = [['cushion', 9], ['plateC', 3.5], ['table', 1.6], ['stag', 4], ['finger', 3], ['lettuce', 0.5], ['brain', 1], ['fan', 1], ['soft', 1.2]].map(([k, w]) => ({ k, w }));
+const layoutSlope = (ctx) => {
+  const key = 'grouperpass';
+  if (presence(ctx, key) <= 0) return null;
+  const rng = mulberry32((ctx.s0 * 2654435761) ^ 0x7d5), fs = floorSampler(ctx), tk = tierK(ctx), R = specs(), more = [], D = 64 / 30;
+  const st = new Batch(MAT.static, 130000 * budgetK(ctx, key) * tk, 'mid'), sw = new Batch(MAT.sway, 24000 * budgetK(ctx, key) * tk, 'mid');
+  for (let i = 0; i < 30; i++) for (const side of [-1, 1]) more.push(() => {
+    for (let t = -1.2 + rng() * D; t < 13; t += D * (0.8 + 0.4 * rng())) {
+      const s = ctx.s0 + (i + rng()) * D, x = ctx.pathX(s) + side * (passHalf(s, side) + t), e = pickW(rng, SLOPE), n = noise2(x / 9, s / 9, 1073);
+      if (rng() > ctx.weightOf(s, key) * (0.76 + 0.45 * n) * (0.62 + 0.38 * Math.min(1, tk))) continue;
+      if (e.k === 'cushion') { // a clump of small bushy heads
+        const c = PASSC[Math.floor(rng() * PASSC.length)], spec = { tpl: CUSH[Math.floor(rng() * CUSH.length)], scale: [0.9, 2.0], follow: 0.75, embed: true, tint: reefTint([c], 0.12) };
+        for (let k = 0, m = 2 + Math.floor(rng() * 3); k < m; k++) { const a = rng() * TAU, r = 1.0 * Math.sqrt(rng()); putFloor(ctx, fs, st, spec, x + Math.cos(a) * r, s + Math.sin(a) * r, rng, 1); }
+        continue;
+      }
+      const tint = passT[e.k];
+      putFloor(ctx, fs, e.sway || R[e.k].sway ? sw : st, { ...R[e.k], ...(tint ? { tint } : {}), layer: 1, embed: true }, x, s, rng, 0.7 + 0.35 * rng());
+    }
+  });
+  for (let k = CUSH.length + 1; k <= 8; k++) more.unshift(() => { if (CUSH.length < 8) CUSH.push(cushion(CUSH.length + 1)); });
+  return { batches: [st, sw], more };
+};
+
+const ZS = [BAY, PARROT, LAG, PASS];
 const addStaged = (terrain, name, layout, n) => staged(layout, n).forEach((p, i) => terrain.populators.push(statWrap(name + i, p)));
 export function register(terrain) {
   for (const Z of ZS) {
@@ -144,6 +191,8 @@ export function register(terrain) {
   addStaged(terrain, 'dolphinbayS', layoutSand('dolphinbay'), 48);
   addStaged(terrain, 'butterflylagoonS', layoutSand('butterflylagoon'), 48);
   addStaged(terrain, 'butterflylagoonC', layoutCushions('butterflylagoon', 0x91d, LAGOON, 60, 10, -9, lagoonGarden), 48);
+  addStaged(terrain, 'grouperpassW', layoutSlope, 64);
+  addStaged(terrain, 'grouperpassC', layoutCushions('grouperpass', 0xa47, PASSC, 60, 13, -9, passCover), 48);
   addStaged(terrain, 'parrotreefA', layoutHosts('parrotreef', 0x3b1), 12);
   addStaged(terrain, 'parrotreefC', layoutCushions('parrotreef', 0x5e3, CANDY, 78, 9, -0.6), 48);
 }

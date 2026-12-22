@@ -16,6 +16,7 @@ import mobulas from './mobulas.js';
 import parrotreef from './parrotreef.js';
 import butterflylagoon from './butterflylagoon.js';
 import pups from './pups.js';
+import grouperpass from './grouperpass.js';
 
 export const SPECIES_PACKS = [blackwater, brinepool, galapagos, rockyreef, groups, events, macro];
 SPECIES_PACKS.push(bluechase);
@@ -28,3 +29,4 @@ SPECIES_PACKS.push(mobulas);
 SPECIES_PACKS.push(parrotreef);
 SPECIES_PACKS.push(butterflylagoon);
 SPECIES_PACKS.push(pups);
+SPECIES_PACKS.push(grouperpass);

@@ -713,7 +713,7 @@ const NEUTRAL = [[1, 1, 1], [1.04, 0.99, 0.93], [0.96, 0.98, 1.04], [1.02, 0.96,
 // the colony palettes, for the far-field reef (farfield.js: same colours as the hero colonies)
 export const REEF_PAL = { MOSAIC, PAD, PORITES, BRAINP, HEADP, ACRO, TABLE, FANS, SOFTC, MASSIVE, VIVID, BARREL };
 export const REEF = {};
-function specs() {
+export function specs() {
   if (REEF.stag) return REEF;
   Object.assign(REEF, {
     stag: { tpl: T.reefStag, scale: [0.8, 2.1], follow: 0.3, tint: tintFrom(HARD, 0.2) },
