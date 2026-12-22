@@ -4,7 +4,7 @@ Live: https://ethanpil.github.io/boundless-blue/
 
 An endless, procedurally generated underwater journey that runs in the browser. The camera keeps gliding forward through a world that never repeats, past coral reefs, kelp forests, cenote caves, shipwrecks, sunken cities, hydrothermal vents, polar ice and more. Sea life comes and goes along the way. It's meant to be left running for hours.
 
-Built with [three.js](https://threejs.org/). There is no build step and no assets: every texture, mesh and creature is generated in code.
+Built with [three.js](https://threejs.org/). Every mesh and creature is generated in code; rock, sand, coral, steel and wood surfaces use small CC0 texture scans (`textures/`).
 
 ## Run it
 
@@ -14,9 +14,21 @@ Serve the folder with any static file server and open it in a browser. For examp
 python tools/serve.py 8000
 ```
 
-Then open http://localhost:8000. (`tools/serve.py` disables caching so edited modules always reload; any static server works.)
+Then open http://localhost:8000. (`tools/serve.py` disables caching so edited modules always reload; it also serves the modules in `src/` in place of the built files. Any static server runs the built version.)
+
+## Build
+
+The live page runs the bundles in `dist/`. After changing `src/`, `index.html` or `sw.js`:
+
+```bash
+cd tools && npm ci && npm run build
+```
+
+Commit the result. A workflow rebuilds it after a push to `main` if it was forgotten.
 
 ## Controls
+
+The page opens on a **start screen** with a picture of every zone, search by zone or animal, moods and favourites. During a dive you can follow an animal, stay in place, go back to where a jump left from, or pick the next zone. The craft steers itself. The site can be installed as an app, and visited dives work offline.
 
 Tap or click an animal or a named object to **identify** it: a card at the tap point gives its name, a fact and its distance. Tap or click open water or bare seabed to open the **controls**: a single bar with the current zone, what comes next, and labelled buttons for pause, next zone, zones, time, weather, sound, fullscreen and More (lamps, speed, camera, tap to identify, captions, names, alerts, wake lock, quality, share link). The **zone picker** shows a picture of every zone (`thumbs/`, made by `tools/thumbs.cjs`). It hides itself when idle. For the full **instrument cockpit** (depth gauge, compass, sonar, clock, environment readouts, dive log), turn on More > Instruments or press `G`; the choice is remembered. Everything works by touch or mouse; the keyboard shortcuts remain. With More > Tap to identify off (or `D`), every tap opens the controls. New-species alerts can be switched off under More.
 
@@ -67,6 +79,8 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `grade=<0-2>` | strength of the colour lift on animals in sunlit water (default 1; `0` = off) |
 | `fill=<0-2>` | strength of the camera's daytime fill light (`0` = off) |
 | `far=0` | no distant schools beside the route (`far=torus\|ribbon\|ball` forces a shape) |
+| `bench=1` | speed test: times six zones on this device (also under More > Performance details) |
+| `taa=0` | no temporal smoothing (high and ultra) |
 | `sharpen=0` | no sharpening when the picture is rendered below screen resolution |
 | `osort=0\|1\|2` | draw order of solid objects: three.js default / front to back / front to back with the seabed last (default 2) |
 | `fine=0\|1` | finer shapes of rocks, coral heads and rig steel near the route: `0` off, `1` on in every tier (default: high and ultra only) |
@@ -91,7 +105,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
   - projected animated caustics with chromatic dispersion
   - a sky-visibility map, so caves and sea ice cast light correctly
   - camera-mounted lamps in the deep
-- **Post.** Volumetric god rays (raymarched through the caustic field and accumulated over frames), dual-filter bloom, ACES tone mapping, grading, vignette and grain.
+- **Post.** Volumetric god rays (raymarched through the caustic field and accumulated over frames), dual-filter bloom, filmic tone mapping, temporal smoothing and contact shadows (high and ultra), grading, vignette and grain.
 - **Endless.**
   - **Floating origin:** the world is rebased in steps of 1024 m, so tiled patterns stay seamless.
   - **Shader time:** wraps every 4096 s.

@@ -230,7 +230,7 @@ thrashing when displaced, snaps at scraps, fish scattering, sharks sweeping in. 
 
 ## Surface scans (`textures/`)
 All from [Poly Haven](https://polyhaven.com/textures), licensed CC0 (https://polyhaven.com/license, read 2026-12-22).
-Repacked by `tools/textures.py`: brightness, warmth and slope only, in our own layout.
+Repacked by `tools/textures.py`: brightness, warmth and slope only, in our own layout, plus heights rebuilt from those slopes (`textures/height/`).
 
 | Layer | Asset | Authors |
 |---|---|---|

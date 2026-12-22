@@ -1,21 +1,21 @@
 // Zone picker thumbnails: renders each zone headless (software GL) and writes thumbs/<zone>.webp (320x180).
 // Usage: node tools/thumbs.cjs [zone ...]          (no zones: every zone in BIOME_KEYS)
 //   env: PORT (dev server, default 8100), JOBS (zones rendered at once, default 2), SEED (default 7),
-//        QUALITY (default high), SHOTS (candidate frames per zone, default 4), ONLY_MISSING=1 (skip existing files)
+//        QUALITY (default high), SHOTS (candidate frames per zone, default 3), ONLY_MISSING=1 (skip existing files)
 // Needs the dev server (python3 tools/serve.py 8100), Playwright with Chromium, and `npm install` in tools/.
-// For each zone it boots `?biome=<zone>`, flies ahead, renders SHOTS candidate frames a few seconds apart and keeps
+// Each job boots once and then jumps from zone to zone; in each it renders SHOTS candidate frames a few seconds apart and keeps
 // the one with the most contrast and colour (an animal or a set piece in view usually wins over open water).
 // Zones that only make sense at night are listed in TIME. Re-run it after a zone's look changes.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url');
 const PORT = process.env.PORT || 8100, JOBS = +(process.env.JOBS || 2), SEED = process.env.SEED || '7';
-const QUALITY = process.env.QUALITY || 'high', SHOTS = +(process.env.SHOTS || 4);
+const QUALITY = process.env.QUALITY || 'high', SHOTS = +(process.env.SHOTS || 3);
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'thumbs');
 const THREE_DIR = [path.join(__dirname, 'node_modules/three'), '/home/user/boundless-blue/tools/node_modules/three'].find((d) => fs.existsSync(d));
 const TIME = { biobay: 'night', blackwater: 'night' };   // everything else: day, clear weather
 const W = 640, H = 360, TW = 320, TH = 180;
 
-async function shoot(browser, key) {
+async function open(browser, key) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
@@ -30,10 +30,22 @@ async function shoot(browser, key) {
     if (fs.existsSync(f)) route.fulfill({ body: fs.readFileSync(f), contentType: 'text/javascript' }); else route.abort();
   });
   const q = `biome=${key}&seed=${SEED}&quality=${QUALITY}&time=${TIME[key] || 'day'}&weather=clear&wake=0`;
-  const t0 = Date.now();
-  await page.goto(`http://localhost:${PORT}/?${q}`, { waitUntil: 'load' });
+  await page.goto(`http://localhost:${PORT}/?${q}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => window.__ocean && window.__ocean.ready, null, { timeout: 600000 });
   await page.evaluate(async () => { await window.__ocean.ready; window.__gate = true; });
+  return { page, errs, key };
+}
+
+async function shoot(P, key) {
+  const { page, errs } = P, t0 = Date.now();
+  errs.length = 0;
+  if (key !== P.key) await page.evaluate(async ([key, time, r]) => {
+    const a = window.__ocean.app, rnd = Math.random;
+    window.__gate = false; a.setTime(time);
+    Math.random = () => { Math.random = rnd; return r; };   // (the jump's place: the same on every run)
+    await a.jumpTo(key); Math.random = rnd; window.__gate = true;
+  }, [key, TIME[key] || 'day', [...key + SEED].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) / 9973]);
+  P.key = key;
   const res = await page.evaluate(async ([SHOTS, TW, TH]) => {
     const o = window.__ocean, post = o.post, real = post.render, cv = document.querySelector('canvas');
     const small = document.createElement('canvas'); small.width = 64; small.height = 36;
@@ -42,9 +54,9 @@ async function shoot(browser, key) {
     const kx = keep.getContext('2d'); kx.imageSmoothingQuality = 'high';
     const step = async (sec) => { post.render = () => {}; for (let i = 0; i < sec; i++) { o.advance(1); await new Promise((r) => setTimeout(r, 5)); } post.render = real; };
     let best = -1, url = '', scores = [];
-    await step(16);
+    await step(3);
     for (let k = 0; k < SHOTS; k++) {
-      if (k) await step(8);
+      if (k) await step(7);
       o.advance(6 / 30);                       // real frames (god rays accumulate); read back in the same task
       sx.drawImage(cv, 0, 0, 64, 36);
       const d = sx.getImageData(0, 0, 64, 36).data;
@@ -61,7 +73,6 @@ async function shoot(browser, key) {
     }
     return { url, scores };
   }, [SHOTS, TW, TH]);
-  await page.close();
   if (!res.url.startsWith('data:image/webp')) throw new Error('no webp from the canvas');
   const buf = Buffer.from(res.url.split(',')[1], 'base64');
   fs.writeFileSync(path.join(OUT, key + '.webp'), buf);
@@ -79,10 +90,11 @@ async function shoot(browser, key) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   let next = 0, failed = 0;
   const worker = async () => {
+    let P = null;
     while (next < keys.length) {
       const key = keys[next++];
-      try { console.log(JSON.stringify(await shoot(browser, key))); }
-      catch (e) { failed++; console.log(JSON.stringify({ key, fail: e.message.slice(0, 200) })); }
+      try { P = P || await open(browser, key); console.log(JSON.stringify(await shoot(P, key))); }
+      catch (e) { if (P) await P.page.close().catch(() => {}); P = null; failed++; console.log(JSON.stringify({ key, fail: e.message.slice(0, 200) })); }
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(JOBS, keys.length)) }, worker));
