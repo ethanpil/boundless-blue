@@ -15,7 +15,7 @@ class GrouperPass extends Stage {
 
   // ---------------------------------------------------------------- bursting upward
   rush(c) {
-    const sh = this.dir.sys.shape, m = this.tierN([10, 13, 16, 20]), K = this.fit('gpGrouper', 3 * m, m, 3) >= 3 * m ? 3 : 2, knots = [], actors = [], r = () => this.dir.rng();
+    const sh = this.dir.sys.shape, m = this.tierN([10, 13, 16, 20]), K = Math.min(3, Math.floor(this.fit('gpGrouper', 3 * m, m, 3) / m)), knots = [], actors = [], r = () => this.dir.rng();
     for (let q = 0; q < K; q++) {
       const s0 = c.s + 11.5 + 3.4 * q, dx = [-1.3, 1.9, -2.6][q], fl = sh.floorAt(sh.pathX(s0) + dx, s0);
       const ac = this.flock('gpGrouper', c, m, (k) => {
@@ -29,7 +29,7 @@ class GrouperPass extends Stage {
     if (!knots.length) return null;
     this.cam.brake = true; this.cam.pmax = 0.7;
     note(this.dir.sys, 'Groupers spawning');
-    return { actors, knots, sharks: null, hit: 0, total: knots.length * 2 + 1, done: 0, zoom: 1.05, tick: this._rush.bind(this) };
+    return { actors, knots, sharks: null, total: knots.length * 2 + 1, done: 0, zoom: 1.05, tick: this._rush.bind(this) };
   }
   // the sharks come in on the pass's far side once the bursts are under way
   _sharks(A, c) {
