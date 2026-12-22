@@ -93,7 +93,8 @@ class ButterflyLagoon extends Stage {
         if (f < -4) busy = busy && A.actors.some((q) => q !== a && !q.e.done && (q.x - c.x) * c.fx + (q.z - c.z) * c.fz > -3);
       }
       a.write();
-      for (const k of [0.45, 0, -0.3]) this.threat(o.e, a.x + a.fx * a.L * k, a.y + a.fy * a.L * k, a.z + a.fz * a.L * k);
+      // (a group takes 8 threat points at a time: only the sharks at the cloud give theirs, snout and tail stock)
+      if (Math.hypot(a.x - O.x, a.z + O.s) < 5) for (const k of [0.4, -0.2]) this.threat(o.e, a.x + a.fx * a.L * k, a.y + a.fy * a.L * k, a.z + a.fz * a.L * k);
       if (f > 1.5 && Math.hypot(a.x - O.x, a.z + O.s) < 9) { const w = 1 / (1 + f); gx += a.x * w; gy += a.y * w; gz += a.z * w; gw += w; }
     }
     const k = gw ? 0.5 : 0;
