@@ -305,16 +305,18 @@ const _info = {}, _cands = [], _pois = [];
 let watchName = '', watchTimer = 0, followName = '', mode = loadPref('mode', 'watch') === 'explore' ? 'explore' : 'watch';
 // where jumps left from, newest last (app.goBack)
 const trail = [];
+let entry = (history.state && history.state.dive) || 0; // the number of the browser-history entry we are on
 function leave() {
   hover = false; hoverK = 1;
-  trail.push({ key: seq.segs[seq.segAt(s)].key, label: BIOMES[seq.segs[seq.segAt(s)].key].label, ...seq.save(s) });
+  trail.push({ at: entry, key: seq.segs[seq.segAt(s)].key, label: BIOMES[seq.segs[seq.segAt(s)].key].label, ...seq.save(s) });
   if (trail.length > 20) trail.shift();
-  try { history.pushState({ dive: trail.length }, ''); } catch (e) { /* (sandboxed frame) the in-app button still works */ }
+  try { history.pushState({ dive: ++entry }, ''); } catch (e) { /* (sandboxed frame) the in-app button still works */ }
 }
 // The animal asked for has come into view: follow it.
 function seekTick() {
   const q = creatures.director.seek;
   if (!q || q.found || director.follow) return;
+  if (seq.segs[seq.segAt(s)].key !== q.zone) { creatures.director.seek = null; return; } // (its zone is behind us)
   for (const e of creatures.enc) {
     if (e.sp.key !== q.key || e.done || e.fade < 0.6 || !e.visible || e.dist > 30) continue;
     q.found = true; app.follow(e.uid, q.name); return;
@@ -361,6 +363,10 @@ const app = {
   // Back to where the last jump left from (the same place: the zones ahead of it are kept too). The browser's own Back
   // button does it as well: every jump adds a history entry (leave), and hud.js answers `popstate`.
   get backTo() { const b = trail[trail.length - 1]; return b ? b.label : ''; },
+  // The history moved to entry n (hud.js, popstate): true if the dive that was left at that entry is next on the trail.
+  histTo(n) { entry = n; while (trail.length && trail[trail.length - 1].at > n) trail.pop(); return !!trail.length && trail[trail.length - 1].at === n; },
+  histKeep() { history.pushState({ dive: entry }, ''); },
+  get histBack() { return trail.length ? trail[trail.length - 1].at - entry : 0; },
   goBack(onProgress) { const b = trail.pop(); return b ? jumpInPlace(b.key, onProgress, b.s, null, b) : Promise.resolve(); },
   // The zone after this one (or after the next, if the border is too near to change). Returns { after, metres }.
   setNextZone(key) { return BIOMES[key] ? seq.setNext(key, s) : null; },
@@ -435,7 +441,7 @@ const app = {
   lookEnd(t, cancel = false) { director.lookEnd(t, cancel); },
   lookRecentre() { director.lookRecentre(true); },
   setWakeLock(v) { wakeWanted = !!v; wakeError = ''; if (wakeWanted) acquireWake(true); else if (wakeLock) { wakeLock.release(); wakeLock = null; } },
-  setQuality(t) { reloadWith({ quality: t === 'auto' ? null : t }); },
+  setQuality(t) { reloadWith({ quality: t === 'auto' ? null : t, seed: SEED, biome: seq.segs[seq.segAt(s)].key, start: null }); },
   // The speed test (src/bench.js): reloads with ?bench=1 and the current quality setting; done, back to the dive.
   speedTest(on = true) {
     const K = 'boundlessBlue.benchFrom';
@@ -825,7 +831,7 @@ async function bootSteps(it, a, b) {
   }
   bootProgress(b, null, 150);
 }
-let C = conditions.update(0), hud = null, startSeek = null;
+let C = conditions.update(0), hud = null, startSeek = null, newMode = false;
 const timer = new THREE.Timer();
 let time = 0, simTime = 0, lastFrame = 0, causticFrame = 0;
 async function boot() {
@@ -847,7 +853,7 @@ async function boot() {
     await bootStep(0.6, 100, () => {});
     const go = await window.__start.choice;
     if (BIOMES[go.key]) { START_KEY = go.key; seq.begin(SEED, START_KEY, START_S); }
-    if (go.mode) mode = go.mode;
+    mode = go.mode; newMode = go.changed;
     startSeek = go.seek || null;
   }
   await bootStep(0.62, 300, () => {
@@ -879,7 +885,8 @@ async function boot() {
   surfaces.flush();
   bootProgress(1, 'diving in');
   const bootMs = performance.now();
-  if (window.__start && loadPref('mode', '') !== mode || mode === 'explore') app.setMode(mode);
+  // (a mode just chosen sets all it stands for; otherwise the viewer's own later changes to alerts and look are kept)
+  if (newMode) app.setMode(mode); else if (mode === 'explore') app.setLabels(true);
   hud = new Hud(app);
   const l = document.getElementById('loader');
   if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 2600); }

@@ -33,6 +33,7 @@ function show() {
     </footer>`;
   const go = (key, seek) => {
     if (el.classList.contains('gone')) return;
+    const changed = mode !== pref('mode', 'watch');
     set('mode', mode);
     el.classList.add('gone'); el.inert = true;
     setTimeout(() => el.remove(), 700);
@@ -41,7 +42,7 @@ function show() {
       h.textContent = label[key];
       ld.style.setProperty('--zone', `url("thumbs/${key}.webp")`); ld.classList.add('zone');
     }
-    done({ key, mode, seek });
+    done({ key, mode, changed, seek });
   };
   const marks = () => { for (const b of el.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode); };
   el.addEventListener('click', (e) => {

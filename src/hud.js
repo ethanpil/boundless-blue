@@ -519,11 +519,12 @@ export class Hud {
   }
   // Back to where the last jump left from. Through the browser's history (each jump added an entry), so its own Back
   // button and this one stay in step: `popstate` does the work.
-  goBack() { if (!this.busy && !this.app.jumping && this.app.backTo) history.back(); }
+  goBack() { if (!this.busy && !this.app.jumping && this.app.histBack < 0) history.go(this.app.histBack); }
   _popped() {
-    const a = this.app, name = a.backTo;
-    if (!name) return;
-    if (this.busy || a.jumping) { history.pushState({ dive: 1 }, ''); return; }   // (mid-jump: not now; keep the entry)
+    const a = this.app;
+    if (this.busy || a.jumping) { a.histKeep(); return; }   // (mid-jump: not now; stay on the entry)
+    if (!a.histTo((history.state && history.state.dive) || 0)) return;   // (Forward, or a place from before a reload)
+    const name = a.backTo;
     const z = a.zones.find((q) => q.label === name);
     this._progress(0);
     this._rebuild(name, z ? z.subtitle || '' : '', (p) => a.goBack(p));
@@ -533,7 +534,6 @@ export class Hud {
     const t = f ? 'Following: ' + f : q ? 'Looking for: ' + q : a.hovering ? 'Staying here' : '';
     if (t) { txt(this.pillTxt, t); txt(this.pillBtn, a.hovering && !f && !q ? 'Move on' : 'Stop'); }
     flag(this.pill, 'on', !!t && !this.busy);
-    
   }
   // Next zone (button and N key): skips ahead under the same cover as a zone jump, so the half-built
   // zone is never on screen.
