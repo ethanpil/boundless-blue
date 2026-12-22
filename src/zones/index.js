@@ -3,7 +3,7 @@
 //   key      the zone key (URL ?biome=, tables, labels)
 //   biome    a BIOMES entry: label, camY, clearance, len, weight, sigma, lightSigma, deep, up (zonekit C(hex), sRGB),
 //            sun, caustic, shafts, ambient, glow, snow, sand, rock ([r, g, b] sRGB 0..1), floor(x, s, ad, g, dx)
-//            [, ceil, canopy, floorTint(x, s, nn, T, g), cruise, lampMax, lenAhead], subtitle, tempC, ripple
+//            [, mirror [r, g, b] (tint of the seabed's reflection in the surface), ceil, canopy, floorTint(x, s, nn, T, g), cruise, lampMax, lenAhead], subtitle, tempC, ripple
 //   grade    colour grade (terrain.js GRADE: 10 numbers, see the neighbours there)
 //   life     [amount 0..1, palette 0 tropical .. 0.5 temperate .. 1 bacterial] of encrusting seabed life
 //   hud      zone-picker group id (hud/picker.js ZONE_GROUPS; also list the zone in its MOODS, and run tools/animals.mjs): shallows | reefs | open | caves | ice | deep
@@ -24,6 +24,7 @@ import { zone as rigreef } from './rigreef.js';
 import { zone as sardinerun } from './sardinerun.js';
 import { zone as squidrun } from './squidrun.js';
 import { zone as ctpass } from './ctpass.js';
+import { zone as dolphinbay } from './dolphinbay.js';
 
 export const ZONES = [blackwater, brinepool, galapagos, rockyreef];
 ZONES.push(bluechase);
@@ -31,3 +32,4 @@ ZONES.push(rigreef);
 ZONES.push(sardinerun);
 ZONES.push(squidrun);
 ZONES.push(ctpass);
+ZONES.push(dolphinbay);

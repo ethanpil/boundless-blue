@@ -15,6 +15,7 @@ import { register as brinicle } from './x_brinicle.js';
 import { register as halocline } from './x_halocline.js';
 import { register as macro } from './x_macro.js';
 import { register as squidrun } from './z_squidrun.js';
+import { register as brightreefs } from './z_brightreefs.js';
 
 export function registerNewBiomeProps8(terrain, env) {
   const t0 = performance.now();
@@ -22,7 +23,7 @@ export function registerNewBiomeProps8(terrain, env) {
   initMaterials();
   initNBMaterials();
   initNB4Materials();
-  for (const reg of [blackwater, brinepool, galapagos, rockyreef, rigreef, ctpass, worms, brinicle, halocline, macro, squidrun]) reg(terrain, env);
+  for (const reg of [blackwater, brinepool, galapagos, rockyreef, rigreef, ctpass, worms, brinicle, halocline, macro, squidrun, brightreefs]) reg(terrain, env);
   const ms = performance.now() - t0;
   NBSTATS.init8 = ms;
   if (typeof window !== 'undefined' && window.__props) window.__props.initNew8 = ms;

@@ -19,7 +19,7 @@ import { TABLES, dielW } from '../director.js';
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-const DOLPHINS = ['commonDolphin', 'bottlenose'];
+const DOLPHINS = ['commonDolphin', 'bottlenose', 'spinner'];
 // escort stations in the craft's frame [right, up, ahead], in the order the dolphins move through them: wide left,
 // left shoulder, the bow rider right in front of the lens, right shoulder, wide right (and across the bow, further out)
 const SLOTS = [[-4.6, 0.5, 7.5], [-2.5, 0.15, 3.4], [0, -0.5, 3.7], [2.5, -0.1, 3.1], [4.6, -0.35, 7.1]];
@@ -320,7 +320,7 @@ export default function scene(dir) {
     if (top - fl < 6 || c.y < fl + 2.2 || c.y > top - 1.2) return null;
     const sp = dir.species(key);
     if (!sp) return null;
-    const n = key === 'commonDolphin' ? 5 + Math.floor(rnd() * 4) : 3 + Math.floor(rnd() * 3);
+    const n = key !== 'bottlenose' ? 5 + Math.floor(rnd() * 4) : 3 + Math.floor(rnd() * 3);
     return dir.spawnAt(key, { type: 'react', x, y: c.y - 0.4, s, r: 5 }, { kind: 'pod', route: 'bow', zone: 'mid', n, h0: c.y - 0.4 - sh.pathY(s), vs: c.speed + 2 });
   }
   function podTry(c, force) {

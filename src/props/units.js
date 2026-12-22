@@ -33,6 +33,7 @@ const REEF = ['reef', 'features'];
 export const USES = {
   reef: [...REEF, 'worms'], wall: [...REEF, 'wall'], softcoral: ['reef', 'softcoral'], anemone: [...REEF, 'anemone'],
   champagne: [...REEF, 'champagne'], bluehole: [...REEF, 'bluehole'], ctpass: [...REEF, 'softcoral', 'wall'],
+  dolphinbay: [...REEF, 'sandflat'],
   whaleshark: ['reef', 'whaleshark'], whalefall: ['reef', 'whalefall'], seamount: ['reef', 'seamount'],
   kelp: ['reef', 'features', 'tidepool', 'kelp'], otterkelp: ['kelp', 'otterkelp'], rockyreef: ['rockyreef'], galapagos: ['galapagos'],
   tidepool: ['features', 'kelp', 'tidepool'], seagrass: ['features', 'sandflat', 'seagrass'], sandflat: ['reef', 'features', 'seagrass', 'sandflat'],

@@ -164,3 +164,13 @@ zone adds no prop facts.
 | `ctpBarracuda` | Chevron barracuda gather by day in large, slowly circling schools. | none yet |
 | `giantTrevally` | Giant trevally are the largest of the trevallies and hunt fish around reefs and channels, often in small groups. | none yet |
 | `ctpGreyReef` | Grey reef sharks often gather on the current-swept outer edges of reefs and channels. | none yet |
+
+## Bright zones (2026-12-22)
+
+Dolphin Playground, Mobula Party, Parrotfish Parade, Butterflyfish Lagoon, Sea Lion Nursery and Grouper Gathering. Written
+from general knowledge; no page has been opened for any of these, so none is shown.
+
+| Key | Fact as written | Claimed source |
+| --- | --- | --- |
+| `spinner` | Spinner dolphins leap from the water and turn several times along their length before they fall back. | none yet |
+| `spinnerPod` | Spinner dolphins rest in shallow sandy bays by day and hunt offshore at night. | none yet |
