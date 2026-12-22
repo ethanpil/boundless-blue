@@ -1,6 +1,7 @@
 // Sonar scope for the control deck: heading-up plan view of app.contacts() with a rotating sweep.
 // Draws at <= 20 fps (4 fps with reduced motion) only while the deck is open; no per-draw allocations
 // (the background and the sweep wedge are pre-rendered when the size or range changes).
+import { fovFor } from '../camera.js';
 const RANGES = [30, 60, 90];
 const SWEEP_MS = 3200;
 const COL = { animal: '#62f0dc', school: '#62f0dc', big: '#ffb54a', poi: '#f1d38a', rare: '#ff6fae' };
@@ -48,7 +49,7 @@ export class Sonar {
     rg.addColorStop(0, '#0a3a40'); rg.addColorStop(0.7, '#05252c'); rg.addColorStop(1, '#021418');
     g.fillStyle = rg; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill();
     // camera field of view (heading up)
-    const hf = Math.atan(Math.tan(31 * Math.PI / 180) * this.aspect);
+    const hf = Math.atan(Math.tan(fovFor(this.aspect) * Math.PI / 360) * this.aspect);
     g.fillStyle = 'rgba(98,240,220,0.07)';
     g.beginPath(); g.moveTo(c, c); g.arc(c, c, R, -Math.PI / 2 - hf, -Math.PI / 2 + hf); g.closePath(); g.fill();
     g.strokeStyle = 'rgba(98,240,220,0.22)'; g.lineWidth = d;

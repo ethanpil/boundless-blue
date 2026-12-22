@@ -24,7 +24,7 @@ import { noise1, mulberry32, smoothstep, clamp, noiseTextureData } from './noise
 import { obstacles } from './obstacles.js';
 import { Labels } from './labels.js';
 import { Conditions, WEATHER_KEYS, TIME_KEYS } from './conditions.js';
-import { CameraDirector } from './camera.js';
+import { CameraDirector, fovFor } from './camera.js';
 import { PRESETS, detectTier, gpuName, AdaptiveResolution } from './quality.js';
 import { Hud } from './hud.js';
 import { WorkerPool } from './worker/pool.js';
@@ -39,7 +39,8 @@ let speed = Math.min(40, Math.max(0.5, num('speed') ?? 3.2)); // the same range 
 const GRADE_K = Math.min(2, Math.max(0, num('grade') ?? 1));
 const FILL_K = num('fill') === null ? null : Math.min(2, Math.max(0, num('fill')));
 const QUALITY = PRESETS[qs.get('quality')] ? qs.get('quality') : 'auto'; // auto | low | medium | high | ultra
-const FPS_CAP = qs.has('fps') ? Math.max(0, parseFloat(qs.get('fps'))) : 60; // 0 = uncapped
+const BENCH = qs.get('bench') === '1'; // the speed test: every zone at a fixed place, adaptation off (src/bench.js)
+const FPS_CAP = qs.has('fps') ? Math.max(0, parseFloat(qs.get('fps'))) : BENCH ? 0 : 60; // 0 = uncapped
 // world-building workers (terrain chunks, sky map, noise texture); ?worker=0 builds everything on this thread
 const workers = qs.get('worker') === '0' ? null : WorkerPool.create();
 
@@ -58,7 +59,7 @@ const SHADOWS = Q.shadows && qs.get('shadows') !== '0';
 renderer.shadowMap.enabled = SHADOWS;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1400);
+const camera = new THREE.PerspectiveCamera(fovFor(innerWidth / innerHeight), innerWidth / innerHeight, 0.1, 1400);
 scene.add(camera);
 const world = new THREE.Group();   // everything at global coordinates lives here
 scene.add(world);
@@ -329,7 +330,8 @@ const app = {
     return terrain.primeAsync(s, onProgress, paint).then(() => within(precompile(world), 4000)).finally(() => { jumping = false; });
   },
   // Jump to a zone in place (no page reload). Returns a promise; onProgress(0..1) reports the rebuild.
-  jumpTo(key, onProgress) { return jumpInPlace(key, onProgress); },
+  // at: the travel distance to start from (default: random)
+  jumpTo(key, onProgress, at) { return jumpInPlace(key, onProgress, at); },
   get jumping() { return jumping; },
   // ambient sound (see src/audio): starts on the first tap/key press (browsers block autoplay)
   get soundOn() { return soundOn; }, get soundVolume() { return soundVol; },
@@ -344,7 +346,7 @@ const app = {
   // tap to identify: the deck shows a name card for a tap that hits something, and opens itself for one that does not
   get identifyOn() { return identifyOn; }, setIdentify(v) { identifyOn = !!v; savePref('tapid', identifyOn ? 'on' : 'off'); },
   // new-species (and rare-encounter) toasts on the deck; the sightings log fills either way
-  get alertsOn() { return alertsOn; }, setAlerts(v) { alertsOn = !!v; savePref('alerts', alertsOn ? 'on' : 'off'); },
+  get alertsOn() { return alertsOn; }, setAlerts(v, temporary) { alertsOn = !!v; if (!temporary) savePref('alerts', alertsOn ? 'on' : 'off'); },
   skipTime(f = 1 / 8) { conditions.skipTime(f); }, setTime(name) { conditions.setPhase(name); },
   nextWeather() { conditions.nextWeather(); }, setWeather(k) { conditions.setWeather(k); },
   toggleLabels() { labels.toggle(); }, setLabels(v) { if (labels.on !== !!v) labels.toggle(); },
@@ -385,6 +387,8 @@ const app = {
   lookRecentre() { director.lookRecentre(true); },
   setWakeLock(v) { wakeWanted = !!v; wakeError = ''; if (wakeWanted) acquireWake(true); else if (wakeLock) { wakeLock.release(); wakeLock = null; } },
   setQuality(t) { reloadWith({ quality: t === 'auto' ? null : t }); },
+  // The speed test (src/bench.js): reloads with ?bench=1 and the current quality setting; done, back to the dive.
+  speedTest(on = true) { reloadWith({ bench: on ? '1' : null, seed: on ? '7' : null, biome: on ? 'reef' : null }); },
   // The world only: seed and starting zone (plus start, if set). Quality, wake, fps and the time/weather locks
   // are this viewer's settings and stay out of a shared link.
   shareUrl() {
@@ -498,7 +502,7 @@ let glLost = false;
 renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glLost = true; });
 renderer.domElement.addEventListener('webglcontextrestored', () => reloadWith({ seed: SEED, biome: seq.segs[seq.segAt(s)].key, start: null }));
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  director.setAspect(innerWidth / Math.max(1, innerHeight));
   renderer.setSize(innerWidth, innerHeight); post.setSize();
 });
 
@@ -704,11 +708,11 @@ terrain.onBuilt = (group) => { if (ZPRE) zpreAdd(group); precompile(group); };
 
 // ---------- zone jump without reloading ----------
 let jumping = false;
-async function jumpInPlace(key, onProgress) {
+async function jumpInPlace(key, onProgress, at) {
   if (jumping || !BIOMES[key]) return;
   jumping = true;
   try {
-    const newS = Math.floor(Math.random() * 1e6);
+    const newS = at ?? Math.floor(Math.random() * 1e6);
     terrain.reset();
     if (creatures && creatures.reset) creatures.reset();
     if (surprises && surprises.reset) surprises.reset();
@@ -725,7 +729,9 @@ async function jumpInPlace(key, onProgress) {
 // ---------- boot (staged so the title card shows real progress) ----------
 const ldBar = document.getElementById('ld-bar'), ldTxt = document.getElementById('ld-txt'), ldPct = document.getElementById('ld-pct');
 // ms: how long the bar takes to ease there (default .35 s, index.html)
+let bootAt = 0; // (the bar never runs backwards)
 function bootProgress(f, label, ms) {
+  f = bootAt = Math.max(bootAt, f);
   if (ldBar) {
     if (ms) ldBar.style.transitionDuration = ms + 'ms'; else ldBar.style.removeProperty('transition-duration');
     ldBar.style.transform = `scaleX(${Math.max(0, Math.min(1, f)).toFixed(3)})`;
@@ -760,12 +766,12 @@ async function boot() {
   await bootStep(0.45, 600, () => registerNewBiomeProps2(terrain, env));
   await bootStep(0.47, 150, () => registerNewBiomeProps3(terrain, env));
   await bootStep(0.57, 750, () => registerNewBiomeProps4(terrain, env));
-  await bootStep(0.58, 150, () => registerNewBiomeProps5(terrain, env)); // Lost City
-  await bootStep(0.57, 120, () => registerNewBiomeProps6(terrain, env)); // coldcoral
-  await bootStep(0.58, 140, () => registerNewBiomeProps7(terrain, env)); // whalefall
+  await bootStep(0.575, 150, () => registerNewBiomeProps5(terrain, env)); // Lost City
+  await bootStep(0.58, 120, () => registerNewBiomeProps6(terrain, env)); // coldcoral
+  await bootStep(0.585, 140, () => registerNewBiomeProps7(terrain, env)); // whalefall
   await bootStep(0.59, 200, () => { registerNewBiomeProps8(terrain, env); registerFarField(terrain, env); }); // zone packs; far field last
-  bootProgress(0.57, 'waking the sea life');
-  await bootStep(0.6, 300, () => {
+  bootProgress(0.59, 'waking the sea life');
+  await bootStep(0.62, 300, () => {
     creatures = new Creatures(world, env);
     surprises = new Surprises(world, env);
     window.__ocean.creatures = creatures; window.__ocean.surprises = surprises;
@@ -775,8 +781,8 @@ async function boot() {
     blendParams(s);
     placeCamera(0, 0, C);
   });
-  bootProgress(0.6, 'descending'); await paint();
-  await terrain.primeAsync(s, (f) => bootProgress(0.6 + 0.28 * f), paint);
+  bootProgress(0.62, 'descending'); await paint();
+  await terrain.primeAsync(s, (f) => bootProgress(0.62 + 0.26 * f), paint);
   // shader compiles report no progress: the bar eases most of the way meanwhile
   bootProgress(0.98, 'warming up the lights', 2500); await paint();
   if (noiseJob) {
@@ -789,10 +795,12 @@ async function boot() {
   updateEnvironment(C);
   await precompile(scene);
   bootProgress(1, 'diving in');
+  const bootMs = performance.now();
   hud = new Hud(app);
   const l = document.getElementById('loader');
   if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 2600); }
   requestAnimationFrame(frame);
+  if (BENCH) import('./bench.js').then((m) => m.runBench(window.__ocean, { fps: FPS_CAP, bootMs })).catch((e) => console.error(e));
 }
 
 function frame(now) {
@@ -800,10 +808,20 @@ function frame(now) {
   if (glLost) return;
   // frame cap: a calm 60 fps is plenty for a slow glide and halves the work on 120/144 Hz screens
   if (FPS_CAP > 0 && now - lastFrame < 1000 / FPS_CAP - 1.5) return;
+  // A paused dive is a still picture: redraw it twice a second once nobody has touched anything for a while, and only
+  // keep the deck alive in between (it was drawn at the full rate, which kept a phone warm for a frozen view).
+  if (paused && !jumping && now - lastInput > STILL_MS && !director.look.w && !director.look.back) {
+    if (now - lastFrame < 500) { if (hud) hud.update(0); return; }
+    still = true;
+  } else still = false;
   lastFrame = now;
   timer.update(now);
   tick(Math.min(timer.getDelta(), 0.1), true);
 }
+const STILL_MS = 1500;
+let lastInput = 0, still = false;
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize']) addEventListener(t, () => { lastInput = performance.now(); }, { passive: true });
+document.addEventListener('visibilitychange', () => { lastInput = performance.now(); });
 // Debug: advance the simulation without rAF (hidden tabs throttle it).
 window.__ocean.advance = (seconds, step = 1 / 30) => {
   for (let t = 0; t < seconds; t += step) tick(step, t + step * 12 >= seconds);
@@ -812,7 +830,7 @@ window.__ocean.advance = (seconds, step = 1 / 30) => {
 window.__ocean.osort = osort;
 window.__ocean.bench = (w = 1280, h = 720, n = 20) => {
   res.enabled = false; renderer.setPixelRatio(1); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize();
+  director.setAspect(w / h); post.setSize();
   const gl = renderer.getContext(), px = new Uint8Array(4);
   const run = (k) => { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now();
     for (let i = 0; i < k; i++) { renderer.info.reset(); post.render(time); }
@@ -864,7 +882,7 @@ function tick(dt, draw) {
   if (helpTimer < 0) document.body.style.cursor = 'none';
   if (!draw) return;
   post.render(time);
-  res.update(dt);
+  if (!still) res.update(dt); // (the slow redraws of a paused view say nothing about the GPU)
   if (statsOn && statsEl) {
     const i = renderer.info;
     statsEl.textContent = `fps ${res.fps.toFixed(0)}  res ${res.scale.toFixed(2)}  cap ${FPS_CAP || 'off'}\n` +

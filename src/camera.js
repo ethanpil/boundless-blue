@@ -70,6 +70,13 @@ class Follow {
     return this.x;
   }
 }
+// --- portrait --- The lens is set by its vertical angle, so an upright phone saw a slot 39 degrees wide (a 16:9
+// screen shows 94). Below an aspect of 1.2 the lens opens up to FOV_TALL at 0.5, and the camera also tilts down a little
+// and holds its subject nearer the middle (CameraDirector.tall, 0..1).
+export const FOV_WIDE = 62;
+const FOV_TALL = 84;
+export const tallness = (aspect) => clamp((1.2 - aspect) / 0.7, 0, 1);
+export const fovFor = (aspect) => FOV_WIDE + (FOV_TALL - FOV_WIDE) * tallness(aspect);
 const wrapA = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 
 // --- vehicle turns 2026-11 --- The camera rides a small submersible. The craft's heading follows the route's direction
@@ -127,12 +134,21 @@ export class CameraDirector {
     // stilled. The stand point is kept after the request ends, so the lens eases back from where it was.
     this.mac = { s: { x: 0, v: 0 }, x: 0, y: 0, z: 0, fov: camera.fov, fov0: camera.fov };
     this.aperK = 1;
+    this.tall = tallness(camera.aspect); // 1 = upright phone (setAspect)
     this.rov = { k: 1, t: 0, roll: 0, pitch: 0 }; // ROV drift (update): its clock and weight (eased out while the viewer drags)
     this.zoneZoom = 1; // a zone's own lens: focal-length factor, blended across zone cross-fades (main.js P.zoom)
     this.lightOK = true; this.lightNext = 0; this.forceLight = false; this.clock = 0; // sun-shaft pauses (light-shaft POIs)
     this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
     this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._v = new THREE.Vector3();
+  }
+
+  // The window changed shape: the base lens and the portrait framing follow (update() eases nothing here: a resize is a cut).
+  setAspect(aspect) {
+    this.camera.aspect = aspect;
+    this.tall = tallness(aspect);
+    this.camera.fov = this.mac.fov0 = fovFor(aspect);
+    this.camera.updateProjectionMatrix();
   }
 
   // Forget the current subject and settle the springs (zone jump in place).
@@ -433,6 +449,9 @@ export class CameraDirector {
     // ---- gaze: blend the path heading with the subject direction ----
     let yawT = 0.2 * noise1(time / 23, 901) + 0.07 * noise1(time / 7.3, 902) + this.biasYaw;
     let pitchT = 0.07 * noise1(time / 17, 903) - 0.03 + this.biasPitch;
+    // an upright view is half open water: tilt down toward the seabed where there is one near (not when a zone's framing
+    // looks up on purpose, e.g. at sargassum rafts)
+    if (this.tall > 0) pitchT -= 0.2 * this.tall * smoothstep(16, 7, py + this.alt.x - sh.floorAt(px, s + 8)) * smoothstep(0.1, 0, this.biasPitch);
     let focusT = this._autoFocus(px, py + this.alt.x, s, F);
     let speedT = 1;
     this.hasSubject = !!this.subject;
@@ -470,7 +489,7 @@ export class CameraDirector {
       const d = D.length(); D.divideScalar(d);
       const yawS = Math.atan2(F.z * D.x - F.x * D.z, F.x * D.x + F.z * D.z); // signed angle F->D about +Y
       const pitchS = Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1));
-      const w = smoothstep(0, 1.2, this.watchTime) * (e.hole || e.light ? 1 : e.wf ? wfK : 0.8) * this.curiosity;
+      const w = smoothstep(0, 1.2, this.watchTime) * (e.hole || e.light ? 1 : e.wf ? wfK : 0.8 + 0.17 * this.tall) * this.curiosity;
       yawT = yawT * (1 - w) + clamp(yawS, -wfYaw, wfYaw) * w;
       pitchT = pitchT * (1 - w) + (e.light ? clamp(pitchS + 0.12, 0, 0.55) : clamp(pitchS, e.hole ? -0.62 : -0.5, 0.45)) * w; // (a sun shaft: up into the light)
       focusT = d;

@@ -25,6 +25,7 @@ const CAP_EM = 13, CAP_MIN_FS = 14;
 const TOAST_MS = 4800;
 const PICK_MS = 4500;                          // how long the identify card stays
 const TAP_PX = 14, DBL_MS = 300;               // a tap travels at most TAP_PX (beyond: a drag to look); double tap
+const QUIET_MS = 25000;                        // no 'new species' cards this soon: the first look at the scene is the viewer's
 const LOOK_HINT = 'ocean.look.hinted';         // the drag-to-look hint is shown once
 const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const LAMP_NEXT = { auto: 'on', on: 'off', off: 'auto' };
@@ -62,7 +63,7 @@ export class Hud {
     this.inst = store.get(MODE_KEY) === 'instruments';
     this.sheet = null; this.sheetOpener = null;
     this.thumbsOn = false;           // zone pictures requested (on the first opening of the zone picker)
-    this.lastPoke = 0; this.nextUI = 0; this.forceFull = true; this.nextSight = 0; this.sizeDirty = true;
+    this.lastPoke = 0; this.lastMove = 0; this.nextUI = 0; this.forceFull = true; this.nextSight = 0; this.sizeDirty = true;
     this.cost = 0;
     this.head = null;                // newest entry of app.recent already seen
     this.events = [];                // narrative notes for the log: { name, t, ev: true }
@@ -72,6 +73,7 @@ export class Hud {
     this.dPrev = null; this.tPrev = 0; this.vs = 0; this.slice = 0;
     this.last = null;                // last info() snapshot
     this.mv = {}; this.measureDirty = false; this.capOff = false; this.capOffS = false; this.nudgeT = -1e9;
+    this.born = performance.now();
     this.busy = false;               // an in-place zone change is running
     this._build();
     this._bind();
@@ -89,7 +91,7 @@ export class Hud {
       const look = app.lookMode && app.lookMode !== 'off' && !store.get(LOOK_HINT) ? ` · drag to look around` : '';
       if (look) store.set(LOOK_HINT, '1');
       const id = app.identifyOn ? ` · ${this.coarse ? 'tap' : 'click'} an animal to name it` : '';
-      this.hint.innerHTML = `<i></i>${this.coarse ? `tap the water for controls${snd}${id}${look}` : `click the water for controls${snd} <kbd>M</kbd>${id}${look}`}`;
+      this.hint.innerHTML = `<span>${this.coarse ? `${icon('zones')} opens the controls${snd}${id}${look}` : `${icon('zones')} opens the controls${snd} <kbd>M</kbd>${id}${look}`}</span>`;
       this.hint.classList.add('on');
     }, 3800);
     setTimeout(() => this.hint.classList.remove('on'), 11500);
@@ -109,6 +111,16 @@ export class Hud {
     this.hint.id = 'dk-hint';
     this.hint.setAttribute('aria-hidden', 'true');
     document.body.appendChild(this.hint);
+
+    // the way in, always on screen while the deck is closed (dimmed when nothing has happened for a while)
+    this.fab = document.createElement('button');
+    this.fab.id = 'dk-fab'; this.fab.type = 'button';
+    this.fab.title = 'Controls (M)';
+    this.fab.setAttribute('aria-label', 'Show the controls');
+    this.fab.setAttribute('aria-expanded', 'false');
+    this.fab.innerHTML = icon('zones');
+    this.fab.addEventListener('click', (e) => { this._dismissTag(); this.show(e.detail === 0); });
+    document.body.appendChild(this.fab);
 
     // identify card, placed at the tap point
     this.tag = document.createElement('div');
@@ -202,7 +214,7 @@ export class Hud {
 
   _bind() {
     const deck = this.deck;
-    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-pick .dk-pb'));
+    const inUI = (t) => !!(t && t.closest && t.closest('.dk-p, .dk-sheet, #dk-toast, #dk-fade, #dk-fab, #dk-pick .dk-pb'));
     // A tap on the view (not on the deck) names the animal or object under it, or, on open water, toggles the deck.
     // An open sheet is closed first either way. Pointer events cover mouse, touch and pen.
     // Drag to look: a press on the view that travels beyond the tap threshold turns the view instead (one finger or the
@@ -297,6 +309,7 @@ export class Hud {
       // shortcuts (main.js, which runs first) may have changed a setting: show it at the next update
       if (this.open) { this.poke(); this.nextUI = 0; this.forceFull = true; }
     });
+    addEventListener('mousemove', () => { this.lastMove = performance.now(); }, { passive: true }); // (the cursor is back: so is the button)
     addEventListener('resize', () => { this.sizeDirty = true; });
     document.addEventListener('fullscreenchange', () => { this.nextUI = 0; this.forceFull = true; });
   }
@@ -347,6 +360,7 @@ export class Hud {
     this.deck.inert = false;
     this.deck.classList.add('open');
     document.body.classList.add('deck-open');
+    this.fab.setAttribute('aria-expanded', 'true');
     this.hint.classList.remove('on');
     this.sizeDirty = true; this.nextUI = 0; this.forceFull = true; this.zoneKey = null;
     this.poke();
@@ -359,6 +373,7 @@ export class Hud {
     if (this.deck.contains(document.activeElement)) document.activeElement.blur();
     this.deck.classList.remove('open');
     document.body.classList.remove('deck-open');
+    this.fab.setAttribute('aria-expanded', 'false');
     this.deck.inert = true;
   }
   openSheet(name, opener, kb) {
@@ -441,6 +456,7 @@ export class Hud {
         case 'sound': a.setSound(!a.soundOn); break;
         case 'full': a.toggleFullscreen(); break;
         case 'simple': this.setInstruments(false, kb); break;
+        case 'speedtest': this._reload(() => a.speedTest()); break;
         case 'hide': this.hide(); return;
         default: break;
       }
@@ -577,11 +593,12 @@ export class Hud {
     if (!r || !r.length || r[0] === this.head) return;
     let i = 0;
     while (i < r.length && r[i] !== this.head) i++;
+    const quiet = performance.now() - this.born < QUIET_MS;
     const alerts = this.app.alertsOn !== false;   // "New species alerts" off: logged, but no toast (rare ones too)
     for (let j = i - 1; j >= 0; j--) {      // oldest first
       const e = r[j], rare = !!(this.app.isRare && this.app.isRare(e.name));
       if (rare) this.rare.add(e.name);
-      if (alerts) this.tq.push({ kind: rare ? 'rare' : 'new', name: e.name, fact: e.fact || '' });
+      if (alerts && (rare || !quiet)) this.tq.push({ kind: rare ? 'rare' : 'new', name: e.name, fact: e.fact || '' });
     }
     if (this.tq.length > 10) this.tq.splice(0, this.tq.length - 10);
     this.head = r[0];
@@ -643,7 +660,7 @@ export class Hud {
     const now = performance.now();
     if (now >= this.nextSight) { this.nextSight = now + 1000; this._checkSightings(); if (this.sheet === 'log') this._renderLog(); }
     this._toastTick(now);
-    if (!this.open) return;
+    if (!this.open) { flag(this.fab, 'dim', now - Math.max(this.lastPoke, this.lastMove, this.born + 8000) > 12000); return; }
     const idle = this.sheet ? IDLE_SHEET_MS : IDLE_MS;
     if (!this.pinned && now - this.lastPoke > idle && !this.deck.contains(document.activeElement)) { this.hide(); return; }
     if (now >= this.nextUI) {

@@ -326,6 +326,7 @@ export function deckHTML(app) {
         <div class="dk-dw"><span class="dk-k">GPU</span><b id="dk-gpu">—</b></div>
         <div class="dk-dw"><span class="dk-k">SEED</span><b id="dk-seed">—</b></div>
       </div>
+      <button type="button" class="dk-wbtn dk-spt" data-act="speedtest">${icon('gauge')}<span>Run the speed test <small>about a minute · times six zones on this device</small></span></button>
     </details>
     <p class="dk-keys"><b>Keys</b> M controls (again: instruments) · G instruments · Space pause · ←/→ speed · N next zone · D tap to identify · L lamps · A sound · F fullscreen · T time · W weather · I names · H captions · S stats · Esc close</p>
   </div>

@@ -37,7 +37,7 @@
       font: 200 clamp(18px, 2.6vw, 34px)/1 Georgia, 'Times New Roman', serif; letter-spacing: .35em;
       text-transform: uppercase; opacity: 0; transition: opacity 3s, translate .35s ease; pointer-events: none;
       text-shadow: 0 2px 18px rgba(0, 20, 40, .8); width: max-content; max-width: calc(100vw - 24px); text-align: center; text-wrap: balance; }
-    #caption small { display: block; margin-top: .7em; font-size: .38em; letter-spacing: .4em; opacity: .75; text-align: center; }
+    #caption small { display: block; margin-top: .7em; font-size: max(10px, .38em); line-height: 1.35; letter-spacing: .3em; opacity: .85; text-align: center; }
     #stats { position: fixed; left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 3;
       color: #bfe; font: 12px monospace; white-space: pre; display: none; pointer-events: none; padding: 6px 8px; border-radius: 6px;
       background: rgba(2, 16, 22, .55); }
@@ -414,6 +414,7 @@
     .dk-more[open] summary::after { content: '−'; }
     .dk-more summary .dk-i { color: var(--dk-teal); }
     .dk-more .dk-diag { margin: 0 8px 8px; }
+    .dk-more .dk-spt { margin: 0 8px 8px; width: calc(100% - 16px); }
     #deck summary:focus-visible, #deck input:focus-visible, #deck .dk-zt:focus-visible { outline: 2px solid var(--dk-amber); outline-offset: 2px; }
     /* lift the caption and note above the deck's bottom bar while it is open */
     /* (the note sits just above the bar, the caption above it). They stay clear of the side panels that reach down
@@ -446,12 +447,26 @@
     .dk-tb small { font: italic 11.5px/1.35 var(--dk-serif); color: rgba(214, 242, 238, .82); }
     .dk-tb.multi b { font-size: 13.5px; line-height: 1.3; }
     .dk-tic.note, .dk-tic.zone { color: var(--dk-amber); }
-    #dk-hint { position: fixed; z-index: 4; right: calc(16px + var(--sa-r)); bottom: calc(14px + var(--sa-b)); display: flex; align-items: center; gap: 9px;
-      padding: 9px 14px; border-radius: 20px; font: 500 12px/1 var(--dk-sans); letter-spacing: .08em; color: #d6f4f0; background: rgba(3, 22, 30, .6);
+    /* the controls button: the visible way in while the deck is closed */
+    #dk-fab { position: fixed; z-index: 4; right: calc(14px + var(--sa-r)); bottom: calc(14px + var(--sa-b)); width: 48px; height: 48px; padding: 0; margin: 0;
+      display: grid; place-items: center; border: 1.5px solid transparent; border-radius: 50%; color: var(--dk-teal); cursor: pointer;
+      background: var(--dk-glass) padding-box, var(--dk-brass) border-box; box-shadow: 0 4px 16px rgba(0, 8, 16, .45); opacity: .8; transition: opacity .8s ease;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #dk-fab .dk-i { width: 24px; height: 24px; }
+    #dk-fab.dim { opacity: .38; }
+    #dk-fab:hover, #dk-fab:focus-visible { opacity: 1; }
+    #dk-fab:focus-visible { outline: 2px solid var(--dk-amber); outline-offset: 2px; }
+    body.deck-open #dk-fab { opacity: 0; visibility: hidden; }
+    #dk-hint { position: fixed; z-index: 4; right: calc(72px + var(--sa-r)); bottom: calc(19px + var(--sa-b)); max-width: calc(100vw - 100px); display: flex; align-items: center; gap: 9px;
+      padding: 9px 14px; border-radius: 20px; font: 500 12px/1.45 var(--dk-sans); letter-spacing: .04em; color: #d6f4f0; background: rgba(3, 22, 30, .72);
       box-shadow: inset 0 0 0 1px rgba(217, 181, 108, .55); opacity: 0; transition: opacity 1.2s; pointer-events: none; }
     #dk-hint.on { opacity: .92; }
-    #dk-hint i { width: 8px; height: 8px; border-radius: 50%; background: var(--dk-teal); box-shadow: 0 0 8px var(--dk-teal); animation: dk-blink 1.8s ease-in-out infinite; }
-    #dk-hint:not(.on) i { animation: none; }
+    #dk-hint .dk-i { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; color: var(--dk-teal); }
+    /* upright phones: the zone title fills the width at the bottom, so the hint sits at the top */
+    @media (max-width: 899px) and (orientation: portrait) {
+      #dk-hint { left: 50%; right: auto; bottom: auto; top: calc(14px + var(--sa-t)); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; transform: translateX(-50%); text-align: center; text-wrap: balance; }
+      #caption, #note { max-width: calc(100vw - 132px); }
+    }
     #dk-hint kbd { font: 700 10px/1 var(--dk-mono); padding: 3px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(98, 240, 220, .55); color: var(--dk-teal); }
     #dk-fade { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: #021826; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
     #dk-fade.on { opacity: 1; pointer-events: auto; }
@@ -521,6 +536,7 @@
       .dk-compass { padding: 6px 8px 7px; gap: 4px; }
       .dk-tape { height: 30px; }
       .dk-depth { grid-template-columns: 50px; grid-template-rows: auto minmax(70px, 1fr) auto; grid-template-areas: "t" "g" "r"; padding: 8px 9px; gap: 6px; max-height: 470px; }
+      .dk-dg { min-height: 0; }
       .dk-dread { min-width: 0; gap: 5px; }
       .dk-dread .dk-big { font-size: 15px; }
       .dk-dzone { font-size: 7.5px; }
@@ -610,6 +626,12 @@
       .dk-dread .dk-big { font-size: 15px; }
       .dk-row b { font-size: 11px; }
       .dk-right { width: auto; grid-template-columns: 124px 160px; align-items: start; }
+      /* the panels between the rows have ~110-175 px: the readings that fit, whole, instead of all of them cut off */
+      .dk-pk, #dk-pitch { display: none; }
+      .dk-dread .dk-row { display: none; }
+      .dk-helm .dk-dial, .dk-kn, .dk-helm .dk-hb span, #dk-simple { display: none; }
+      .dk-speed { min-width: 64px; padding: 0 4px; }
+      #deck .dk-hb { width: 44px; padding: 0; }
       .dk-sonar { padding: 6px 6px 4px; }
       .dk-legend { display: none; }
       /* range button rides on the scope's corner: the quick settings may take a second bar row here */
@@ -620,8 +642,8 @@
       /* environment keeps its two columns (current across both): ~130 px tall, so it fits 320 px high screens */
       .dk-cell { min-height: 34px; padding: 4px 8px; }
       .dk-cell b { font-size: 12px; }
-      .dk-lampbtn { min-height: 44px; }
-      .dk-lampbtn b { font-size: 11px; letter-spacing: -.02em; }
+      .dk-lampbtn { min-height: 44px; padding: 4px 5px; }
+      .dk-lampbtn b { font-size: 10.5px; letter-spacing: -.05em; }
       .dk-helm, .dk-quick, .dk-menu { padding: 4px; gap: 4px; }
       .dk-btn { min-width: 44px; height: 44px; }
       .dk-hb { height: 46px; }
@@ -642,13 +664,14 @@
       #deck .dk-eb { width: 56px; height: 48px; gap: 3px; }
       .dk-eb span { font-size: 10px; letter-spacing: 0; }
     }
+    @media (max-height: 379px) { .dk-cur { display: none; } .dk-watch { display: none; } }
     @media (max-height: 519px) and (max-width: 720px) {
-      .dk-dial { display: none; }
+      .dk-env { display: none; } .dk-right { grid-template-columns: 112px; }
       .dk-speed { min-width: 0; }
       .dk-quick, .dk-menu { gap: 2px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #deck, #deck *, #deck *::before, #deck *::after, #dk-toast, #dk-hint, #dk-hint *, #dk-fade, #dk-fade *, #dk-pick { transition-duration: 0s !important; animation: none !important; }
+      #deck, #deck *, #deck *::before, #deck *::after, #dk-toast, #dk-hint, #dk-hint *, #dk-fab, #dk-fade, #dk-fade *, #dk-pick { transition-duration: 0s !important; animation: none !important; }
       body.deck-open #caption, body.deck-open #note { transition: opacity 3s; }
     }
   </style>
