@@ -341,7 +341,7 @@ export class Encounter {
     this.ACC = new Float32Array(n);          // time coasted since the last full steering step (agent LOD)
     // personal space (see sep.js): capsule centre / axis / half length / radius / mass, accumulated push
     this.SC = new Float32Array(n * 3); this.SA = new Float32Array(n * 3); this.SH = new Float32Array(n);
-    this.SR = new Float32Array(n); this.SM = new Float32Array(n); this.SD = new Float32Array(n * 3); this.NV = new Float32Array(n * 3); this.SU = new Float32Array(n); this.SP = new Float32Array(n); this.RST = new Float32Array(n * 3); this.nRst = 0; // (NV: the turn others ask of it, SU: how far it was pushed this frame, SP: how deep in another body, sep.js)
+    this.SR = new Float32Array(n); this.SM = new Float32Array(n); this.SD = new Float32Array(n * 3); this.NV = new Float32Array(n * 3); this.SU = new Float32Array(n); this.SP = new Float32Array(n); this.RST = new Float32Array(n * 3); this.RSP = new Float32Array(n); this.nRst = 0; // (NV: the turn others ask of it, SU: how far it was pushed this frame, SP: how deep in another body, sep.js)
     this.SF = new Uint8Array(n); this.SV = null; // on-floor flags, array view used by the pair loop
     this.SB = new Uint8Array(n); this.nBlk = 0;  // blocked this frame: a hard constraint undid its separation push (sep.js)
     this.SO = new Uint16Array(n); for (let i = 0; i < n; i++) this.SO[i] = i; // agents sorted along x (sweep and prune)
@@ -2938,22 +2938,28 @@ export class Encounter {
     const n = this.n, D = this.SD, P = this.P, V = this.V, sh = this.sys.shape, az = this.anchorZ, k = this.kind;
     const M = this.mesh.instanceMatrix.array, cx = c.x, cy = c.y, cz = c.z - az, MV = this.SMV;
     const dt1 = this.sys.sep.dt, kf = Math.round(this.sepDt / dt1);
+    const carry = first && !this.sepDue && this.nRst > 0, HL = this.HOLD !== null && this.HOLD.length > 29;
     let cnt = 0, rst = 0;
     if (this.HOLD !== null && this.HOLD[13] > 0) { D[0] = 0; D[1] = 0; D[2] = 0; } // --- whalefall --- (a posed shark stays on the flesh: _holdPose)
     if (this.HOLD !== null && this.HOLD.length > 29) for (let i = 1; i < n; i++) if (this.HOLD[i * 15 + 13] > 0) { D[i * 3] = 0; D[i * 3 + 1] = 0; D[i * 3 + 2] = 0; } // (a whole posed group)
     for (let i = 0; i < n; i++) {
       const i3 = i * 3;
-      let dx = D[i3], dy = D[i3 + 1], dz = D[i3 + 2];
+      let dx = D[i3], dy = D[i3 + 1], dz = D[i3 + 2], pen = this.SP[i];
+      if (carry) { // what the last pass left over, or what a neighbour asks for now, whichever is more (both may be about the same overlap)
+        const R = this.RST, x = R[i3], y = R[i3 + 1], z = R[i3 + 2];
+        if ((i === 0 || HL) && this.HOLD !== null && this.HOLD[i * 15 + 13] > 0) { R[i3] = R[i3 + 1] = R[i3 + 2] = 0; continue; }
+        if (x * x + y * y + z * z > dx * dx + dy * dy + dz * dz) { dx = x; dy = y; dz = z; pen = this.RSP[i]; } else R[i3] = R[i3 + 1] = R[i3 + 2] = 0;
+      }
       if (dx === 0 && dy === 0 && dz === 0) continue;
       let dl = h3(dx, dy, dz);
       if (k !== 'octo' && k !== 'walk' && k !== 'bed' && !(k === 'rest' && this.MODE[i] === 0)) {
         // a swimmer is moved gently while only its elbow room is taken (it turns away, sep.js), quickly where bodies overlap
-        const pen = Math.min(3, this.SP[i]), left = Math.sqrt(this.SZ[i]) * (Math.min(0.25 + 7 * pen * pen, 2.2) + Math.max(0, pen - 0.45) * 6) * dt1 - this.SU[i];
+        pen = Math.min(3, pen); const left = Math.sqrt(this.SZ[i]) * (Math.min(0.25 + 7 * pen * pen, 2.2) + Math.max(0, pen - 0.45) * 6) * dt1 - this.SU[i];
         if (first && (kf > 1 || this.nRst > 0)) {
           const R = this.RST; let f = 0;
           if (this.sepDue) f = Math.min(Math.max(0, dl - left), left * (kf - 1)) / dl;
           else { const rl = h3(R[i3], R[i3 + 1], R[i3 + 2]); f = rl > left ? (rl - left) / rl : 0; }
-          if (this.sepDue) { R[i3] = dx * f; R[i3 + 1] = dy * f; R[i3 + 2] = dz * f; } else { R[i3] *= f; R[i3 + 1] *= f; R[i3 + 2] *= f; }
+          if (this.sepDue) { R[i3] = dx * f; R[i3 + 1] = dy * f; R[i3 + 2] = dz * f; this.RSP[i] = pen; } else { R[i3] *= f; R[i3 + 1] *= f; R[i3 + 2] *= f; }
           if (f > 0) rst++;
         }
         if (left < 1e-5) { D[i3] = 0; D[i3 + 1] = 0; D[i3 + 2] = 0; continue; }

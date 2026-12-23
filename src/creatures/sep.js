@@ -320,9 +320,9 @@ export class Separation {
     }
     act.length = na;
     for (const e of act) {
-      e.SU.fill(0);
-      if (e.sepDue) { e.SP.fill(0); if (e.nRst || e.sepDt > 1.5 * dt) { e.RST.fill(0); e.nRst = 0; } }
-      else if (e.nRst) { const D = e.SD, R = e.RST; for (let i = 0; i < e.n * 3; i++) D[i] += R[i]; e.SV.hit = 2; } // (what the last pass left over: Encounter._applySep)
+      e.SU.fill(0); e.SP.fill(0);
+      if (e.sepDue) { if (e.nRst || e.sepDt > 1.5 * dt) { e.RST.fill(0); e.nRst = 0; } }
+      else if (e.nRst) e.SV.hit = 2; // (what the last pass left over: Encounter._applySep)
       if (STEERS.has(e.kind)) { const N = e.NV; for (let i = 0; i < e.n * 3; i++) N[i] = Math.abs(N[i]) > 1e-4 ? N[i] * keep : 0; } }
     { // (each pair of groups every third frame, in turn: three frames' share)
       const k3 = 1 - Math.exp(-Math.min(dt * 3, 0.3) / 0.15);
