@@ -530,6 +530,7 @@
     #dk-pill button:focus-visible { outline: 2px solid var(--dk-amber); outline-offset: 2px; }
     body.deck-open.dk-inst #dk-pill { top: calc(var(--dk-top-m) + 6px); }
     #dk-pill.on ~ #dk-toast { margin-top: 56px; }
+    @media (max-width: 939px) { body.dk-sheet-open #dk-pill { opacity: 0; visibility: hidden; } } /* (it would lie over the sheet's title) */
     /* the photo just taken */
     #dk-shot { position: fixed; z-index: 5; left: calc(14px + var(--sa-l)); bottom: calc(14px + var(--sa-b)); display: grid; gap: 8px; width: min(250px, calc(100vw - 28px)); padding: 8px; box-sizing: border-box; border-radius: 14px;
       background: rgba(3, 22, 30, .9); box-shadow: inset 0 0 0 1px rgba(217, 181, 108, .55), 0 10px 30px rgba(0, 0, 0, .4); opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .3s, transform .3s, visibility 0s linear .3s; }

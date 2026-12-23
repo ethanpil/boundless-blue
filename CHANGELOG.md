@@ -2,6 +2,25 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-22] Closer, clearer, for every device
+
+### Added
+- Six hands-off tours: Giants, Night, Colours, Playful, Lost places and Into the deep. They are on the start screen and in the Zones sheet.
+- A lasting collection of the species you have seen, kept on your device, with a "Find" button for each one still missing.
+- A photo button (key `C`): a picture of the view without names or controls, to save or share.
+- Staged visits in the older zones: penguins rushing past, narwhals along the ice, eagle rays in formation, harp seals at play and more.
+- Low: soft shadows under corals and animals. Medium: shadows from the sun, and smoothed edges. High: denser reefs. Ultra: finer light rays, sharper shadows, denser reefs still, and full speed on screens faster than 60 Hz.
+- "Fast screens" under More: more than 60 frames a second at any quality level.
+
+### Changed
+- Animals pass closer, the camera pulls in on the one it watches, and empty stretches are short: after six seconds with nothing to see, an animal of the zone comes over.
+- Faces up close: muzzles, mouths, nostrils, whiskers, ears and matt eyes, and shell plates on turtles.
+- The older zones have clearer, brighter water, real ice and denser gardens; the surface shows daylight and mirrors the seabed.
+- Steadier frames. Animals fade in from the haze. A device held up by its processor now gets fewer animals and less small scenery instead of a blurrier picture.
+
+### Notes
+- Speeds were measured under software rendering, not on a real GPU.
+
 ## [2026-12-22]
 
 ### Added

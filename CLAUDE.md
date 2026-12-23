@@ -50,8 +50,8 @@ Static site on GitHub Pages, served from `main` (root). The live page runs the b
 - **Adaptive resolution:** a step down within 12 s of a step up reverts exactly that step (a regular step overshot and climbed back). `dprChanged()` follows devicePixelRatio changes (matchMedia).
 - **Low-tier kelp** thins only plants more than 10 m from the path: thinned beside it too, the camera crossed 20-30 m of bare sand between groves.
 - **GPU tiers:** integrated and mobile GPUs (regex in `main.js`) get no MSAA, quarter-res shafts with 16 steps, and DPR ≤ 1. Measured on an Intel HD 4600 at 1024×576: about 7.5 ms per frame for the bare scene (no props or creatures). The full scene (2026-10-18) costs 10–15 ms depending on biome: pelagic ~10, reef ~15. Of that, the post pipeline is a fixed ~5 ms and visible triangles are ~0.25–0.6M.
-- **Shadows (high tier only):**
-  - A 2048² PCF sun shadow covers ±48 m around a point 32 m ahead of the camera, snapped to shadow texels to prevent shimmer.
+- **Shadows** (medium, high, ultra; low has soft patches, `softshadow.js`):
+  - A PCF sun shadow (`shadowMap`, `shadowBox` in quality.js: 2048² over ±48 m around a point 32 m ahead on high) follows the camera, snapped to shadow texels to prevent shimmer.
   - Terrain marks opaque prop meshes as casting and receiving shadows. The floor only receives.
   - Shadow depth ignores vertex sway, so swaying plants cast static shadows. This is an accepted trade-off.
 - **Distance softening:** the composite pass mixes in a quarter-res blurred scene by view depth (turbidity).
@@ -286,7 +286,7 @@ Static site on GitHub Pages, served from `main` (root). The live page runs the b
 - **Scanned surfaces** (`surfaces.js`, `textures/`, CC0 from Poly Haven, packed by `tools/textures.py`): brightness, warmth and slope only; the colour stays with palettes and vertex colours. 512 px on low and medium, 1024 above. Read them with `sfTri`. Tiles divide 1024 m.
   - `sfDeep` (high and ultra, within 7 m) marches the height (`textures/height/`) along the view ray, so pits have real parallax; its amplitudes (`sfAmp`) are printed by the tool. It leaves the height in `sfH`, which shades the hollows.
 - **Coral patterns** (props/materials.js): `pLobes` packs knobs into massive corals (mode 2) and colony patches into pavement and mounds (mode 9), eight cells a pixel, so the low tier stops them at under half the distance (`P_LOBE_FAR`). `#define P_NO_LOBES` turns them off for a material that is not coral (Lost City carbonate). The brain-coral maze hands over to one of half its frequency at range.
-- **Temporal pass** (`taaMat` in post.js, high and ultra; `?taa=0`): jittered frames blended by depth reprojection, history clipped to the colours around the pixel. There are no motion vectors: what moves by itself marks the scene's **alpha**, and a new material must follow this.
+- **Temporal pass** (`taaMat` in post.js, medium and up; `?taa=0`): jittered frames blended by depth reprojection, history clipped to the colours around the pixel. There are no motion vectors: what moves by itself marks the scene's **alpha**, and a new material must follow this.
   - 1 = still, 0 = animals (`applyWater` writes it for keys `creature*`, `farschool`, `sur*`; jellies lower it with a separate alpha blend), 0.6 = the water surface, 16 = snow and motes (additive, colour x 1/16), which keep no history.
   - Its output alpha is 1 / view depth, negative under a particle, and the composite takes its depth from there. AO is applied here, not in the composite.
   - `post.params.originZ` must follow every rebase, and a move of more than 15 m drops the history.
@@ -302,6 +302,24 @@ Static site on GitHub Pages, served from `main` (root). The live page runs the b
 - **Bright reefs** (`props/z_brightreefs.js`): one configuration per zone for the reef's own layout (`layoutReefKind` in reef.js): communities, palettes, showpieces and `cover(x, s)`. `POOL_USERS` in reef.js must list the zone. `layoutCushions` adds patches of small bushy corals; `layoutSlope` dresses the faces of the grouper pass, which the shared layout leaves half bare.
 - **Granite and lava** (`props/z_galapagos.js`): `SITES` lists the zones it dresses (galapagos, pups).
 - `passHalf` / `passCover` in zones/grouperpass.js are shared by the floor, its tint and the props: change them once, there.
+
+## Speed, closer animals, faces, tours and level extras (2026-12-22, second release)
+- **Quality controller:** when the GPU is the limit it lowers features and resolution first; when our own work is, `load.js` thins out animals and small scenery (`LOAD.lod`, `LOAD.cr`, read every frame). New per-frame budgets and draw distances should multiply by them.
+- **Rock and animals:** `obstacles.ver` / `since(v, s0, s1)` tell a group whether rock was registered near it. Do not re-check on a change of `count`: every group did so in one frame. `poiTick` catches `LATE` when a set piece's species is still being built and tries again later.
+- **Haze fade:** animals appear and leave by blending into the water colour, not through a dot pattern.
+- **Closer animals:** `_pullIn` (camera.js) narrows the lens on the watched animal until it fills about a sixth of the picture; `watchKey` is what fatigue counts (species, or the kind of set piece). `lullTick` (director.js, `LULL` = 6 s) brings one of the zone's own animals over when nothing of size is in view; it respects the pauses between highlights and leaves sleeping fish alone. Sparse zones have a slower `cruise` and a longer `zoom`.
+- **Visits** (`scenes/classics.js`): `VISITS` lists, per older zone, short acts of its own animals (one choreography, different numbers). Kind names are global, as in all scenes. `hemi: 'N' | 'S'` acts return null in the other half of the polar zone.
+- **Water surface** (env.js): seabed mirror, sheen and daylight ripples round Snell's window. `anemoneFree` (nb3_anemone.js) keeps corals off the anemones.
+- **Faces:** `sp.face` = `{ mouth: [t0, t1, v0, v1, curl], under, nose, nostrils, blow, ear, whisk, beak, w }` (build.js). Parts that sit on the head need `aG.w` = 2, or the girth gene leaves them behind. Matt black parts are PART.EYE with `aG.z` set. Pattern 40 is the penguin head.
+- **Tours** (`hud/tours.js`): data only; hud.js runs them (`startTour`, `_stop`, `_tourTick`). Any other choice of a zone ends the tour. The clock rests while paused, staying, following or looking for an animal; a scene in view gets up to 30 s more. `half: 'S'` places a polar stop in the south. `?tour=` places the dive, so any code that rebuilds the address must drop it.
+- **Collection** (`hud/collection.js`, localStorage `boundlessBlue.seen`): measured against `hud/animals.js`, so rerun `tools/animals.mjs` when tables or names change, or new species count only as extras.
+- **Photo** (`app.photo`): redraws the same moment at up to twice the size and puts the canvas back. Anything sized in pixels (the snow's `uPx`) must be scaled there.
+- **Level extras:**
+  - low: `softshadow.js` lays 5 x 5 grids on the terrain and multiplies. One mesh per chunk from its obstacles (r 0.18-3 m, standing on the floor), one for at most 40 animals under 7 m up. A patch mesh goes into `chunk.props` as `{ object, dispose }`.
+  - medium: 1024² over ±18 m, drawn every second frame, without `lod: 'near'` meshes, swaying plants and groups under 0.3 m. On the reef the pass still adds about 450k triangles.
+  - `sunShadow` (main.js) sets `shadow.needsUpdate` itself (`autoUpdate` is off) and fades the shadows out where the controller drops them or the sun is under 0.2. A loop that draws without a tick must call `__ocean.shadowFrame(i)`.
+  - high and ultra: `reefK` (core.js) scales coral counts by 1.25 / 1.45. Several reef batches are at their triangle cap already, so the visible gain is smaller.
+  - ultra: 1024 caustics, finer rays near the lens, 1.8 cm shadow texels, and `fast` (no 60 fps cap). `terrain.update` gets a smaller time share per frame on fast screens.
 
 ## Debugging
 - `__ocean.advance(seconds)` steps the simulation without rAF (the preview pane throttles rAF). `__ocean.bench(w, h, n)` measures GPU ms per frame at a fixed size. Benchmarks are unreliable while other tabs render the app.

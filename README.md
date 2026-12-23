@@ -53,6 +53,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `Space` | pause |
 | `←` / `→` | slower / faster |
 | `N` | jump to the next zone |
+| `C` | take a photo |
 | `L` | camera lamps: auto / on / off |
 | `D` | tap to identify on / off (on by default; off: every tap opens the controls) |
 | `A` | ambient sound on / off |
@@ -66,7 +67,9 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `time=<phase>` | starting time of day: `dawn morning day afternoon dusk night` (default: random) |
 | `weather=<kind>` | lock the weather: `clear crystal overcast rain plankton surge` |
 | `day=<minutes>` | length of a full day/night cycle (default 60) |
-| `fps=<n>` | frame-rate cap (default 60; `0` = uncapped) |
+| `tour=<id>` | start a hands-off tour: `giants night colours playful lost descent` |
+| `fps=<n>` | frame-rate cap (default 60, or the screen's own rate with "Fast screens" on, as on ultra; `0` = uncapped) |
+| `shadows=0` | no shadows |
 | `speed=<m/s>` | cruise speed (default 3.2) |
 | `quality=low\|medium\|high\|ultra` | force a quality tier (default: chosen from the GPU, then adjusted at runtime) |
 | `wake=0` | let the screen dim and sleep as usual |
@@ -80,7 +83,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `fill=<0-2>` | strength of the camera's daytime fill light (`0` = off) |
 | `far=0` | no distant schools beside the route (`far=torus\|ribbon\|ball` forces a shape) |
 | `bench=1` | speed test: times six zones on this device (also under More > Performance details) |
-| `taa=0` | no temporal smoothing (high and ultra) |
+| `taa=0` | no temporal smoothing (medium and up) |
 | `sharpen=0` | no sharpening when the picture is rendered below screen resolution |
 | `osort=0\|1\|2` | draw order of solid objects: three.js default / front to back / front to back with the seabed last (default 2) |
 | `fine=0\|1` | finer shapes of rocks, coral heads and rig steel near the route: `0` off, `1` on in every tier (default: high and ultra only) |
@@ -105,7 +108,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
   - projected animated caustics with chromatic dispersion
   - a sky-visibility map, so caves and sea ice cast light correctly
   - camera-mounted lamps in the deep
-- **Post.** Volumetric god rays (raymarched through the caustic field and accumulated over frames), dual-filter bloom, filmic tone mapping, temporal smoothing and contact shadows (high and ultra), grading, vignette and grain.
+- **Post.** Volumetric god rays (raymarched through the caustic field and accumulated over frames), dual-filter bloom, filmic tone mapping, temporal smoothing and contact shadows (medium and up), grading, vignette and grain.
 - **Endless.**
   - **Floating origin:** the world is rebased in steps of 1024 m, so tiled patterns stay seamless.
   - **Shader time:** wraps every 4096 s.
