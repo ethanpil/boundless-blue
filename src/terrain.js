@@ -618,7 +618,7 @@ export class Terrain {
     const sh = this.shape;
     const fy = sh.floorAt(sh.pathX(camS), camS);
     U.uFloorDist.value = Math.max(0, sh.pathY(camS) - fy);
-    U.uFloorY.value += (fy - U.uFloorY.value) * (Math.abs(fy - U.uFloorY.value) > 20 ? 1 : 0.05); // (eased: single rocks under the path do not count)
+    U.uBedY.value += (fy - U.uBedY.value) * (Math.abs(fy - U.uBedY.value) > 20 ? 1 : 0.05); // (eased: single rocks under the path do not count)
   }
 
   update(camS, budgetMs = 4, visDist = AHEAD) {

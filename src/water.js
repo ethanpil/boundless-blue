@@ -43,7 +43,7 @@ export const U = {
   uCloud: { value: 0.3 },       // 0..1 cloud cover seen through Snell's window (set by conditions.js)
   uFloorCol: { value: new THREE.Color(0.3, 0.3, 0.25) }, // lit floor colour, for surface reflections
   uBounce: { value: new THREE.Color(0, 0, 0) }, // daylight the seabed sends back up, at the seabed (main.js), for the skins of animals
-  uFloorY: { value: -30 },      // height of the seabed under the camera's path (terrain.js)
+  uBedY: { value: -30 },      // height of the seabed under the camera's path (terrain.js)
   uFloorDist: { value: 5 },     // metres from the camera path down to the seabed (terrain.js), for surface reflections
   uCamPos: { value: new THREE.Vector3() },
   // Sky-visibility map (caves / ice): R = how much sunlight reaches this xz column.
@@ -192,7 +192,7 @@ uniform float uSurge;
 uniform float uCloud;
 uniform vec3 uFloorCol;
 uniform vec3 uBounce;
-uniform float uFloorY;
+uniform float uBedY;
 uniform float uFloorDist;
 uniform sampler2D uCaustics;
 uniform sampler2D uNoiseTex;
@@ -367,7 +367,7 @@ const LIGHT_PATCH = /* glsl */`
   {
     float up = max(wN.y, 0.0), dn = max(-wN.y, 0.0);
     vec3 amb = uWaterDeep * (0.5 - 0.14 * up - 0.16 * dn) + uWaterUp * (0.13 + 0.36 * up - 0.11 * dn);
-    vec3 bn = uBounce * exp(-uLightSigma * (1.4 * max(vWPos.y - uFloorY, 0.0))) * (0.3 - 0.45 * wN.y + 0.15 * wN.y * wN.y) * sky;
+    vec3 bn = uBounce * exp(-uLightSigma * (1.4 * max(vWPos.y - uBedY, 0.0))) * (0.3 - 0.45 * wN.y + 0.15 * wN.y * wN.y) * sky;
     reflectedLight.indirectDiffuse = material.diffuseColor * (amb * mix(0.35, 1.0, sky) + bn);
   }
   reflectedLight.directDiffuse *= 1.15;

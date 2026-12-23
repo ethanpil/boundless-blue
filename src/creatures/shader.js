@@ -1010,7 +1010,7 @@ function patchShader(shader, jelly) {
       // toward the sun, and (seen from below) against the bright surface: fins glow as the downwelling light comes through
       float bl = pow(max(dot(vdir, uSunDir), 0.0), 3.0) + 0.35 * smoothstep(0.45, 0.9, vdir.y);
       float dB = max(0.0, uSurfaceY - vWPos.y);
-      crGlow += diffuseColor.rgb * (uSunColor * uSunScatter * bl * 0.55 * exp(-uLightSigma * dB) * skyVis(vWPos) + 0.3 * uWaterDeep + 0.1 * uWaterUp) * (crFin ? 1.0 : crTip * 0.6);
+      crGlow += diffuseColor.rgb * (uSunColor * uSunScatter * bl * 0.55 * exp(-uLightSigma * dB) * skyVis(vWPos) + (0.3 * uWaterDeep + 0.1 * uWaterUp) * mix(0.35, 1.0, skyVis(vWPos))) * (crFin ? 1.0 : crTip * 0.6);
     }
   `;
   const emis = finT + (jelly
