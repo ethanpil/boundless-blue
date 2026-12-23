@@ -90,6 +90,38 @@ function straighten(m, deg, axis, thick) {
     const a = nor[v * 3 + axis], b = nor[v * 3 + 2]; nor[v * 3 + axis] = a * cs - b * sn; nor[v * 3 + 2] = b * cs + a * sn;
   }
 }
+// The same for an animal that sits up: `pts` ([z, y] in lengths of the file's box, tail first) is its spine, which is laid straight
+// along z. axis 0: a spine seen from above ([z, x], x from the box's left side).
+function unbend(m, pts, axis) {
+  const { pos, nor } = m, b = measure(m), lo = b.min.toArray(), L = b.max.z - b.min.z, K = 160;
+  const cv = new THREE.CatmullRomCurve3(pts.map(([z, a]) => new THREE.Vector3(z, a, 0)), false, 'centripetal'), C = [], T = [], S = [0];
+  for (let i = 0; i <= K; i++) { C.push(cv.getPoint(i / K)); T.push(cv.getTangent(i / K)); if (i) S.push(S[i - 1] + C[i].distanceTo(C[i - 1])); }
+  const at = (A, f, k) => { const i = Math.min(K - 1, Math.floor(f)), t = f - i; return A[i][k] + (A[i + 1][k] - A[i][k]) * t; };
+  for (let v = 0; v < pos.length / 3; v++) {
+    const z = (pos[v * 3 + 2] - lo[2]) / L, a = (pos[v * 3 + axis] - lo[axis]) / L; let d0 = 1e9, w = 0, f = 0;
+    for (const c of C) d0 = Math.min(d0, (c.x - z) ** 2 + (c.y - a) ** 2);
+    for (let i = 0; i <= K; i++) { const e = Math.exp(-((C[i].x - z) ** 2 + (C[i].y - a) ** 2 - d0) / 0.004); w += e; f += e * i; } // (a soft nearest point: no folds inside a bend)
+    f /= w;
+    let tx = at(T, f, 'x'), ty = at(T, f, 'y'); const l = Math.hypot(tx, ty); tx /= l; ty /= l;
+    const dz = z - at(C, f, 'x'), da = a - at(C, f, 'y'), i = Math.min(K - 1, Math.floor(f)), s = S[i] + (S[i + 1] - S[i]) * (f - i);
+    pos[v * 3 + 2] = (s + dz * tx + da * ty) * L; pos[v * 3 + axis] = (da * tx - dz * ty) * L;
+    const nz = nor[v * 3 + 2], na = nor[v * 3 + axis]; nor[v * 3 + 2] = nz * tx + na * ty; nor[v * 3 + axis] = na * tx - nz * ty;
+  }
+}
+// Limbs turned about their root into a swimming pose (unit coordinates): x the root, z/y the box they are in, yaw swings the tip
+// back, roll lifts it, pitch turns the blade; soft: how far from the root the turn is complete.
+function pose(m, L) {
+  const { pos, nor } = m, e = new THREE.Euler(), q = new THREE.Quaternion(), I = new THREE.Quaternion(), p = new THREE.Vector3(), D = Math.PI / 180;
+  for (const l of L) for (let v = 0; v < pos.length / 3; v++) {
+    const sx = pos[v * 3] < 0 ? -1 : 1, x = pos[v * 3] * sx, y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    if (x < l.x || z < l.z[0] || z > l.z[1] || (l.y && (y < l.y[0] || y > l.y[1]))) continue;
+    const w = smooth(0, l.soft ?? 0.05, x - l.x);
+    q.slerpQuaternions(I, new THREE.Quaternion().setFromEuler(e.set((l.pitch || 0) * D, (l.yaw || 0) * D, (l.roll || 0) * D, 'ZYX')), w);
+    p.set(x - l.at[0], y - l.at[1], z - l.at[2]).applyQuaternion(q);
+    pos[v * 3] = (p.x + l.at[0]) * sx; pos[v * 3 + 1] = p.y + l.at[1]; pos[v * 3 + 2] = p.z + l.at[2];
+    p.set(nor[v * 3] * sx, nor[v * 3 + 1], nor[v * 3 + 2]).applyQuaternion(q); nor[v * 3] = p.x * sx; nor[v * 3 + 1] = p.y; nor[v * 3 + 2] = p.z;
+  }
+}
 // Wall thickness at every vertex (a ray inward): fins are thin, the body is not.
 function thickness(m) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos.slice(), 3)); g.setIndex(new THREE.BufferAttribute(m.idx.slice(), 1));
@@ -108,39 +140,66 @@ function thickness(m) {
 }
 const measure = (m) => { const b = new THREE.Box3().setFromArray(m.pos); m.box = b; m.size = b.getSize(new THREE.Vector3()).length(); return b; };
 
-// Which vertex belongs to a fin, a flipper or the tail, and how far out it is: the engine's swimming motion reads this (see aG in src/creatures/build.js).
+// Pieces of the skin that hang together: comps(m, mask)[v] = one number per piece of the vertices in the mask, -1 outside.
+function comps(m, mask) {
+  const nv = mask.length, id = new Map(), at = new Int32Array(nv), up = new Int32Array(nv);
+  for (let v = 0; v < nv; v++) { const k = [0, 1, 2].map((c) => Math.round(m.pos[v * 3 + c] * 1e4)).join(); if (!id.has(k)) id.set(k, v); at[v] = id.get(k); up[v] = v; }
+  const root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; };
+  const on = new Uint8Array(nv); for (let v = 0; v < nv; v++) if (mask[v]) on[at[v]] = 1; // (copies of a vertex along a seam count as one)
+  for (let i = 0; i < m.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = at[m.idx[i + k]], b = at[m.idx[i + (k + 1) % 3]]; if (on[a] && on[b]) up[root(a)] = root(b); }
+  return at.map((a, v) => (mask[v] ? root(a) : -1));
+}
+// Which vertex belongs to a fin, a flipper or the tail, and how far out it is: the engine's swimming motion reads this (see aG in
+// src/creatures/build.js). Fins are pieces of skin much thinner than the body beside them.
+//   spec.flip: 'auto' the largest pair of side fins ahead of the tail beats about its root; or boxes [{ x, z: [a, b], y? }]
 function parts(m, spec) {
-  const { pos } = m, nv = pos.length / 3, thin = spec.thin ?? 0.03, part = new Uint8Array(nv), gz = new Float32Array(nv), gw = new Float32Array(nv);
-  const t = m.thick, isThin = (v) => t[v] < thin;
-  const core = slices(pos, (v) => !isThin(v));
+  const { pos } = m, nv = pos.length / 3, thin = spec.thin ?? 0.03, part = new Uint8Array(nv), gz = new Float32Array(nv), gw = new Float32Array(nv), mask = new Uint8Array(nv);
+  const t = m.thick, b0 = slices(pos), slot = (v) => clamp(Math.floor((pos[v * 3 + 2] - b0.z0) / (b0.z1 - b0.z0) * NZ), 0, NZ - 1), T = Array.from({ length: NZ }, () => []);
+  for (let v = 0; v < nv; v++) T[slot(v)].push(t[v]);
+  const p85 = T.map((a) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.85)] || 0), plain = spec.type === 'static' || spec.type === 'ray';
+  const lim = p85.map((_, k) => Math.max(thin, (spec.rel ?? 0.33) * Math.max(p85[k], p85[Math.max(0, k - 1)] * 0.7, p85[Math.min(NZ - 1, k + 1)] * 0.7)));
+  for (let v = 0; v < nv; v++) mask[v] = !plain && !spec.nofin && pos[v * 3 + 2] < (spec.head ?? 0.4) && t[v] < lim[slot(v)] ? 1 : 0;
+  let core = slices(pos, (v) => !mask[v]);
   // the tail stock: the lowest cross-section of the rear part
   let zc = spec.tail;
-  if (zc === undefined && spec.type !== 'ray' && spec.type !== 'static') {
+  if (zc === undefined && !plain) {
     let best = 1e9;
     for (let k = 0; k < NZ; k++) { const z = core.z0 + (k + 0.5) / NZ * (core.z1 - core.z0), s = core.S[k]; if (z > -0.18 || z < core.z0 + 0.08) continue; const h = s.y1 - s.y0 + (spec.type === 'whale' ? s.x1 - s.x0 : 0); if (h < best) { best = h; zc = z; } }
   }
-  const body = [], z0 = core.z0;
+  if (Array.isArray(spec.flip)) for (let v = 0; v < nv; v++) for (const f of spec.flip) { const y = pos[v * 3 + 1], z = pos[v * 3 + 2]; if (Math.abs(pos[v * 3]) > f.x && z > f.z[0] && z < f.z[1] && (!f.y || y > f.y[0] && y < f.y[1])) mask[v] = 2; }
+  // the pieces: small ones (lips, gill slits, whiskers) are body, the others side fins or median fins
+  const box2 = mask.map((x) => (x === 2 ? 1 : 0)), one = comps(m, mask.map((x) => (x === 1 ? 1 : 0))), two = comps(m, box2), C = new Map();
   for (let v = 0; v < nv; v++) {
-    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], ax = Math.abs(x);
-    let p = P.BODY;
-    for (const f of spec.flip || []) if (ax > f.x && z > f.z[0] && z < f.z[1] && (!f.y || y > f.y[0] && y < f.y[1])) { p = f.p ?? P.FLIPPER; gz[v] = Math.sign(x) * f.x; }
-    if (p === P.BODY && spec.type !== 'static' && spec.type !== 'ray') {
-      if (zc !== undefined && z < zc) { p = P.CAUDAL; gw[v] = clamp((zc - z) / (zc - z0), 0, 1); }
-      else if (isThin(v) && !spec.nofin) {
-        const c = core.at(z), hw = Math.max(Math.abs(c.x0), Math.abs(c.x1));
-        if (ax > Math.max(hw * 0.92, 0.012)) p = P.PAIRED; else if (y > c.y1 - 0.004 || y < c.y0 + 0.004) p = P.MEDIAN;
-      }
-    }
-    part[v] = p;
+    const id = mask[v] === 2 ? two[v] : one[v]; if (id < 0) continue;
+    const c = C.get(id) || C.set(id, { id, n: 0, back: 0, x: 0, z: 0, lo: [9, 9, 9], hi: [-9, -9, -9], box: mask[v] === 2 }).get(id);
+    c.n++; if (zc !== undefined && pos[v * 3 + 2] < zc) c.back++; c.x += pos[v * 3]; c.z += pos[v * 3 + 2]; for (let k = 0; k < 3; k++) { c.lo[k] = Math.min(c.lo[k], pos[v * 3 + k]); c.hi[k] = Math.max(c.hi[k], pos[v * 3 + k]); }
   }
-  if (spec.flip) keepTips(m, part, gz);
-  for (let v = 0; v < nv; v++) {
-    const y = pos[v * 3 + 1], z = pos[v * 3 + 2];
-    if (part[v] === P.BODY) {
-      body.push(v);
-      const c = core.at(z), yc = (c.y0 + c.y1) / 2, h = Math.max(1e-3, (c.y1 - c.y0) / 2);
-      gw[v] = clamp((y - yc) / h, -1, 1); // the height on the body, for skin patterns drawn on the model
-    }
+  for (const c of C.values()) { c.x /= c.n; c.z /= c.n; c.size = Math.hypot(...c.lo.map((l, k) => c.hi[k] - l)); c.p = c.back > c.n * 0.2 ? P.CAUDAL : c.size < (spec.small ?? 0.045) ? P.BODY : Math.abs(c.x) > 0.012 ? P.PAIRED : P.MEDIAN; }
+  if (spec.flip) for (const sd of [-1, 1]) {
+    let best = null; for (const c of C.values()) if (c.x * sd > 0.012 && c.p !== P.CAUDAL && c.z > Math.max(-0.2, zc + 0.05) && (spec.flip === 'auto' || c.box) && (!best || c.size > best.size)) best = c;
+    if (best) best.p = P.FLIPPER; else console.log('  no flipper on side', sd);
+  }
+  for (const c of C.values()) if ((c.box || spec.shell) && c.p !== P.FLIPPER && c.p !== P.CAUDAL) c.p = P.BODY; // (shell: the rim of a turtle's shell is thin as well)
+  const of = (v) => C.get(mask[v] === 2 ? two[v] : one[v]);
+  for (let v = 0; v < nv; v++) if (mask[v]) part[v] = of(v).p;
+  { // bits of body inside a fin (its thicker leading edge, a shell of its own such as a claw) go with the fin
+    const rest = comps(m, part.map((p) => (p === P.BODY ? 1 : 0))), N = new Map(), touch = new Map();
+    for (let v = 0; v < nv; v++) if (rest[v] >= 0) N.set(rest[v], (N.get(rest[v]) || 0) + 1);
+    for (let i = 0; i < m.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = m.idx[i + k], b = m.idx[i + (k + 1) % 3]; if (rest[a] >= 0 && mask[b] && part[b] !== P.BODY) touch.set(rest[a], b); if (rest[b] >= 0 && mask[a] && part[a] !== P.BODY) touch.set(rest[b], a); }
+    for (let v = 0; v < nv; v++) if (rest[v] >= 0 && touch.has(rest[v]) && N.get(rest[v]) < nv * 0.06) { const w = touch.get(rest[v]); part[v] = part[w]; mask[v] = mask[w]; one[v] = one[w]; two[v] = two[w]; }
+  }
+  for (let v = 0; v < nv; v++) if (zc !== undefined && (pos[v * 3 + 2] < zc || part[v] === P.CAUDAL) && part[v] !== P.FLIPPER) { part[v] = P.CAUDAL; gw[v] = clamp((zc - pos[v * 3 + 2]) / (zc - core.z0), 0, 1); }
+  // a flipper's hinge: the middle of the ring where it meets the body (aG.z = +-x, aG.w = y), the same on both sides
+  const R = [0, 0, 0];
+  for (let i = 0; i < m.idx.length; i += 3) { const q = [m.idx[i], m.idx[i + 1], m.idx[i + 2]]; if (q.some((v) => part[v] === P.FLIPPER) && q.some((v) => part[v] !== P.FLIPPER)) for (const v of q) if (part[v] === P.FLIPPER) { R[0]++; R[1] += Math.abs(pos[v * 3]); R[2] += pos[v * 3 + 1]; } }
+  if (process.env.DBG && spec.flip) console.log('  hinge', (R[1] / R[0]).toFixed(3), (R[2] / R[0]).toFixed(3), [...C.values()].filter((c) => c.p === P.FLIPPER).map((c) => 'z ' + c.lo[2].toFixed(2) + '..' + c.hi[2].toFixed(2) + ' n' + c.n).join(' | '));
+  for (let v = 0; v < nv; v++) if (part[v] === P.FLIPPER) { gz[v] = Math.sign(of(v).x) * R[1] / Math.max(1, R[0]); gw[v] = R[2] / Math.max(1, R[0]); }
+  core = slices(pos, (v) => part[v] === P.BODY);
+  const body = [];
+  for (let v = 0; v < nv; v++) if (part[v] === P.BODY) {
+    body.push(v);
+    const c = core.at(pos[v * 3 + 2]), yc = (c.y0 + c.y1) / 2, h = Math.max(1e-3, (c.y1 - c.y0) / 2);
+    gw[v] = spec.type === 'ray' ? clamp(m.nor[v * 3 + 1] * 2.5, -1, 1) : clamp((pos[v * 3 + 1] - yc) / h, -1, 1); // (a ray: its upper or under side) the height on the body, for skin patterns drawn on the model
   }
   // fins: the distance from the body (0 at the root, 1 at the tip of the largest fin of its kind)
   const cell = 0.03, H = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
@@ -153,18 +212,6 @@ function parts(m, spec) {
   for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED || part[v] === P.MEDIAN) { gw[v] = clamp(D[v] / Math.max(0.06, max[part[v]]), 0, 1); gz[v] = part[v] === P.MEDIAN ? clamp(0.5 - pos[v * 3 + 2], 0, 1) : 0; }
   const count = {}; for (const p of part) count[p] = (count[p] || 0) + 1;
   return { part, gz, gw, count, zc };
-}
-
-// A flipper is what hangs together with its tip: other bits of the body inside the same box (a shell's rim) stay body.
-function keepTips(m, part, gz) {
-  const nv = part.length, id = new Map(), at = new Int32Array(nv), up = [];
-  for (let v = 0; v < nv; v++) { const k = [0, 1, 2].map((c) => Math.round(m.pos[v * 3 + c] * 1e4)).join(); if (!id.has(k)) id.set(k, v); at[v] = id.get(k); up[v] = v; }
-  const root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; };
-  for (let i = 0; i < m.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = at[m.idx[i + k]], b = at[m.idx[i + (k + 1) % 3]]; if (part[a] && part[a] === part[b] && gz[a] === gz[b] && gz[a]) up[root(a)] = root(b); }
-  const far = new Map(), best = new Map();
-  for (let v = 0; v < nv; v++) if (gz[v]) { const r = root(at[v]); far.set(r, Math.max(far.get(r) || 0, Math.abs(m.pos[v * 3]))); }
-  for (const [r, x] of far) { const k = part[r] + ',' + gz[r]; if (!best.has(k) || x > far.get(best.get(k))) best.set(k, r); }
-  for (let v = 0; v < nv; v++) if (gz[v] && root(at[v]) !== best.get(part[at[v]] + ',' + gz[at[v]])) { part[v] = 0; gz[v] = 0; }
 }
 
 // ---------- detail levels ----------
@@ -276,6 +323,8 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
   const src = readGLB(path.join(srcDir, spec.src + '.glb')), m = { ...src };
   if (spec.rot) { const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...spec.rot.map((d) => d * Math.PI / 180))), v = new THREE.Vector3(); for (const a of [m.pos, m.nor]) for (let i = 0; i < a.length; i += 3) v.fromArray(a, i).applyMatrix4(e).toArray(a, i); }
   measure(m); m.thick = thickness(m); m.tMed = m.thick.slice().sort()[m.thick.length >> 1];
+  if (spec.spine) unbend(m, spec.spine, 1);
+  if (spec.spineX) unbend(m, spec.spineX, 0);
   if (spec.straight) straighten(m, spec.straight, 0, m.thick);
   if (spec.straightY) straighten(m, spec.straightY, 1, m.thick);
   const b = measure(m), fit = spec.box || [-0.44, 0.5]; // where the tail's and the nose's ends go
@@ -284,6 +333,8 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
   const cx = spec.straight || spec.asym ? (mid.x0 + mid.x1) / 2 : (b.min.x + b.max.x) / 2, cy = spec.floor ? b.min.y : (mid.y0 + mid.y1) / 2, kz = spec.stretch || 1;
   for (let v = 0; v < m.pos.length; v += 3) { m.pos[v] = (m.pos[v] - cx) * k; m.pos[v + 1] = (m.pos[v + 1] - cy) * k + (spec.lift || 0); m.pos[v + 2] = fit[1] + (m.pos[v + 2] - b.max.z) * k * kz; }
   for (let v = 0; v < m.thick.length; v++) m.thick[v] *= k;
+  if (spec.girth) for (let v = 0; v < m.pos.length; v += 3) { const g = typeof spec.girth === 'number' ? spec.girth : spec.girth(m.pos[v + 2]); m.pos[v] *= g; m.pos[v + 1] *= g; }
+  if (spec.pose) { pose(m, spec.pose); const c = measure(m), g = (fit[1] - fit[0]) / (c.max.z - c.min.z); for (let v = 0; v < m.pos.length; v += 3) { m.pos[v] *= g; m.pos[v + 1] *= g; m.pos[v + 2] = fit[1] + (m.pos[v + 2] - c.max.z) * g; } for (let v = 0; v < m.thick.length; v++) m.thick[v] *= g; }
   spec.warp?.(m);
   m.g = parts(m, spec);
   { // the skin, softened, for the vertex colours of the coarse levels
@@ -293,23 +344,23 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
     m.px = 256; m.skin = await c.resize(256, 256).blur(1).raw().toBuffer();
   }
   const T = spec.tris || [7000, 2600, 950, 380, 130, 60], levels = T.map((t) => level(m, t, spec.w));
-  const nb = measure(m), meta = { name, src: spec.src, box: [...nb.min.toArray(), ...nb.max.toArray()].map((x) => +x.toFixed(3)) };
+  const nb = measure(m), meta = { name, det: spec.det ?? (T[1] > 1800 ? 2 : T[1] > 700 ? 1 : 0), src: spec.src, box: [...nb.min.toArray(), ...nb.max.toArray()].map((x) => +x.toFixed(3)) };
   if (process.env.DBG) { const c = slices(m.pos, (v) => m.g.part[v] === 0); console.log('half width at z:', [0.45, 0.35, 0.25, 0.15, 0.05, -0.05, -0.15, -0.25, -0.35].map((z) => { const b = c.at(z); return z + ' ' + Math.max(-b.x0, b.x1).toFixed(2); }).join('  ')); }
-  const bin = pack(levels, meta);
-  fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(OUT + name + '.bin', bin);
+  const bin = pack(levels.slice(1), meta), hi = pack(levels.slice(0, 1), { name }); // (the finest level is for high and ultra only: a file of its own)
+  fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(OUT + name + '.bin', bin); fs.writeFileSync(OUT + name + '-hi.bin', hi);
   const kb = tex ? await textures(src, name, spec, OUT) : '';
-  console.log(name.padEnd(18), 'tris', levels.map((l) => l.I.length / 3 + (l.col ? 'c' : '')).join('/'), 'bin', Math.round(bin.length / 1024) + ' KB', kb, 'box', meta.box.join(' '), 'parts', JSON.stringify(m.g.count), 'tail', m.g.zc?.toFixed(2));
+  console.log(name.padEnd(18), 'tris', levels.map((l) => l.I.length / 3 + (l.col ? 'c' : '')).join('/'), 'bin', Math.round(bin.length / 1024) + '+' + Math.round(hi.length / 1024) + ' KB', kb, 'box', meta.box.join(' '), 'parts', JSON.stringify(m.g.count), 'tail', m.g.zc?.toFixed(2));
 }
 // The version of every model (a hash of its files), which the site puts in their addresses.
 function versions() {
   const files = [], walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : files.push(path.join(d, f.name)); };
   walk(OUT);
   const h = {};
-  for (const f of files.sort()) { const n = path.basename(f).replace(/(-[cn])?\.(bin|webp)$/, ''); (h[n] ??= createHash('sha256')).update(fs.readFileSync(f)); }
+  for (const f of files.sort()) { const n = path.basename(f).replace(/(-c|-n|-hi)?\.(bin|webp)$/, ''); (h[n] ??= createHash('sha256')).update(fs.readFileSync(f)); }
   fs.writeFileSync(new URL('../../src/creatures/modelver.js', import.meta.url), '// Generated by tools/models/convert.mjs: the version of every file in models/\nexport const VER = {\n' + Object.keys(h).sort().map((n) => `  ${JSON.stringify(n)}: '${h[n].digest('hex').slice(0, 8)}',\n`).join('') + '};\n');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2).filter((x) => x !== '--notex'), dir = a.shift();
-  for (const n of a.length ? a : Object.keys(LIST)) try { await convert(n, LIST[n], dir, { tex: !process.argv.includes('--notex') }); } catch (e) { console.log(n, 'FAILED', e.stack.slice(0, 300)); process.exitCode = 1; }
+  for (const n of a.length ? a : Object.keys(LIST)) try { await convert(n, LIST[n], dir, { tex: !process.argv.includes('--notex') }); } catch (e) { console.log(n, 'FAILED', e.stack.slice(0, 200)); process.exitCode = 1; }
   versions();
 }

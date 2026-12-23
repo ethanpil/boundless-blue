@@ -44,11 +44,19 @@ varying vec4 vSkM;   // coarse levels: the skin's colour (sRGB) in place of uv, 
 float crAY() { return aAnim.y - 16.0 * floor(aAnim.y * 0.0625); }
 
 void crRotZ(inout vec3 p, inout vec3 n, float x0, float th) {
+#ifdef CR_MODEL
+  // a modelled flipper turns about its own root (x0, aG.w), softly within the first bit of it. Its triangles reach into
+  // the body: those corners (x0 out at 1.9) stay where they are
+  if (abs(x0) > 1.5) return;
+  vec2 o = vec2(x0, aG.w), q = p.xy - o;
+  th *= smoothstep(0.005, 0.07, length(q));
+  float c = cos(th), s = sin(th);
+  p.xy = o + vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+  n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+  return;
+#endif
   float cs = cos(th), sn = sin(th);
   float rx = p.x - x0;
-#ifdef CR_MODEL
-  if (rx * x0 < 0.0) return;   // (a flipper's triangles reach into the body: those corners stay where they are)
-#endif
   p.x = x0 + rx * cs;
   p.y += rx * sn;
   n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs);
@@ -182,7 +190,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
       float sd = sign(p.x);
       crRotZ(p, n, aG.z, A * sin(ph) * sd - 0.1 * sd - 0.5 * clamp(bend, -0.8, 0.8));
 #ifdef CR_MODEL
-      p.z += max(0.0, abs(p.x) - abs(aG.z)) * 0.3 * aMot.y * cos(ph);
+      if (abs(aG.z) < 1.5) p.z += max(0.0, length(p.xy - vec2(aG.z, aG.w)) - 0.02) * 0.3 * aMot.y * cos(ph);
 #else
       p.z += abs(p.x - aG.z) * 0.3 * aMot.y * cos(ph);
 #endif
@@ -724,7 +732,8 @@ const FRAG_OWN = /* glsl */`
 {
   vec3 mt = texture2D(uCrMap, vUvM).rgb, mb = textureLod(uCrMap, vUvM, 5.0).rgb;
   float lt = dot(mt, vec3(0.3, 0.55, 0.15)), lb = dot(mb, vec3(0.3, 0.55, 0.15));
-  if (vSkM.w < 0.5) diffuseColor.rgb *= clamp(pow((lt + 0.012) / (lb + 0.012), 0.8), 0.12, 1.6);
+  float fin = crPart > 0.5 && crPart < 7.5 ? 1.0 : 0.0; // (the donor's fin tips are its own markings)
+  if (vSkM.w < 0.5) diffuseColor.rgb *= clamp(pow((lt + 0.012) / (lb + 0.012), 0.8), mix(0.12, 0.72, fin), mix(1.6, 1.2, fin));
 }
 `;
 

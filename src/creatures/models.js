@@ -7,7 +7,7 @@
 //   Models.zone(keys)    load what these species need (boot, zone jumps, the zone ahead)
 //   Models.tick()        once a frame: hands one finished picture to the GPU, drops what has not been used for longest
 //
-// A model file (.bin, gzip) holds six detail levels, LOD +1 .. -4. Vertices carry the same parts as build.js (aG: part,
+// A model file (.bin, gzip) holds the detail levels LOD 0 .. -4, and -hi.bin LOD +1 (high and ultra only). Vertices carry the same parts as build.js (aG: part,
 // uv packed in one number, hinge or place along the fin, height on the body or reach of the fin), see decode().
 import * as THREE from 'three';
 import { USE } from './modellist.js';
@@ -87,9 +87,10 @@ export class Models {
   async _load(r) {
     const get = async (u) => { const a = await fetch(DIR + u + '?v=' + (VER[r.name] || 0)); if (!a.ok) throw new Error(u + ' ' + a.status); return a; };
     const pic = async (px, s) => createImageBitmap(await (await get(`${px}/${r.name}-${s}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const [bin, c, n] = await Promise.all([r.lods ? null : get(r.name + '.bin').then((a) => a.arrayBuffer()).then(gunzip), pic(this.px[0], 'c'), pic(this.px[1], 'n')]);
+    const mesh = (s) => (r.lods ? null : get(r.name + s + '.bin').then((a) => a.arrayBuffer()).then(gunzip)), fine = /high|ultra/.test(this.sys.env.tier);
+    const [bin, hi, c, n] = await Promise.all([mesh(''), fine ? mesh('-hi') : null, pic(this.px[0], 'c'), pic(this.px[1], 'n')]);
     r.tries = 0;
-    if (bin) { const d = decode(bin); r.lods = d.lods; r.meta = d.meta; }
+    if (bin) { const d = decode(bin); r.lods = [hi ? decode(hi).lods[0] : d.lods[0], ...d.lods]; r.meta = d.meta; }
     r.tex = [c, n].map((im, i) => {
       const t = new THREE.Texture(im);
       t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -135,8 +136,12 @@ export class Models {
   dress(sp, u, r) {
     let d = u.dressed;
     if (!d || d.model !== r) {
-      d = u.dressed = { ...sp, gk: sp.key + '@' + r.name, model: r, modelOwn: !!u.own };
+      d = u.dressed = { ...sp, gk: sp.key + '@' + r.name, model: r, modelOwn: !!u.own, modelStep: u.step ?? Math.max(0, r.meta.det - (sp.det ?? 1)) };
       if (!u.own) d.col = { ...sp.col, d: u.tint ?? 0xd0d0d0, a: sp.col.a || 0 };
+      if (u.own) { // (24: the drawn body's faint muscle bands; the model has real relief)
+        for (const k of ['pat', 'pat2']) if (u[k]) d[k] = u[k]; else if (sp[k]?.[0] === 24) d[k] = [0, 1, 0];
+        if (u.col) d.col = { ...sp.col, ...u.col };
+      }
       if (u.sheen !== undefined) d.sheen = u.sheen;
       if (u.rough !== undefined) d.rough = u.rough;
     }
@@ -149,5 +154,6 @@ export class Models {
     return Promise.all(all);
   }
 }
-// The geometry of a dressed species at one level (build.js buildSpecies)
-export const modelGeo = (sp, lod) => sp.model.lods[Math.min(5, Math.max(0, 1 - lod))];
+// The geometry of a dressed species at one level (build.js buildSpecies). modelStep: so many levels coarser, for species built
+// lighter than the model (schools; meta.det is the `det` the model's LOD 0 was made for)
+export const modelGeo = (sp, lod) => sp.model.lods[Math.min(5, Math.max(0, 1 - lod + sp.modelStep))];
