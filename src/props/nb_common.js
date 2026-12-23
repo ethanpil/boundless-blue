@@ -427,12 +427,16 @@ export function builderMesh(b, mat, extra = null, lod = null) {
 }
 // Conforming floor decal: polar disc (or ellipse) sampled on the exact floor mesh. alpha in aFx.x, mode in aFx.y.
 export function decalDisc(b, fs, ctx, x, s, rx, rz, yaw, col, mode, alpha = 1, rings = 6, segs = 22) {
-  const c = Math.cos(yaw), sn = Math.sin(yaw), v0 = b.vc;
+  const c = Math.cos(yaw), sn = Math.sin(yaw), v0 = b.vc, h = Math.max(rx, rz) / rings;
   for (let j = 0; j <= rings; j++) for (let i = 0; i < (j ? segs : 1); i++) {
     const t = j / rings, a = (i / segs) * Math.PI * 2;
     const lx = Math.cos(a) * rx * t, lz = Math.sin(a) * rz * t;
     const gx = x + c * lx - sn * lz, gs = s + sn * lx + c * lz;
-    const y = fs.at(gx, gs);
+    let y = fs.at(gx, gs);
+    if (h > 0.3) { // a wide disc's triangles cut through the crests of the seabed: lift each point by the crest beside it
+      const y0 = y;
+      for (let q = 0; q < 4; q++) { const qx = q < 2 ? (q ? h : -h) : 0, qs = q > 1 ? (q > 2 ? h : -h) : 0; y = Math.max(y, y0 + 1.2 * (ctx.floorAt(gx + qx * 0.5, gs + qs * 0.5) - 0.5 * (y0 + ctx.floorAt(gx + qx, gs + qs)))); }
+    }
     b.v(gx, y, -(gs - ctx.s0), fs.nx, fs.ny, fs.nz, col[0], col[1], col[2], alpha * (1 - t * t * t), mode);
   }
   for (let i = 0; i < segs; i++) b.t(v0, v0 + 1 + i, v0 + 1 + ((i + 1) % segs));

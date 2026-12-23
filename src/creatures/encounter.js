@@ -215,6 +215,7 @@ export class Encounter {
     this.dist = 0; this._mUp = false; this._aUp = false; this.obsValid = false; this.orbR = 0;
     this.FLIP = null; this.FLB = null; // manta somersaults: loop phase, loop frame (see startFlip)
     this.glowAcc = 0;                  // bioluminescent bay: sparkle emission carried over (Creatures._ambientFx)
+    this.MIM = null;                    // a mimic octopus's act (scenes/classics.js): [pose for the shader, x, lift over the sand, global z, yaw]
     this.brood = false;                 // events: brooding octopuses (_broodInit)
     this.HOLD = null;                   // --- whalefall --- a pose set by the feeding controller (wf_crowd.js, _holdPose)
     this.nCalf = 0;                     // calves in a family pod: members 1 (and 3), beside members 0 (and 2)
@@ -2301,6 +2302,15 @@ export class Encounter {
     this.fc++;
     for (let i = 0; i < n; i++) {
       const i3 = i * 3, o = i * 4;
+      if (i === 0 && this.MIM !== null) {
+        const M = this.MIM, nn = sh.floorNormal(M[1], -M[3]), kn = Math.min(1, dt * 4);
+        P[0] = M[1]; P[2] = M[3] - az; P[1] = sh.floorAt(M[1], -M[3]) + this._restLift(0) + M[2]; V[0] = V[1] = V[2] = 0; JET[0] = 0; MODE[0] = 0; TMR[0] = 40;
+        HOME[0] = P[0]; HOME[1] = P[2]; F[0] = Math.sin(M[4]); F[1] = 0; F[2] = Math.cos(M[4]);
+        NRM[0] += (nn.x - NRM[0]) * kn; NRM[1] += (nn.y - NRM[1]) * kn; NRM[2] += (nn.z - NRM[2]) * kn;
+        this.PH[0] += TAU * 0.5 * dt; if (this.PH[0] > PH_WRAP) this.PH[0] -= PH_WRAP;
+        this.BEND[0] = M[0]; this.AMP[0] += (1 - this.AMP[0]) * Math.min(1, dt * 8);
+        continue;
+      }
       const px = P[i3], py = P[i3 + 1], pz = P[i3 + 2], s = -(pz + az);
       const fl = sh.floorAt(px, s);
       const dc = h3(px - cx, (py - cy) * 0.5, pz - cz);

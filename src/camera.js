@@ -386,7 +386,7 @@ export class CameraDirector {
     let aT = n > 0 ? n * 2.6 : n * 0.7;
     const ceil = sh.ceilingAt(px, s + 4), floor = sh.floorAt(px, s + 4);
     const upLim = Math.max(0, Math.min(2.8, ceil - py - 1.8, -0.9 - py));
-    const downLim = Math.min(0, Math.max(-0.6, floor + 1.9 - py));
+    const low = mo && mo.low ? mo.low * mo.w : 0, downLim = Math.min(0, Math.max(-0.6 - 1.4 * low, floor + 1.9 - 0.9 * low - py)); // (low: a scene on the sand takes the craft down to it)
     if (this.subject && this.subject.interest > 0.6 && !this.subject.light) aT += clamp((this.subject.y - (py + this.alt.x)) * 0.25, -1, 1.2);
     if (mo) aT += (mo.alt - aT) * mo.w * this.curiosity; // a moment's own height (held low for a hunt, raised under the jellies)
     aT = clamp(aT, downLim, upLim);
@@ -564,7 +564,7 @@ export class CameraDirector {
         if (d > (mo.macro ? 0.12 : 0.5)) {
           D.divideScalar(d);
           // (a macro subject lies below and beside the lens: wider limits)
-          const yl = mo.macro ? 1.5 : 0.95, pl = mo.macro ? -1.2 : -0.5;
+          const yl = mo.macro ? 1.5 : 0.95, pl = mo.macro ? -1.2 : mo.pmin || -0.5;
           my = clamp(Math.atan2(F.z * D.x - F.x * D.z, F.x * D.x + F.z * D.z), -yl, yl);
           mp = clamp(Math.asin(clamp(D.y, -1, 1)) - Math.asin(clamp(F.y, -1, 1)), pl, mo.pmax || 0.45); // (pmax: Blue Chase looks up at leaps)
           focusT += (d - focusT) * w;

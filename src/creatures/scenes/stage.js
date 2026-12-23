@@ -117,7 +117,7 @@ export class Stage {
   }
   reset() {
     this.act = null; this.acc = 0; this.zt = 0; this.next = 0; this.bag.length = 0;
-    const cam = this.cam; cam.w = 0; cam.wT = 0; cam.gaze = false; cam.yaw = 0; cam.pitch = 0; cam.speed = 1; cam.alt = 0; cam.pmax = 0.45; cam.zoom = 1; cam.brake = false;
+    const cam = this.cam; cam.w = 0; cam.wT = 0; cam.gaze = false; cam.yaw = 0; cam.pitch = 0; cam.speed = 1; cam.alt = 0; cam.pmax = 0.45; cam.zoom = 1; cam.brake = false; cam.low = 0; cam.pmin = -0.5;
   }
   trigger(kind) {
     const c = this.dir._c;
@@ -164,7 +164,7 @@ export class Stage {
     const sh = this.dir.sys.shape;
     if (A.end) A.end(A);
     for (const a of A.actors) a.release(sh);
-    this.cam.wT = 0; this.cam.pmax = 0.45; this.cam.alt = 0; this.cam.brake = false; this.act = null;
+    this.cam.wT = 0; this.cam.pmax = 0.45; this.cam.alt = 0; this.cam.brake = false; this.cam.low = 0; this.cam.pmin = -0.5; this.act = null;
     this.next = this.zt + this.rr(this.o.gap[0], this.o.gap[1]);
   }
   mark() { this.dir.pace.mark(); }

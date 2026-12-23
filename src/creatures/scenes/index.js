@@ -37,7 +37,7 @@ SCENES.push(pups);
 SCENES.push(grouperpass);
 SCENES.push(...classics); // (one staged visit per older zone)
 
-export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, zoom: 1, brake: false, kind: '' }); // (zoom: lens factor at full weight, 1 = the zone's own lens; brake: the craft slows sooner, for animals that stay at one place)
+export const camRequest = () => ({ w: 0, wT: 0, gaze: false, gx: 0, gy: 0, gz: 0, yaw: 0, pitch: 0, speed: 1, alt: 0, zoom: 1, brake: false, low: 0, pmin: -0.5, kind: '' }); // (zoom: lens factor at full weight, 1 = the zone's own lens; brake: the craft slows sooner, for animals that stay at one place)
 // True while a signature moment or another scene module holds (or is still easing) a camera request. Ask this, not
 // CameraDirector.moment: the director writes the winning request there only after every scene has ticked, so during
 // a tick that field shows the signature moment alone.

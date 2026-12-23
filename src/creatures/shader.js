@@ -237,8 +237,32 @@ void crDeform(inout vec3 p, inout vec3 n) {
     }
   } else if (mode < 6.5) {
     // octopus (local +y up): curling / crawling arms, breathing mantle; J = jet (arms stream behind)
-    float J = clamp(bend, 0.0, 1.0);
-    if (isArm) {
+    // (bend >= 2: a mimic octopus posing: 2 x disguise + how far it is into it; 1 a flatfish, 2 a lionfish, 3 a sea snake)
+    float mimP = floor(bend * 0.5), mimW = bend > 1.5 ? smoothstep(0.0, 0.95, bend - 2.0 * mimP) : 0.0;
+    float J = bend > 1.5 ? 0.0 : clamp(bend, 0.0, 1.0);
+    if (mimW > 0.0 && isArm) {
+      float d = aG.w, k = floor(aG.z + 0.5);
+#ifdef CR_MODEL
+      float own = -0.7853982 * k - 1.9635, side = k == 2.0 ? -1.0 : k == 5.0 ? 1.0 : 0.0;
+#else
+      float own = 0.7853982 * (k + 0.5), side = k == 0.0 ? 1.0 : k == 4.0 ? -1.0 : 0.0;
+#endif
+      float lat = cos(own), to = mimP < 1.5 ? -1.5707963 + lat * 0.12 : side > 0.0 ? 0.0 : side < 0.0 ? 3.1415927 : own;
+      { // (stretched straight first: a curled arm makes a lump, not a fin ray or a snake)
+        vec2 o = vec2(cos(own), sin(own)); float u = dot(p.xz, o), v = dot(p.xz, vec2(-o.y, o.x)), st = mimW * smoothstep(0.02, 0.12, d);
+        u = mix(u, 0.07 + d * 1.05, st); v *= 1.0 - st * (0.45 + 0.4 * d); p.y = mix(p.y, 0.03 + (p.y - 0.03) * (0.5 - 0.45 * d), st); p.xz = o * u + vec2(-o.y, o.x) * v;
+      }
+      float turn = to - own; turn = (turn - 6.2831853 * floor(turn / 6.2831853 + 0.5)) * mimW;
+      float cs = cos(turn), sn = sin(turn);
+      p.xz = vec2(p.x * cs - p.z * sn, p.x * sn + p.z * cs); n.xz = vec2(n.x * cs - n.z * sn, n.x * sn + n.z * cs);
+      if (mimP < 1.5) { // a flatfish: the arms drawn together behind into a leaf that ripples over the sand
+        p.x += mimW * lat * 0.1 * sin(min(d * 5.5, 3.1)); p.y = mix(p.y, p.y * 0.55 + 0.02 + 0.035 * d * sin(ph * 1.6 - d * 9.0), mimW);
+      } else if (mimP < 2.5) { // a lionfish: the arms spread wide and stiff like its fin rays, the ends trailing
+        p.y += mimW * (d * (0.62 + 0.3 * sin(k * 2.4)) - d * d * 0.95 + 0.02 * sin(ph * 0.7 + k)); p.xz *= 1.0 - 0.12 * mimW * d;
+      } else if (side != 0.0) { // a sea snake: two arms stretched out opposite ways, winding, the rest down a burrow
+        p.x *= 1.0 + 0.4 * mimW; p.z += mimW * 0.075 * min(1.0, d * 6.0) * sin(d * 15.0 - ph * 1.3 + side); p.y += mimW * 0.24;
+      } else { p.xz *= 1.0 - 0.85 * mimW; p.y -= mimW * d * 0.5; }
+    } else if (isArm) {
       float d = aG.w;
       float w = sin(ph * 0.35 + aG.z * 1.7 - d * 3.0);
       p.y += d * d * 0.16 * (0.6 + 0.4 * w) * (1.0 - J);
@@ -263,6 +287,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
 #endif
       // fixed frequencies, blended amplitudes (scaling ph by J swept the phase wildly whenever J changed); the jet
       // contraction (x2.2) is in step with the thrust pulse in encounter.js _octo
+      if (mimW > 0.0 && mimP < 1.5) { p.y *= 1.0 - 0.58 * mimW; p.z += 0.1 * mimW; }
       p *= 1.0 + (0.035 * sin(ph * 0.8) * (1.0 - J) + 0.09 * sin(ph * 2.2) * J) * smoothstep(0.1, 0.45, p.y);
     }
   } else if (mode < 7.5) {

@@ -7,9 +7,11 @@
 //   them about their own length as they circle (seals and sea lions), `loop` makes them loop backward (manta), `trail`
 //   leaves bubbles.
 // Debug: ?event=<kind>.
-import { Stage, note, clamp, smooth } from './stage.js';
+import { Stage, note, clamp, smooth, wrap } from './stage.js';
 
-const TAU = Math.PI * 2;
+import { Obstacles } from '../../obstacles.js';
+
+const TAU = Math.PI * 2, _q = [];
 // side: with w 0, metres off the route line on the side it came up (one big animal beside the lens).
 // zoom: lens factor for small ones (1.12).
 // n: animals by tier; from: 'behind' | 'side' | 'ahead'; y: height of the circle's middle over the route; v: extra speed at most
@@ -18,10 +20,12 @@ const VISITS = {
     penguinrush: { hemi: 'S', key: 'adeliePenguin', n: [6, 8, 10, 12], from: 'behind', D: [3.2, 7], R: 1.7, RY: 1.0, y: 0.3, w: 0.75, T: 17, trail: 3, v: 3, note: 'Penguins rushing past' },
     emperorflight: { hemi: 'S', key: 'emperorPenguin', n: [3, 4, 5, 5], from: 'behind', D: [3.4, 6], R: 1.8, RY: 1.0, y: 0.2, w: 0.5, T: 17, trail: 3, v: 2.4, note: 'Emperor penguins' },
     belugadance: { hemi: 'N', key: 'beluga', n: [3, 3, 4, 4], from: 'side', D: [7, 8.5], R: 3.0, RY: 1.2, y: -0.3, w: 0.28, T: 24, spin: 0.35, v: 2, note: 'Belugas come over for a look' },
+    walrusdive: { hemi: 'N', key: 'walrus', n: [2, 2, 3, 3], from: 'behind', D: [4.2, 6.2], R: 1.9, RY: 0.8, y: -0.1, w: 0.32, T: 22, spin: 0.5, trail: 2, v: 2, note: 'Walruses dive past' },
     whitevisit: { hemi: 'N', key: 'narwhal', n: [2, 3, 3, 3], from: 'side', D: [8, 9.5], R: 3.2, RY: 0.9, y: -0.8, w: 0.18, T: 22, v: 2, note: 'Narwhals' },
   } },
   iceedge: { first: [5, 9], gap: [22, 40], acts: {
     narwhalrise: { key: 'narwhal', n: [3, 3, 4, 4], from: 'side', D: [7.5, 9], R: 3.1, RY: 0.9, y: -0.9, w: 0.2, T: 22, v: 2, note: 'Narwhals rising along the ice' },
+    icewalrus: { key: 'walrus', n: [2, 2, 3, 3], from: 'behind', D: [4.2, 6.2], R: 1.9, RY: 0.8, y: -0.1, w: 0.32, T: 22, spin: 0.5, trail: 2, v: 2, note: 'Walruses dive past' },
     harpspin: { key: 'harpSeal', n: [2, 3, 3, 4], from: 'behind', D: [3.6, 5], R: 1.8, RY: 1.1, y: 0, w: 0.7, T: 18, spin: 1, trail: 1, v: 2.4, note: 'Harp seals at play' },
     icebelugas: { key: 'beluga', n: [3, 3, 4, 4], from: 'side', D: [7, 8.5], R: 3.0, RY: 1.2, y: -0.3, w: 0.28, T: 24, spin: 0.35, v: 2, note: 'Belugas come over for a look' },
   } },
@@ -47,11 +51,13 @@ const VISITS = {
     leopardvisit: { key: 'leopardShark', n: [1, 2, 2, 3], from: 'behind', D: [2, 2.8], R: 1.2, RY: 0.2, y: -0.1, w: 0, side: 1.6, T: 18, v: 1.2, note: 'Leopard sharks in with the tide' },
   } },
   coldcoral: { first: [5, 9], gap: [12, 24], acts: {
+    sixgillpass: { key: 'sixgill', n: [1, 1, 1, 1], from: 'behind', D: [2.6, 4.6], R: 1.6, RY: 0.2, y: 0, w: 0, side: 2.6, T: 24, v: 1.2, note: 'A sixgill shark cruises by' },
     redfishcrowd: { key: 'redfish', n: [8, 10, 12, 14], from: 'ahead', D: [2.4, 2.9], R: 1.5, RY: 0.7, y: -0.1, w: 0.16, T: 24, v: 0.9, note: 'Redfish gather in the lamps' },
     coralrabbits: { key: 'rabbitfish', n: [2, 3, 4, 4], from: 'behind', D: [2.6, 3.6], R: 1.4, RY: 0.5, y: -0.1, w: 0.2, T: 20, v: 1.3, note: 'Rabbit fish gliding over the coral' },
     coralgiant: { key: 'greenlandShark', n: [1, 1, 1, 1], from: 'behind', D: [3.4, 5], R: 1.6, RY: 0.2, y: -0.1, w: 0, side: 3.1, T: 24, v: 0.9, note: 'A Greenland shark out of the dark' },
   } },
   deepplain: { first: [5, 9], gap: [12, 24], acts: {
+    sixgillvisit: { key: 'sixgill', n: [1, 1, 1, 1], from: 'behind', D: [2.6, 4.6], R: 1.6, RY: 0.2, y: 0, w: 0, side: 2.6, T: 24, v: 1.2, note: 'A sixgill shark cruises by' },
     rattailring: { key: 'rattail', n: [5, 6, 7, 8], from: 'ahead', D: [2.4, 3], R: 1.5, RY: 0.55, y: -0.2, w: 0.2, T: 22, v: 1, note: 'Rattails circle the lamps' },
     plainghosts: { key: 'chimaera', n: [2, 3, 3, 4], from: 'behind', D: [2.4, 3.2], R: 1.3, RY: 0.5, y: -0.1, w: 0.2, T: 20, v: 1.2, note: 'Chimaeras glide through the lamps' },
     plaingiant: { key: 'sleeperShark', n: [1, 1, 1, 1], from: 'behind', D: [3, 4.4], R: 1.6, RY: 0.2, y: -0.2, w: 0, side: 2.8, T: 24, v: 0.9, note: 'A sleeper shark cruises past' },
@@ -59,6 +65,7 @@ const VISITS = {
   abyss: { first: [6, 10], gap: [14, 28], acts: {
     lanternstream: { key: 'lanternfish', n: [14, 18, 22, 26], from: 'behind', D: [1.2, 2], R: 0.7, RY: 0.45, y: 0.05, w: 0.45, T: 16, v: 1.4, zoom: 1.6, note: 'Lanternfish stream past' },
     squidflight: { key: 'glowSquid', n: [5, 7, 8, 10], from: 'behind', D: [1.9, 3], R: 1.1, RY: 0.65, y: 0.15, w: 0.5, T: 18, v: 1.8, zoom: 1.45, note: 'Glowing squid stream past' },
+    gulpervisit: { key: 'gulperEel', n: [1, 1, 2, 2], from: 'ahead', D: [1.7, 2], R: 0.6, RY: 0.35, y: 0, w: 0.22, T: 24, v: 0.8, zoom: 1.4, note: 'A gulper eel in the lights' },
     anglerlights: { key: 'anglerfish', n: [2, 3, 3, 4], from: 'ahead', D: [1.8, 2], R: 0.8, RY: 0.45, y: 0, w: 0.2, T: 22, v: 0.8, zoom: 1.35, note: 'Anglerfish with their lures lit' },
   } },
   cave: { first: [5, 9], gap: [14, 26], acts: {
@@ -69,6 +76,7 @@ const VISITS = {
   champagne: { first: [5, 9], gap: [16, 30], day: true, acts: {
     bubbleturtles: { key: 'hawksbill', n: [1, 2, 2, 2], from: 'side', D: [1.8, 2.3], R: 1.2, RY: 0.4, y: 0.1, w: 0, side: 2.1, T: 22, v: 1, note: 'Hawksbills among the bubbles' },
     trevallyrush: { key: 'bluefinTrevally', n: [6, 7, 9, 10], from: 'behind', D: [3, 6], R: 1.9, RY: 0.8, y: 0.3, w: 0.5, T: 15, v: 3, note: 'Bluefin trevally race through' },
+    mimicbubbles: { mimic: true, note: 'A mimic octopus: flatfish, lionfish, sea snake' },
     cuttleparade: { key: 'cuttlefish', n: [3, 4, 5, 5], from: 'ahead', D: [1.8, 2.2], R: 1.0, RY: 0.35, y: 0, w: 0.14, T: 22, v: 0.8, note: 'Cuttlefish on parade' },
   } },
   lostcity: { first: [5, 9], gap: [12, 24], acts: {
@@ -76,7 +84,17 @@ const VISITS = {
     towereels: { key: 'cutthroatEel', n: [4, 5, 6, 7], from: 'behind', D: [1.9, 2.7], R: 1.0, RY: 0.5, y: 0, w: 0.3, T: 20, v: 1.2, zoom: 1.35, note: 'Eels winding between the towers' },
     towersquid: { key: 'glowSquid', n: [5, 6, 8, 9], from: 'behind', D: [2, 3.2], R: 1.2, RY: 0.7, y: 0.2, w: 0.5, T: 17, v: 1.9, zoom: 1.4, note: 'Squid flash past the towers' },
   } },
+  sandflat: { first: [5, 9], gap: [20, 36], day: true, acts: {
+    mimic: { mimic: true, note: 'A mimic octopus: flatfish, lionfish, sea snake' },
+    sandrays: { key: 'eagleRay', room: 1, n: [3, 3, 4, 5], from: 'behind', D: [4.6, 8], R: 2.6, RY: 0.5, y: 0.3, w: 0, T: 16, v: 2, note: 'Eagle rays in formation' },
+    sandturtle: { key: 'greenTurtle', n: [1, 1, 2, 2], from: 'side', D: [1.9, 2.4], R: 1.4, RY: 0.4, y: -0.1, w: 0, side: 2.3, T: 22, v: 1, note: 'A green turtle over the sand' },
+  } },
+  pelagic: { first: [8, 14], gap: [26, 46], day: true, acts: {
+    leathervisit: { key: 'leatherback', n: [1, 1, 1, 1], from: 'side', D: [2.6, 3.2], R: 1.5, RY: 0.4, y: 0, w: 0, side: 3, T: 24, v: 1.2, note: 'A leatherback turtle alongside' },
+    makopass: { key: 'mako', n: [1, 1, 2, 2], from: 'behind', D: [3.4, 6.5], R: 1.8, RY: 0.3, y: 0, w: 0, side: 2.6, T: 17, v: 3, note: 'Mako sharks fly past' },
+  } },
   mangrove: { first: [6, 10], gap: [22, 40], acts: {
+    sawvisit: { key: 'sawfish', n: [1, 1, 1, 1], from: 'behind', D: [2.8, 4.4], R: 1.5, RY: 0.15, y: -0.3, w: 0, side: 2.8, T: 22, v: 1.1, note: 'A sawfish glides by' },
     puppack: { key: 'lemonShark', n: [4, 5, 6, 7], from: 'behind', D: [2.4, 3.8], R: 1.6, RY: 0.35, y: 0, w: 0.4, T: 20, v: 1.4, note: 'Lemon shark pups on patrol' },
     tarponflash: { key: 'tarpon', n: [3, 4, 5, 6], from: 'behind', D: [3.6, 6.5], R: 1.8, RY: 0.35, y: 0.1, w: 0.35, T: 16, v: 2.6, note: 'Tarpon flash through' },
   } },
@@ -99,7 +117,7 @@ class Visit extends Stage {
   constructor(dir, zone) {
     const V = VISITS[zone], kinds = Object.keys(V.acts);
     super(dir, { zone, kinds, bag: kinds, first: V.first, gap: V.gap, day: V.day });
-    for (const k of kinds) this[k] = (c) => this.visit(c, V.acts[k]);
+    for (const k of kinds) this[k] = V.acts[k].mimic ? (c) => this._mimic(c, V.acts[k]) : (c) => this.visit(c, V.acts[k]);
   }
 
   visit(c, o) {
@@ -131,6 +149,50 @@ class Visit extends Stage {
     }
     this.cam.pmax = 0.55; note(dir.sys, o.note);
     return { actors, o, dir: dir.rng() < 0.5 ? 1 : -1, in: 0, zoom: o.zoom || 1.12, tick: this._go.bind(this) };
+  }
+
+  // The mimic octopus on the sand just ahead of the lens: it glides off as a flatfish, lifts off as a lionfish, and lies
+  // in a burrow as a sea snake, with a moment as itself between them. The craft slows to a crawl for it.
+  _mimic(c, o) {
+    const dir = this.dir, sys = dir.sys, sh = sys.shape;
+    if (!sys.cache.has(dir.species('mimicOctopus'), 0)) { sys.wantLod(dir.species('mimicOctopus'), 0); return null; }
+    if (!this.fit('mimicOctopus', 1, 1)) return null;
+    const reg = sys.env && sys.env.obstacles; let at = null;
+    for (let k = 0; k < 14 && !at; k++) { // smooth ground, clear of rock along the whole way it will take
+      const s = c.s + 15 + 0.6 * k, x = sh.pathX(s) + (k % 2 ? 1 : -1) * (0.9 + 0.1 * k);
+      let ok = sh.pathY(s) - sh.floorAt(x, s) < 6;
+      for (let j = 0; j < 7 && ok; j++) {
+        const y = sh.floorAt(x, s + j) + 0.25;
+        ok = sh.floorNormal(x, s + j).y > 0.93;
+        if (ok && reg) { reg.query(x, s + j, 1.6, _q); for (const q of _q) if (Obstacles.dist(q, x, y, s + j) < (j > 1 ? 1.3 : 0.5)) ok = false; } // (it weaves as a flatfish)
+      }
+      if (ok) at = [x, s];
+    }
+    if (!at) return null;
+    const [x, s] = at, e = this.group('mimicOctopus', c, x, sh.floorAt(x, s) + 0.1, s, 1, { kind: 'octo', route: 'hold', zone: 'floor', orbit: null, spread: 0.2, interest: 1.4 });
+    if (!e) return null;
+    e.MIM = new Float64Array([0, x, 0, -s, Math.atan2(c.fx, c.fz) + 0.9]);
+    this.cam.pmax = 0.8; this.cam.brake = true; this.cam.alt = -2; this.cam.low = 1; this.cam.pmin = -0.85; note(sys, o.note);
+    return { e, q: 0, sd: x > sh.pathX(s) ? -1 : 1, yaw: e.MIM[4], zoom: 1.9, tick: this._mimicGo.bind(this), end: () => { e.MIM = null; } };
+  }
+  _mimicGo(A, c, dt) {
+    const e = A.e, M = e.MIM, sh = this.dir.sys.shape, far = (M[1] - c.x) * c.fx + (M[3] - c.z) * c.fz;
+    if (e.done || A.q > 34 || far < -0.3) return false;
+    if (far < 6) A.q += dt; // (its act begins when the craft is near)
+    const t = A.q;
+    e.unseen = 0;
+    // [disguise, from, to]: about a second and a half in and out of each
+    const part = (a, b) => Math.min(smooth((t - a) / 1.6), smooth((b - t) / 1.4));
+    const flat = part(4, 14), lion = part(15, 22.5), snake = part(24.5, 32.5), w = Math.max(flat, lion, snake);
+    M[0] = w > 0.004 ? 2 * (flat === w ? 1 : lion === w ? 2 : 3) + 0.998 * w : 0;
+    const v = Math.max(0.3 * flat + 0.2 * lion, far < 3.3 ? c.speed * (1 - snake) : 0), s = -M[3] + v * dt, along = Math.atan2(sh.pathX(s + 1) - sh.pathX(s - 1), -2);
+    const w1 = flat * 0.62 * A.sd * Math.cos((t - 4) * 0.7), dx = sh.pathX(s) - sh.pathX(s - v * dt) + w1 * dt; // it glides to and fro across the view
+    M[1] += dx; M[3] = -s;
+    A.yaw += wrap((flat > 0.05 ? Math.atan2(dx, -v * dt) : lion > 0 ? along + 2.2 : along + 0.5) - A.yaw) * Math.min(1, dt * 1.6); M[4] = A.yaw;
+    M[2] = e.SZ[0] * (0.06 * flat * (1 + Math.sin(t * 2.2)) + 0.75 * lion - 0.2 * snake);
+    if (t > 4 && !A.marked) { A.marked = true; this.mark(); }
+    this.gaze(M[1], sh.floorAt(M[1], s) + M[2] - 0.05, M[3], dt, 0.95 * smooth(A.t / 2) * smooth((34 - t) / 2.5), clamp((far - 3.8) / 5, 0.02, 0.85), 2);
+    return true;
   }
 
   _go(A, c, dt) {

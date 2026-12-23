@@ -14,6 +14,7 @@ TEX = {
     'chest': dict(file='ph/treasure_chest/treasure_chest.gltf', tris=[2600, 1000, 320, 90]),
     'cask': dict(file='ph/wine_barrel_01/wine_barrel_01.gltf', tris=[1400, 600, 240, 80]),
     'anchor': dict(file='mint/glb/ship-anchor.glb', tris=[2600, 1000, 400, 120]),
+    # (baked, but not used: the deep plain has its own whale fall)
     'whalebones': dict(file='mint/glb/whale-skeleton.glb', tris=[9000, 3600, 1300, 380], px=1024, ao=.08, cage=.006),
     'clam': dict(file='mint/glb/giant-clam.glb', tris=[2600, 1000, 340, 100]),
     'tube': dict(file='mint/glb/tube-sponge.glb', tris=[2600, 1000, 340, 100]),
