@@ -11,7 +11,7 @@ export default function pack(kit) {
         [0, 0.05, 0.068, 0.075, 0.08, 0.1, 0.145, 0.165, 0.15, 0.1, 0.05, 0.025, 0],
         [0, 0.045, 0.055, 0.06, 0.075, 0.1, 0.145, 0.165, 0.145, 0.09, 0.045, 0.025, 0],
         [0, 0.055, 0.07, 0.072, 0.082, 0.11, 0.155, 0.175, 0.155, 0.1, 0.05, 0.03, 0]),
-      extra: { teeth: { t: 0.035, n: 2, len: 0.2, r: 0.012 } }, face: { whisk: { n: 9, t: 0.02, v: -0.1, len: 0.05 } },
+      extra: { tusks: { t: 0.035, len: 0.2, r: 0.011 } }, face: { whisk: { n: 9, t: 0.02, v: -0.1, len: 0.05 } },
       col: C(0x8a6248, 0xa87c60, 0x5c3c2c, 0x7a5642, 0, 0xf2ead8), pat: [6, 6, 0.6], pat2: [0, 1, 0], sheen: 0.1, rough: 0.7,
       mot: { amp: 0.05, beat: 0.7 }, beh: { ...POD, n: [2, 4], speed: [0.9, 1.6], zone: 'mid', dist: [8, 22] }, size: [2.8, 3.5], hl: true, interest: 0.95, hemi: 'N',
     }),
@@ -81,7 +81,7 @@ export default function pack(kit) {
       fins: { dorsal: [{ t0: 0.2, t1: 0.3, h: 0.17, shape: 'sail', sweep: 0.3 }, { t0: 0.38, t1: 0.7, h: 0.14, shape: 'round', sweep: 0.4 }], anal: [{ t0: 0.46, t1: 0.7, h: 0.09, shape: 'round' }],
         pect: { t: 0.26, h: 0.13, shape: 'round', dip: 0.2, sweep: 0.9 }, pelv: { t: 0.2, span: 0.05, a: -1.0, h: 0.2, dip: 0.6, sweep: 0.9, shape: 'paddle' }, caudal: { shape: 'rounded', size: 0.22 } },
       col: C(0x1a5ae0, 0x28b0a8, 0xff6a14, 0xf07a18, 0x1450d8, 0xff3a10), pat: [31, 13, 0.52], pat2: [28, -0.55, 0], cs: [-0.7, 0.2], eye: { t: 0.12, v: 0.75, r: 0.034 }, iris: 1, finEdge: 0.9, sheen: 0.12, rough: 0.5,
-      mot: { amp: 0.02, beat: 1.2, idle: 0.6 }, beh: { ...HOVER, n: [2, 4], alt: [0.04, 0.2], spread: 1.6, speed: [0.04, 0.12] }, size: [0.07, 0.1], interest: 0.8,
+      mot: { amp: 0.02, beat: 1.2, idle: 0.6 }, beh: { ...HOVER, n: [2, 4], alt: [0.04, 0.2], low: 0.06, spread: 1.6, speed: [0.04, 0.12] }, size: [0.07, 0.1], interest: 0.8,
     }),
     ribbonEel: merge(EEL, {
       body: { depth: 0.024, width: 0.5, tm: 0.1, nose: 0.6, ped: 0.4, segL: 2 },
@@ -126,7 +126,7 @@ export default function pack(kit) {
     mimicOctopus: merge(S.octopus, { col: C(0x5a3420, 0x8a5c40, 0xf4ecdc, 0x4c2a1a), pat: [1, 9, 0.52], pat2: [0, 1, 0], size: [0.5, 0.7], interest: 0.95, beh: { n: [1, 1], spread: 4 } }),
     flamboyantCuttle: merge(S.giantCuttle, {
       col: C(0x5a1e3c, 0xf2e8e0, 0xffd21e, 0x7a2850, 0xf8f0e0, 0xe0307a), pat: [14, 5, 0.45], pat2: [35, 9, 0.35], cs: [-0.3, 0.2], finEdge: 0.9,
-      squid: { armLen: 0.2, armR: 0.034 }, beh: { kind: 'hover', n: [1, 2], speed: [0.02, 0.06], zone: 'floor', alt: [0.03, 0.09], spread: 2 }, size: [0.08, 0.13], interest: 0.9,
+      squid: { armLen: 0.2, armR: 0.034 }, beh: { kind: 'hover', n: [1, 2], speed: [0.02, 0.06], zone: 'floor', alt: [0.03, 0.09], low: 0.04, spread: 2 }, size: [0.08, 0.13], interest: 0.9,
     }),
     // ---- crabs and others ----
     horseshoeCrab: {

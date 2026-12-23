@@ -419,7 +419,7 @@ export class Encounter {
     if (beh.skim) this.surfY = -0.1; // crocodiles cruise with the back just under the surface
     // highest point any part of the body may reach (crocodile backs and porpoising mammals break the surface)
     this.topCap = beh.skim ? 0.3 : this.kind === 'otter' ? 0.25 : (beh.zone === 'surface' || beh.zone === 'ceiling') && (mot.mode === 1 || mot.mode === 3) ? 0.12 : -0.03;
-    this.mFloor = sp.plan === 'jelly' ? Math.max(1, 0.25 + this.baseSize * 2.5) : 0.25 + this.baseSize * 0.35; // jellies never settle on the sand
+    this.mFloor = sp.plan === 'jelly' ? Math.max(1, 0.25 + this.baseSize * 2.5) : beh.low ?? 0.25 + this.baseSize * 0.35; // (beh.low: small animals of the bottom) jellies never settle on the sand
     // extra terrain margin: a pulsing bell's rim is only coarsely covered by the support points; a siphonophore's stem
     // undulates by ~mot.amp of its length in the shader
     this.tPad = sp.plan === 'jelly' ? JELLY_PAD : sp.plan === 'siphon' ? sp.mot.amp * 1.3 * this.baseSize : 0;
@@ -645,9 +645,9 @@ export class Encounter {
       for (let i = 0; i < n; i++) {
         const x = x0 + (rng() - 0.5) * spread, z = z0 + (rng() - 0.5) * spread * 1.6;
         const s = -(z + this.anchorZ), fl = sh.floorAt(x, s), ce = Math.min(sh.ceilingAt(x, s), 0);
-        const lo = fl + this.mFloor, hi = Math.min(ce - this.mCeil, this.surfY);
+        const lo = fl + this.mFloor, hi = this._driftTop(ce);
         if (beh.alt) { if (!this.ALT) this.ALT = new Float32Array(n); this.ALT[i] = beh.alt[0] + (beh.alt[1] - beh.alt[0]) * rng(); }
-        const yt = beh.alt ? fl + this.ALT[i] : sh.pathY(s) + (plan.h0 ?? 0) + (rng() - 0.5) * spread * 0.6;
+        const yt = this.zone === 'surface' ? hi : beh.alt ? fl + this.ALT[i] : sh.pathY(s) + (plan.h0 ?? 0) + (rng() - 0.5) * spread * 0.6;
         const y = hi > lo ? clamp(yt, lo, hi) : (lo + hi) / 2;
         P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
         if (P[i * 3 + 1] < lo) P[i * 3 + 1] = lo;
@@ -2517,6 +2517,8 @@ export class Encounter {
     this._writeAll(dt);
   }
 
+  // the highest a drifter may be under a ceiling at `ce` (0: open water, where a man o' war lies on the surface itself)
+  _driftTop(ce) { return this.sp.beh.skim && ce > -0.01 ? this.surfY : Math.min(ce - this.mCeil, this.surfY); }
   _drift(dt, c) {
     const { n, P, F, FLO, CEI } = this;
     const sh = this.sys.shape, az = this.anchorZ;
@@ -2526,7 +2528,7 @@ export class Encounter {
     for (let j = 0, K = Math.max(2, Math.ceil(n / 30)); j < K; j++) {
       const i = this.rr = (this.rr + 1) % n;
       const x = P[i * 3], s = -(P[i * 3 + 2] + az);
-      FLO[i] = sh.floorAt(x, s) + this.mFloor; CEI[i] = Math.min(Math.min(sh.ceilingAt(x, s), 0) - this.mCeil, this.surfY);
+      FLO[i] = sh.floorAt(x, s) + this.mFloor; CEI[i] = this._driftTop(Math.min(sh.ceilingAt(x, s), 0));
     }
     for (let i = 0; i < n; i++) {
       const i3 = i * 3;
@@ -2548,7 +2550,7 @@ export class Encounter {
       const l = h3(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l;
       F[i3] = hx; F[i3 + 1] = hy; F[i3 + 2] = hz;
       let nx = P[i3] + (hx * thrust + this.curX) * dt, ny = P[i3 + 1] + hy * thrust * dt, nz = P[i3 + 2] + (hz * thrust + this.curZ) * dt;
-      if (CEI[i] > FLO[i]) ny = clamp(ny, FLO[i] - 0.5, CEI[i] + 0.3);
+      if (CEI[i] > FLO[i]) ny = this.zone === 'surface' ? CEI[i] : clamp(ny, FLO[i] - 0.5, CEI[i] + 0.3); // (a man o' war floats)
       // camera bubble (jellies drift slowly, so push them gently aside; the lake's small golden jellies may come close)
       // --- blackwater --- (beh.near: small drifters of the lamp-lit open water may pass this close to the lens, m)
       const nr = this.sp.beh.near, sf = nr ? 0.6 : 2;
@@ -3540,11 +3542,11 @@ export class Encounter {
       }
     } else if (k === 'drift') { // bells pulse and drift with the current, inside the water column (refreshed slowly)
       const sh = this.sys.shape, az = this.anchorZ, j = this.rr = (this.rr + 1) % n, xj = P[j * 3], sj = -(P[j * 3 + 2] + az);
-      this.FLO[j] = sh.floorAt(xj, sj) + this.mFloor; this.CEI[j] = Math.min(Math.min(sh.ceilingAt(xj, sj), 0) - this.mCeil, this.surfY);
+      this.FLO[j] = sh.floorAt(xj, sj) + this.mFloor; this.CEI[j] = this._driftTop(Math.min(sh.ceilingAt(xj, sj), 0));
       for (let i = 0; i < n; i++) {
         const i3 = i * 3, ph = this.PH[i], pulse = Math.max(0, Math.sin(ph)), th = this.speed * (0.25 + 2.2 * pulse * pulse) * 0.5;
         let y = P[i3 + 1] + F[i3 + 1] * th * dt;
-        if (this.CEI[i] > this.FLO[i]) y = clamp(y, this.FLO[i], this.CEI[i]);
+        if (this.CEI[i] > this.FLO[i]) y = this.zone === 'surface' ? this.CEI[i] : clamp(y, this.FLO[i], this.CEI[i]);
         P[i3] += (F[i3] * th + this.curX) * dt; P[i3 + 1] = y; P[i3 + 2] += (F[i3 + 2] * th + this.curZ) * dt;
         let p2 = ph + TAU * m.idle * (0.8 + 0.4 * RP[i * 4 + 1]) * dt; if (p2 > PH_WRAP) p2 -= PH_WRAP; this.PH[i] = p2;
         this.AMP[i] = 1;

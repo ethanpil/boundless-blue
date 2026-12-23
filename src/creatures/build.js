@@ -577,6 +577,10 @@ function extras(gb, sp, prof, det) {
     for (let i = 0; i <= nr; i++) { const f = i / nr; pts.push([x0 * (1 - f * 0.3), y0 + (X.bill.rise ?? 0) * f * f, 0.5 - 0.02 + L * f]); rad.push(i === nr ? 0 : r * (X.bill.blunt ? 1 - 0.45 * f : sp ? 1 - 0.75 * f : Math.pow(1 - f, 0.8))); }
     tube(gb, pts, rad, sp ? 5 : sides, () => [X.bill.part ?? PART.TOOTH, 0, 0, 0], 1, sp ? -0.55 : 0);
   }
+  if (X.tusks) { // a walrus's pair, down from the muzzle
+    const T = X.tusks; prof(T.t, o);
+    for (const s of [1, -1]) { const x = s * o.wid * 0.5, y = o.yc - o.bot * 0.3, z = 0.5 - T.t; tube(gb, [[x, y, z], [x * 1.1, y - T.len * 0.5, z + 0.012], [x * 1.15, y - T.len, z]], [T.r, T.r * 0.8, 0], 5, () => [PART.TOOTH, 0, 0, 0]); }
+  }
   if (X.fringe) { // a wobbegong's beard: branched skin flaps all round the edge of the head
     const F = X.fringe, rng = mulberry32(53), n = det.nL > 20 ? F.n : Math.ceil(F.n * 0.5);
     for (let i = 0; i < n; i++) {
