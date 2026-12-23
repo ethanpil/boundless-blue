@@ -54,16 +54,25 @@ export class Models {
     const t = sys.env.tier;
     this.cap = CAP[t] || 40; this.px = t === 'low' ? [512, 512] : t === 'medium' ? [1024, 512] : [1024, 1024];
     this.clock = 0;
+    // the two programs are compiled with the scene behind the title card (main.js precompile), not in the frame that
+    // first shows a model: an instanced mesh that is never drawn carries their materials
+    const flat = [0, 1].map(() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; });
+    this.warm = this.on ? [false, true].map((own) => {
+      const g = new THREE.BufferGeometry(), m = new THREE.InstancedMesh(g, make(flat, own), 1);
+      for (const [k, n] of [['position', 3], ['normal', 3], ['aG', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+      m.visible = false; m.frustumCulled = false; sys.world.add(m);
+      return m;
+    }) : [];
   }
   rec(name) {
     let r = this.recs.get(name);
-    if (!r) { r = { name, state: 0, lods: null, meta: null, tex: null, mats: {}, refs: 0, used: 0, done: null, tries: 0 }; this.recs.set(name, r); this.list.push(r); }
+    if (!r) { r = { name, state: 0, lods: null, meta: null, tex: null, mats: {}, refs: 0, used: 0, done: null, tries: 0, again: 0 }; this.recs.set(name, r); this.list.push(r); }
     return r;
   }
-  // 0 not asked for, 1 on its way, 2 ready, 3 failed
+  // state: 0 not here (asked for again after `again`, when a load has failed), 1 on its way, 2 ready
   want(name, first = false) {
     const r = this.rec(name);
-    if (r.state !== 0 || !this.on) return r;
+    if (r.state !== 0 || !this.on || performance.now() < r.again) return r;
     r.state = 1; r.done = new Promise((ok) => { r.ok = ok; });
     if (first) this.queue.unshift(r); else this.queue.push(r);
     this._pump();
@@ -72,13 +81,14 @@ export class Models {
   _pump() {
     while (this.running < 4 && this.queue.length) {
       const r = this.queue.shift(); this.running++;
-      this._load(r).catch(() => { r.state = ++r.tries < 2 ? 0 : 3; r.ok(false); }).finally(() => { this.running--; this._pump(); });
+      this._load(r).catch(() => { r.state = 0; r.again = performance.now() + Math.min(300, 5 * 3 ** r.tries++) * 1000; r.ok(false); }).finally(() => { this.running--; this._pump(); });
     }
   }
   async _load(r) {
     const get = async (u) => { const a = await fetch(DIR + u + '?v=' + (VER[r.name] || 0)); if (!a.ok) throw new Error(u + ' ' + a.status); return a; };
     const pic = async (px, s) => createImageBitmap(await (await get(`${px}/${r.name}-${s}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const [bin, c, n] = await Promise.all([r.lods ? null : get(r.name + '.bin').then((a) => a.arrayBuffer()).then(gunzip), pic(this.px[0], 'c'), pic(this.px[1], 'n')]);
+    r.tries = 0;
     if (bin) { const d = decode(bin); r.lods = d.lods; r.meta = d.meta; }
     r.tex = [c, n].map((im, i) => {
       const t = new THREE.Texture(im);

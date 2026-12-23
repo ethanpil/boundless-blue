@@ -880,7 +880,7 @@ async function jumpInPlace(key, onProgress, at, seek = null, back = null, half =
     jumpDist += s - newS;            // the deck's trip distance carries on from where the jump left
     s = newS; lastSegId = -1; captionTimer = 0;
     placeCamera(0, simTime, C);
-    const models = creatures.zoneModels(seq.segs[seq.segAt(s)].key);
+    const models = creatures.zoneModels(seq.segs[seq.segAt(s)].key, 6000);
     await terrain.primeAsync(s, onProgress, paint, reach());
     await within(models, 3500);
     await within(precompile(world), 4000); // the cover stays up until the new zone's shaders are ready
@@ -953,7 +953,7 @@ async function boot() {
     blendParams(s);
     placeCamera(0, 0, C);
   });
-  const zoneModels = creatures.zoneModels(seq.segs[seq.segAt(s)].key);
+  const zoneModels = creatures.zoneModels(seq.segs[seq.segAt(s)].key, 12000);
   bootProgress(0.62, 'descending'); await paint();
   await terrain.primeAsync(s, (f) => bootProgress(0.62 + 0.26 * f), paint, reach());
   // shader compiles report no progress: the bar eases most of the way meanwhile

@@ -404,12 +404,13 @@ export class Creatures {
   }
 
   // The models of a zone's animals (boot, zone jumps): resolves when they are ready to draw, or failed
-  zoneModels(zone) {
+  // (or `ms` have gone by: what is still missing then arrives while diving, one picture a frame)
+  zoneModels(zone, ms) {
     const p = this.models.zone(this.director.zoneKeys(zone), true);
     let on = true;
     const go = () => { if (on) { this.models.tick(true); setTimeout(go, 30); } }; // (no frames are drawn meanwhile)
     go();
-    return p.finally(() => { on = false; });
+    return Promise.race([p, new Promise((r) => setTimeout(r, ms))]).finally(() => { on = false; });
   }
   update(dt, time, cam) {
     this.models.tick();

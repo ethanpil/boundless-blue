@@ -2,6 +2,6 @@
 export const VER = {
   "greatwhite": '45eaf4f2',
   "greenturtle": 'f1b40f4f',
-  "humpback": '555879a4',
+  "humpback": '1e3ee497',
   "manta": '5a9fda06',
 };

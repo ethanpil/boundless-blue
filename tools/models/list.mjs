@@ -6,5 +6,5 @@ export const LIST = {
   greatwhite: { src: 'great-white-shark', type: 'fish' },
   greenturtle: { src: 'green-sea-turtle', type: 'turtle', flip: [{ x: 0.25, z: [-0.1, 0.6] }] },
   manta: { src: 'giant-manta-ray', type: 'ray', span: 2.2, box: [-0.44, 0.56] },
-  humpback: { src: 'humpback-whale', type: 'whale', box: [-0.476, 0.5], straightY: 3, flip: [{ x: 0.1, z: [0, 0.35] }] },
+  humpback: { src: 'humpback-whale', type: 'whale', box: [-0.476, 0.5], straightY: 3, flip: [{ x: 0.1, z: [-0.16, 0.35] }] },
 };

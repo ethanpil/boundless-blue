@@ -275,7 +275,7 @@ export class Encounter {
     const base = { d: jitter(c.d, vr, morph), b: jitter(c.b, vr, 0.8), p: jitter(c.p, vr, morph * 0.7), f: jitter(c.f, vr, morph), p2: jitter(c.p2 || 0, vr, 0.8), a: jitter(c.a || 0, vr, 0.7) };
     // colour morphs (species.js MORPHS, where real: sexes and phases, light and dark forms): each member draws one on a
     // stream of its own, so the members' other draws (sizes, phases) are as without morphs
-    const morphs = MORPHS[sp.key];
+    const morphs = sp.model && !sp.modelOwn ? null : MORPHS[sp.key]; // (a painted skin has one look: its dorsal colour is a tint)
     const mStr = morphs ? mulberry32((plan.seed ^ 0x2c1b3c6d) >>> 0) : null;
     const mBase = morphs ? morphs.map((m) => {
       const k = m.col || {}, o = { ...base };
