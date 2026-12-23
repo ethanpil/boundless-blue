@@ -995,14 +995,14 @@ export function staged(layout, nBuild = 96) { // ~3x the stages a reef chunk nee
 // Assemble populator output from batches / meshes
 // Per-mesh LOD (same distances as the core's per-chunk LOD): each 'near' / 'mid' slice sits in a
 // THREE.LOD at its bounding-sphere centre, so a slice is hidden by its own distance, not its chunk's.
-// Low tier only: merged slices of small items (each under FAR_ITEM m) also stop at `far`. There the water lets
+// Low and medium (further out): merged slices of small items (each under FAR_ITEM m) also stop at `far`. There the water lets
 // through under ~5% of their contrast and the composite has softened them; set pieces, big rocks and the terrain
 // keep the full fog distance. Visibility only: obstacles, labels and POIs stay registered.
-const LOD_DIST = { high: { near: 70, mid: 150 }, low: { near: 45, mid: 100, far: 150 } };
+const LOD_DIST = { high: { near: 70, mid: 150 }, medium: { near: 58, mid: 120, far: 170 }, low: { near: 45, mid: 100, far: 150 } };
 const FAR_ITEM = 3.5;
 export function lodDistance(m, tier) {
   if (!tier) return 0;
-  const D = LOD_DIST[tier === 'low' ? 'low' : 'high'];
+  const D = LOD_DIST[tier === 'low' || tier === 'medium' ? tier : 'high'];
   if (m.userData.lod) return D[m.userData.lod] || 0;
   return D.far && m.userData.itemR > 0 && m.userData.itemR < FAR_ITEM ? D.far : 0;
 }

@@ -106,22 +106,39 @@ varying vec2 vFx;
 float pCaK = 1.0;
 vec3 pSfG = vec3(0.0);   // height gradient of the scanned surface (pSurf)
 #define UW_CA_K pCaK
-vec3 pTriW(vec3 n) { vec3 w = n * n; w *= w; return w / (w.x + w.y + w.z + 1e-5); }
+vec3 pTriW(vec3 n) { vec3 w = n * n; w *= w; w = max(w - 0.12 * max(w.x, max(w.y, w.z)), 0.0); return w / (w.x + w.y + w.z + 1e-5); }
+// Only the planes that carry weight are read (pTriW drops the others), with the gradients taken once per pixel (pGx,
+// pGy: set first thing in COLOR_COMMON), so the reads may sit inside branches. fw0..fw1: the pixel footprint over which
+// the layer eases to its mean, 0.5; past it nothing is read. With the caustics below this took a quarter off the reef's frame on medium.
+vec3 pGx = vec3(0.0), pGy = vec3(0.0);
 vec4 pTri(vec3 p, vec3 w, float P) {
-  return texture2D(uNoiseTex, p.yz / P) * w.x + texture2D(uNoiseTex, p.xz / P) * w.y + texture2D(uNoiseTex, p.xy / P) * w.z;
+  float iP = 1.0 / P; vec4 c = vec4(0.0);
+  if (w.x > 0.0) c += textureGrad(uNoiseTex, p.yz * iP, pGx.yz * iP, pGy.yz * iP) * w.x;
+  if (w.y > 0.0) c += textureGrad(uNoiseTex, p.xz * iP, pGx.xz * iP, pGy.xz * iP) * w.y;
+  if (w.z > 0.0) c += textureGrad(uNoiseTex, p.xy * iP, pGx.xy * iP, pGy.xy * iP) * w.z;
+  return c;
+}
+vec4 pTriF(vec3 p, vec3 w, float P, float fw, float fw0, float fw1) {
+  return fw < fw1 ? mix(vec4(0.5), pTri(p, w, P), 1.0 - smoothstep(fw0, fw1, fw)) : vec4(0.5);
 }
 // The same at an explicit mip level. Magnified, the 256 px noise shows its texels (a contour or a bump built on it
 // came out blocky: the brain-coral maze looked printed on with a dot-matrix printer), so relief fields read a
 // blurred level instead: lod 3 of a 4 m tile has smooth features from about 12 cm up. The caller passes
 // max(wanted level, the level the pixel footprint asks for), so distant surfaces still minify cleanly.
 vec4 pTriL(vec3 p, vec3 w, float P, float lod) {
-  return textureLod(uNoiseTex, p.yz / P, lod) * w.x + textureLod(uNoiseTex, p.xz / P, lod) * w.y + textureLod(uNoiseTex, p.xy / P, lod) * w.z;
+  vec4 c = vec4(0.0);
+  if (w.x > 0.0) c += textureLod(uNoiseTex, p.yz / P, lod) * w.x;
+  if (w.y > 0.0) c += textureLod(uNoiseTex, p.xz / P, lod) * w.y;
+  if (w.z > 0.0) c += textureLod(uNoiseTex, p.xy / P, lod) * w.z;
+  return c;
 }
 // Lobes: rounded knobs packed side by side with creases between them, as massive corals grow (3D cells, the eight
 // nearest). x = height 0..1, y = how close to a crease, z = the knob's own random number. n cells per metre (a whole number: cell ids wrap at 64, so
 // nothing moves at a floating-origin rebase).
-#if WQ > 0
+#if WQ > 1
 #define P_LOBE_FAR 1.0
+#elif WQ == 1
+#define P_LOBE_FAR 1.7
 #else
 #define P_LOBE_FAR 2.2   // the low tier stops them at less than half the distance: eight cells a pixel
 #endif
@@ -153,13 +170,12 @@ const COLOR_COMMON = /* glsl */`
 #include <color_fragment>
 vec3 pN = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
 vec3 pW = pTriW(pN);
-vec4 pA = pTri(vWPos, pW, 4.0);
-vec4 pB = pTri(vWPos, pW, 1.0);
+pGx = dFdx(vWPos); pGy = dFdy(vWPos);
 // Pixel footprint (m): each noise layer eases to its mean before its features (~1/32 of its period) shrink under
 // ~2 px, so thresholds (speckle, pores, cracks) and the derivative bump built on them cannot sparkle at range.
 float pFw = length(fwidth(vWPos));
-pB = mix(vec4(0.5), pB, 1.0 - smoothstep(0.01, 0.035, pFw));
-pA = mix(vec4(0.5), pA, 1.0 - smoothstep(0.04, 0.14, pFw));
+vec4 pB = pTriF(vWPos, pW, 1.0, pFw, 0.01, 0.035);
+vec4 pA = pTriF(vWPos, pW, 4.0, pFw, 0.04, 0.14);
 // relief: lumps of 12-50 cm (stretched, so the light visibly breaks up on them) and 3-12 cm grain on top
 float pH = clamp((pA.r - 0.5) * 2.5 + 0.5, 0.0, 1.0) * 1.4 + pB.g * 0.32;
 float pIce = 1.0;     // how much light the ice lets through here (mode 5)
@@ -220,7 +236,9 @@ const COLOR_STATIC = COLOR_COMMON + /* glsl */`
                            : sfTri(sp, pN, sx, sy, sP, sL);
     float sw = sfWarm;
 #if WQ >= 1
-    if (sL != SF_WOOD) { vec4 s2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), pN, sx, sy, sP * 4.0, sL); s = s * 0.8 + s2 * 0.7; sw = (sw + sfWarm) * 0.65; }
+    // (medium reads the large scale only from the range where the small one begins to blur)
+    float k2 = WQ > 1 ? 1.0 : smoothstep(0.002, 0.005, pFw / sP);
+    if (sL != SF_WOOD && k2 > 0.0) { vec4 s2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), pN, sx, sy, sP * 4.0, sL); s = s * (1.0 - 0.2 * k2) + s2 * 0.7 * k2; sw = mix(sw, (sw + sfWarm) * 0.65, k2); }
 #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * vec3(1.16, 1.0, 0.78), sN);
     diffuseColor.rgb *= sfTint(s.w, sw, sK);
@@ -317,7 +335,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   // bushy coral (corymbose Acropora, Pocillopora): a mass of rounded branch tips, raised and pale, with
   // shadowed gaps between. Once the ~6 cm tips shrink to a few pixels the pattern eases to its mean (no
   // shimmer); fract(mode) pales the tips toward white-blue.
-  vec4 pC = mix(vec4(0.5), pTri(vWPos, pW, 0.5), 1.0 - smoothstep(0.005, 0.018, pFw));
+  vec4 pC = pTriF(vWPos, pW, 0.5, pFw, 0.005, 0.018);
   float tip = smoothstep(0.46, 0.6, pC.g * 0.75 + pB.b * 0.25);
   tip = mix(tip, 0.45, smoothstep(0.02, 0.07, length(fwidth(vWPos))));
   diffuseColor.rgb *= 0.52 + 0.75 * tip;
@@ -354,7 +372,7 @@ if (pMode > 0.5 && pMode < 1.5) {
   float strata = step(0.55, fract(rk * 2.3)) * (1.0 - smoothstep(0.3, 0.9, pFw * bandF));
   float band = sin(vWPos.y * bandF + r1.r * 5.0);
   diffuseColor.rgb *= 1.0 - strata * 0.16 * band;
-  float crack = smoothstep(0.9, 0.975, pTri(vWPos + vec3(rk * 3.0), pW, 2.0).a) * (1.0 - smoothstep(0.02, 0.07, pFw));
+  float crack = pFw < 0.07 ? smoothstep(0.9, 0.975, pTri(vWPos + vec3(rk * 3.0), pW, 2.0).a) * (1.0 - smoothstep(0.02, 0.07, pFw)) : 0.0;
   diffuseColor.rgb *= 1.0 - crack * 0.6;
   float pit = 1.0 - smoothstep(0.1, 0.24, pB.a);                       // pitting (the dark specks above, as hollows)
   pH = n * 0.8 - crack * 0.7 + pB.g * 0.2 - strata * 0.3 * smoothstep(-0.2, 0.6, band) - pit * 0.35;

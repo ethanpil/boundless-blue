@@ -232,12 +232,26 @@ vec3 causticRGB(vec3 wp) {
   float lb = clamp(dB * 0.045 - 0.25, 0.0, 1.6);                // mip bias: deeper caustics are softer
   float kD = smoothstep(6.0, 28.0, dB);
   vec2 sel = vec2(3.8 - 3.8 * kD, 2.6 * kD);                      // fine -> coarse, at about the same mean
+#if WQ == 1
+  vec2 gpx = dFdx(p), gpy = dFdy(p);
+  vec4 lf = textureGrad(uNoiseTex, p * 0.0078125, gpx * 0.0078125, gpy * 0.0078125);
+#else
   vec4 lf = texture2D(uNoiseTex, p * 0.0078125);
+#endif
   vec2 w = (lf.rg - 0.5) * 1.8;
   vec2 uv = p * 0.125 + w;
   vec2 d = vec2(0.0012, 0.0);  // dispersion: about 1 cm between the red and blue images, a hint of colour on the lines
 #if WQ == 0
   vec3 c = vec3(dot(texture2D(uCaustics, uv).rg, sel));   // low: one tap, no dispersion (invisible at low res)
+#elif WQ == 1
+  // medium: the two crossed nets without the 1 cm of dispersion, two taps instead of six
+  float blur = exp2(lb), kB = smoothstep(0.38, 0.62, lf.b);
+  vec2 uv2 = mat2(0.8, 0.6, -0.6, 0.8) * p * 0.09765625 - w.yx;
+  vec2 gx = dFdx(uv) * blur, gy = dFdy(uv) * blur, hx = dFdx(uv2) * blur, hy = dFdy(uv2) * blur;
+  float c1 = 0.0;
+  if (kB < 0.999) c1 += dot(textureGrad(uCaustics, uv, gx, gy).rg, sel) * (1.0 - kB);
+  if (kB > 0.001) c1 += dot(textureGrad(uCaustics, uv2, hx, hy).rg, sel) * kB;
+  vec3 c = vec3(c1);
 #else
   float blur = exp2(lb);
   vec2 gx = dFdx(uv) * blur, gy = dFdy(uv) * blur;
@@ -342,7 +356,13 @@ const LIGHT_PATCH = /* glsl */`
   vec3 Tl = exp(-uLightSigma * dB) * sky;
   Tl *= swellFocus(vWPos.xz, dB) * cloudShade(vWPos.xz, dB);   // the swell focusing and defocusing the sun (SWELL_GLSL)
   vec3 ca = vec3(0.0);
-  if (uCausticStr > 0.001) ca = causticRGB(vWPos) * uCausticStr * smoothstep(-0.1, 0.8, wN.y) * exp(-dB * 0.035);
+  float caK = uCausticStr * smoothstep(-0.1, 0.8, wN.y) * exp(-dB * 0.035);
+  if (uCausticStr > 0.001) {
+#if WQ == 1
+    if (caK > 0.004)   // (faces turned away from the light: medium's reads carry their own gradients)
+#endif
+    ca = causticRGB(vWPos) * caK;
+  }
 #ifdef UW_CA_K
   ca *= UW_CA_K;   // the material's own micro-relief breaks the caustic net up (pits and grain shade it)
 #endif
@@ -463,7 +483,7 @@ export function makeNoiseTexture(size = 256, data = noiseTextureData(size)) {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   // sharper seabed detail at grazing angles on GPUs that can afford it (three clamps to the device maximum)
-  tex.anisotropy = [1, 4, 8, 16][WQ] || 1;
+  tex.anisotropy = [1, 2, 8, 16][WQ] || 1;
   tex.needsUpdate = true;
   return tex;
 }

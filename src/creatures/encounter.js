@@ -2979,13 +2979,13 @@ export class Encounter {
     const ts = this.sys.tierScale, L = this.baseSize, cur = this.lod;
     let want, d = this.dist, twin0 = 0;
     {
-      const low = ts < 0.7, hi = ts >= 1 ? (ts > 1.05 ? 1.9 : 1.5) : 1, fish = hasSpeck(sp), K = LOAD.cr;
-      const t0 = K * (low ? Math.min(48, L * ((sp.det ?? 1) >= 2 ? 6 : 10)) : clamp(L * 40 * hi, 9, 48)), t1 = low && fish && levelOf(sp, -2) < levelOf(sp, -1) ? L * 24 : 1e9;
+      const low = ts < 0.7, mid = !low && ts < 1, hi = ts >= 1 ? (ts > 1.05 ? 1.9 : 1.5) : 1, fish = hasSpeck(sp), K = LOAD.cr;
+      const t0 = K * (low ? Math.min(48, L * ((sp.det ?? 1) >= 2 ? 6 : 10)) : mid ? clamp(L * 20, 3, 48) : clamp(L * 40 * hi, 9, 48)), t1 = (low || mid) && fish && levelOf(sp, -2) < levelOf(sp, -1) ? K * L * (low ? 24 : 40) : 1e9;
       // low tier, groups (hammerhead schools spread over 50 m, bait balls and jelly swarms around the camera): the few
       // members in view that want level 0 are drawn at level 0 by the twin mesh, and the rest of the group takes its
       // level from its nearest other member in view (the group's nearest point kept 300 sardines at level 0)
-      if (low && this.n >= 3) { twin0 = t0; this._nearTick(c, t0); d = this.lodD; }
-      const t2 = fish ? K * L * (low ? 48 : 80 * hi) : 1e9, t3 = fish && hasCard(sp) ? K * L * (low ? CARD_LOW : CARD_MED * hi) : 1e9;
+      if ((low || mid) && this.n >= 3) { twin0 = t0; this._nearTick(c, t0); d = this.lodD; }
+      const t2 = fish ? K * L * (low ? 48 : mid ? 64 : 80 * hi) : 1e9, t3 = fish && hasCard(sp) ? K * L * (low ? CARD_LOW : CARD_MED * hi) : 1e9;
       const lv = d > t3 ? -4 : d > t2 ? -3 : d > t1 ? -2 : d > t0 ? -1 : 0;
       want = lv <= cur ? lv : d < (cur === -4 ? t3 * 0.85 : cur === -3 ? t2 * 0.85 : cur === -2 ? t1 * 0.85 : t0 * 0.85) ? lv : cur;
     }
@@ -3016,7 +3016,7 @@ export class Encounter {
     const NMAX = t0 ? 32 : 12, sys = this.sys; // (a hammerhead school around the camera has 15-25 members within t0)
     // low tier, singles and pairs: no LOD +1 twin for detail-2 species (their own near level is already level 3, ~2.3k
     // triangles), and only agents in the frustum that look big (longer than ~1/8 of their distance) get one
-    const low = sys.tierScale < 0.7;
+    const low = sys.tierScale < 0.7 || t0 > 0;   // (medium's groups work the same way)
     this.lodD = this.dist;
     const ok = this.visible && d0ok(this) && (t0 ? this.dist < t0 : this.dist < 11 && !(low && (this.sp.det ?? 1) >= 2));
     // (no twin: a spread-out group still takes its level from its nearest member in view, not its bounding sphere)

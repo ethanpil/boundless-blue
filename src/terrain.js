@@ -86,8 +86,8 @@ function floorMaterial() {
             // low-frequency field: silt patches and the index of the tiling breakup (no repeating tiles)
             fLF = texture2D(uNoiseTex, vWPos.xz * 0.0078125);
             float k = fLF.r * 14.0;
-#if WQ == 0
-            // low tier: one lookup per layer, domain-shifted by the low-frequency field (no visible tiling either)
+#if WQ <= 1
+            // low and medium: one lookup per layer, domain-shifted by the low-frequency field (no visible tiling either)
             vec2 wq = fLF.gb - 0.5;
             fN1 = texture2D(uNoiseTex, vWPos.xz * 0.125 + wq * 1.6);
             fN2 = texture2D(uNoiseTex, vWPos.xz * 0.03125 + wq.yx * 0.6);
@@ -103,11 +103,15 @@ function floorMaterial() {
             float sandDet = 0.7 + 0.46 * (fN1.r * 0.45 + fN2.g * 0.35 + n3.b * 0.2);
             vec4 tri = vec4(0.5);
             vec3 bw = pow(abs(wNg), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
-#if WQ == 0
+#if WQ <= 1
             {
-              vec3 q = vWPos * 0.25;
+              vec3 q = vWPos * 0.25, gx = dFdx(q), gy = dFdy(q);
               vec2 o = (fLF.gb - 0.5) * 1.6;
-              tri = texture2D(uNoiseTex, q.zy + o) * bw.x + texture2D(uNoiseTex, q.xz + o) * bw.y + texture2D(uNoiseTex, q.xy + o) * bw.z;
+              vec3 tw = max(bw - 0.05, 0.0); tw /= tw.x + tw.y + tw.z;   // (planes without weight are not read)
+              tri = vec4(0.0);
+              if (tw.x > 0.0) tri += textureGrad(uNoiseTex, q.zy + o, gx.zy, gy.zy) * tw.x;
+              if (tw.y > 0.0) tri += textureGrad(uNoiseTex, q.xz + o, gx.xz, gy.xz) * tw.y;
+              if (tw.z > 0.0) tri += textureGrad(uNoiseTex, q.xy + o, gx.xy, gy.xy) * tw.z;
             }
 #else
             if (fRock > 0.01) {
@@ -191,8 +195,11 @@ function floorMaterial() {
                 if (rl < 0.99) { r = sfTri(rp, wNg, sx, sy, 4.0, SF_CRAG) * (1.0 - rl); rw = sfWarm * (1.0 - rl); }
                 if (rl > 0.01) { vec4 q = sfTri(rp, wNg, sx, sy, 4.0, SF_LIME); q.xyz *= 2.0; r += q * rl; rw += sfWarm * rl; }
 #if WQ >= 1
-                vec4 r2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), wNg, sx, sy, 16.0, SF_CRAG);
-                r = r * 0.85 + r2 * 0.7; rw = (rw + sfWarm) * 0.6;
+                float k2 = WQ > 1 ? 1.0 : smoothstep(0.008, 0.02, fFw);   // (medium: from where the small scale begins to blur)
+                if (k2 > 0.0) {
+                  vec4 r2 = sfTri(vWPos + vec3(3.1, 1.7, 5.3), wNg, sx, sy, 16.0, SF_CRAG);
+                  r = r * (1.0 - 0.15 * k2) + r2 * 0.7 * k2; rw = mix(rw, (rw + sfWarm) * 0.6, k2);
+                }
 #endif
                 r.xyz *= 1.15;
                 a = mix(a, r, fRock); aw = mix(aw, rw, fRock);

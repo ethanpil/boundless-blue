@@ -404,7 +404,7 @@ export function finishNB(parts, tier = null) {
   const g = new THREE.Group();
   g.matrixAutoUpdate = false;
   const meshes = parts.filter(Boolean);
-  for (const m of meshes) addLod(g, m, tier === 'low' ? lodDistance(m, tier) : 0);
+  for (const m of meshes) addLod(g, m, tier === 'low' || tier === 'medium' ? lodDistance(m, tier) : 0);
   if (!meshes.length) return null;
   return { object: g, dispose() { for (const m of meshes) m.geometry.dispose(); } };
 }
