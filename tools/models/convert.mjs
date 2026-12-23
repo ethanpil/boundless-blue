@@ -149,9 +149,10 @@ function seams(m) {
 }
 // Pieces of the skin that hang together: comps(m, mask)[v] = one number per piece of the vertices in the mask, -1 outside.
 // Arms and legs: every piece of the skin outside the ellipse r = [x, z] about [0, c] and not `body(x, y, z)`. aG.z: a number of
-// its own (rings: 0..7 round the body; pairs: +-1.. from the front back, by side, feelers from 10), aG.w: 0 at the body to 1
+// its own (len: 1; rest: the part everything else becomes)
+// (rings: 0..7 round the body; pairs: +-1.. from the front back, by side, feelers from 10), aG.w: 0 at the body to 1
 // at the tip, measured along the limb.
-function limbs(m, { r, c = 0, body, pairs, feelers, still, split, min = 0.02 }) {
+function limbs(m, { r, c = 0, body, pairs, feelers, still, split, len = 1, rest, min = 0.02 }) {
   const { pos, g } = m, nv = pos.length / 3, at = seams(m), X = (v) => pos[v * 3], Y = (v) => pos[v * 3 + 1], Z = (v) => pos[v * 3 + 2];
   const out = (v, f) => Math.hypot(X(v) / r[0], (Z(v) - c) / r[1]) > f && !body?.(X(v), Y(v), Z(v)), id = comps(m, Array.from({ length: nv }, (_, v) => (out(v, split || 1) ? 1 : 0)));
   if (split) { // arms joined by a web: told apart farther out, then each point between belongs to the arm in its direction
@@ -172,7 +173,8 @@ function limbs(m, { r, c = 0, body, pairs, feelers, still, split, min = 0.02 }) 
   }
   const S = all.map(([, l]) => l).sort((a, b) => a.a - b.a); S.forEach((l, i) => { l.id = i; });
   if (pairs) for (const sd of [-1, 1]) S.filter((l) => l.x * sd > 0).sort((a, b) => b.z - a.z).forEach((l, i) => { l.id = sd * (i + 1); if (feelers?.(l.x, l.z + c, l.max)) l.id = 10 + (sd > 0 ? 0.5 : 0) + i * 0.1; });
-  for (const l of S) { if (still?.(l.x, l.z + c)) continue; for (const v of l.v) { g.part[v] = P.ARM; g.gz[v] = l.id; g.gw[v] = clamp(D[at[v]] / l.max, 0, 1); } }
+  for (const l of S) { if (still?.(l.x, l.z + c)) continue; for (const v of l.v) { g.part[v] = P.ARM; g.gz[v] = l.id / 8; g.gw[v] = clamp(D[at[v]] / l.max, 0, 1) * len; } } // (/ 8: models.js decode() undoes it)
+  if (rest) for (let v = 0; v < nv; v++) if (g.part[v] === P.BODY) g.part[v] = rest;
   console.log('  limbs', S.map((l) => `${l.id}: ${l.x.toFixed(2)},${(l.z + c).toFixed(2)} len ${l.max.toFixed(2)}`).join(' | '));
 }
 function comps(m, mask) {

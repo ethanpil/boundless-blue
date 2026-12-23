@@ -79,10 +79,10 @@ export const LIST = {
   coelacanth: { src: 'coelacanth', type: 'fish', head: 0.3 },
   oarfish: { src: 'oarfish', type: 'fish', head: 0.3 },
   // octopus and squid, crabs, others
-  octopus: { src: 'blue-ringed-octopus', type: 'static', eye: [0.055, 0.35, 0.02, 0.05], box: [-0.55, 0.5], floor: true, limbs: { r: [0.15, 0.15], split: 2.2, c: 0.03, body: (x, y, z) => z < 0.05 && Math.abs(x) < 0.2 && y > 0.2 } },
+  octopus: { src: 'blue-ringed-octopus', type: 'static', eye: [0.055, 0.35, 0.02, 0.05], box: [-0.55, 0.5], floor: true, limbs: { r: [0.15, 0.15], len: 0.55, split: 2.2, c: 0.03, body: (x, y, z) => z < 0.05 && Math.abs(x) < 0.2 && y > 0.2 } },
   vampiresquid: { src: 'vampire-squid', type: 'static', rot: [0, 180, 0], limbs: { r: [0.001, 0.001], c: 0, body: (x, y, z) => y > -0.12 } },
-  nautilus: { src: 'chambered-nautilus', type: 'static', rot: [0, 180, 0] },
-  lobster: { src: 'spiny-lobster', type: 'static', floor: true, rot: [0, 180, 0], box: [-0.5, 0.9], limbs: { r: [0.11, 2], c: 0, body: (x, y, z) => z < -0.2, pairs: true, feelers: (x, z, len) => len > 0.6, min: 0.002 } },
+  nautilus: { src: 'chambered-nautilus', type: 'static', rot: [0, 180, 0], limbs: { r: [0.001, 0.001], rest: 10, body: (x, y, z) => !(z < -0.19 && y < -0.01 && y > -0.36) } },
+  lobster: { src: 'spiny-lobster', type: 'static', floor: true, rot: [0, 180, 0], box: [-0.5, 0.9], limbs: { r: [0.15, 2], c: 0, body: (x, y, z) => z < -0.2, pairs: true, feelers: (x, z, len) => len > 0.6, min: 0.002 } },
   spidercrab: { src: 'japanese-spider-crab', type: 'static', floor: true, limbs: { r: [0.2, 0.2], c: 0, pairs: true } },
   seahorse: { src: 'yellow-seahorse', type: 'static', eye: [0.076, 0.208, 0.012], box: [-0.15, 0.2] },
 };

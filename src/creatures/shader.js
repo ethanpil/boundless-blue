@@ -115,6 +115,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
 #else
   float foR = aG.y - 1.5; bool foI = isMedian && aG.y > 1.25;
 #endif
+  float fz = foI ? 0.5 - p.z : aG.z; // the place along the fin
   if (foI) {
     float k = floor(aAnim.y * 0.0625), fo = k > 0.5 ? 1.0 - (k - 1.0) / 14.0 : 0.0;
     float th = fo * 1.38, cs = cos(th), sn = sin(th), sc = 1.0 - 0.3 * fo;
@@ -139,9 +140,9 @@ void crDeform(inout vec3 p, inout vec3 n) {
       // (9.400234 = 6128 x 2 pi / 4096: whole cycles per uTime wrap, so the fins do not pop once an hour)
       p.z += aG.w * 0.04 * rest * sin(uTime * 9.400234 + sign(p.x) * 1.7 + aVar.x * 23.0);
     }
-    if (isMedian) p.x += aG.w * 0.012 * sin(ph * 1.7 - aG.z * 6.0);
+    if (isMedian) p.x += aG.w * 0.012 * sin(ph * 1.7 - fz * 6.0);
     // always-on ripple along the edge of the dorsal and anal fins (3 Hz = whole cycles per uTime wrap), tiny
-    if (isMedian) p.x += aG.w * aG.w * 0.006 * sin(uTime * 18.849556 - aG.z * 14.0);
+    if (isMedian) p.x += aG.w * aG.w * 0.006 * sin(uTime * 18.849556 - fz * 14.0);
     if (part < 0.5) {
       // breathing: the gill covers swell and close just behind the eye, ~1 Hz (2 pi rad/s: whole cycles per uTime
       // wrap), strongest at rest. Bony fish only (low byte of aCol2.w >= 8 marks no gill cover: sharks, eels, seals)
@@ -696,6 +697,7 @@ float crRough = clamp(mix(fract(vPat2.w), crNr.z, 0.6), 0.04, 1.0);
 float crSheen = vPat2.z;
 vec3 crGlow = vec3(0.0);
 float crBump = 0.0, crTip = 0.0, crRel = 0.0;
+if (crPart == 6.0) crGlow += cA * floor(vPat2.w) * 0.1 * (0.25 + 3.5 * uGlow) * smoothstep(0.86, 0.97, vGv.w) * (0.85 + 0.15 * sin(uTime * 2.3 + vVar.x * 40.0)); // (light organs at the arm tips)
 #if WQ > 0
 { // the skin of one animal is not the next one's: broad soft patches, its own seed
   float bm = crNoise(qw * 2.3 + vVar.x * 57.0);
@@ -808,7 +810,11 @@ float crGlowAmt = floor(vPat2.w) * 0.1;
 float crSheen = vPat2.z;
 vec3 crGlow = vec3(0.0);
 if (crFin) {
+#ifdef CR_MODEL
+  float fu = vGv.z > 1.25 ? 0.5 - vLoc.z : vGv.z, fw = vGv.w; // (a folding fin keeps its root's height in z)
+#else
   float fu = vGv.z, fw = vGv.w;
+#endif
   if (vVar2.x > 0.25 && (crPart == 1.0 || crPart == 3.0) && fw > 0.55) {
     float nk = crNoise(vec2(fu * 7.0 + vVar.x * 31.0, vVar.x * 9.0));
     if (nk > 0.8 - 0.12 * vVar2.x && fw > 1.0 - (nk - 0.68) * 2.2) discard;
@@ -961,7 +967,9 @@ if (crMode == 6.0 && crPart != 4.0) {
   crBump = (pap * 0.0035 + mo * 0.004) * (crPart == 6.0 ? 0.5 : 1.0);
   if (crPart == 6.0) {
     // arm cross-section from the rest pose (buildOctopus): the underside is paler, with two staggered rows of rimmed suckers
-    float d = vGv.w, f = clamp(d / 0.55, 0.0, 1.0), k = vGv.z, c = max(f - 0.75, 0.0) * 4.0;
+    float d = vGv.w, f = clamp(d / 0.55, 0.0, 1.0);
+#ifndef CR_MODEL // (a modelled arm has its suckers in its relief)
+    float k = vGv.z, c = max(f - 0.75, 0.0) * 4.0;
     float a = (k + 0.5) * 0.7853982 + 0.5 * sin(k * 1.7 + 1.0) * f;
     vec2 dir = vec2(cos(a), sin(a));
     float rad = max(0.045 * (1.0 - 0.9 * pow(f, 0.8)), 0.003);
@@ -973,6 +981,7 @@ if (crMode == 6.0 && crPart != 4.0) {
     float suck = (1.0 - smoothstep(0.75, 1.0, sk)) * und;
     crCol = mix(crCol, mix(cB * 0.55, cB * 1.08, smoothstep(0.35, 0.6, sk)), suck * 0.8);
     crBump += suck * smoothstep(0.25, 0.7, sk) * 0.0015;
+#endif
     crTip = smoothstep(0.55, 1.0, f);
     crCol = mix(crCol, cB, crTip * 0.25);
   }

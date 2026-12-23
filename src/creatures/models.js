@@ -14,7 +14,7 @@ import { USE } from './modellist.js';
 import { VER } from './modelver.js';
 
 const DIR = 'models/';
-const CAP = { low: 16, medium: 26, high: 44, ultra: 60 };
+const CAP = { low: 24, medium: 32, high: 44, ultra: 60 };
 const _use = new Map(); // species key -> its row of USE, or null
 export function useOf(key) {
   let u = _use.get(key);
@@ -40,7 +40,7 @@ export function decode(buf) {
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), g = new Float32Array(nv * 4);
     for (let v = 0; v < nv; v++) {
       for (let k = 0; k < 3; k++) { pos[v * 3 + k] = p[v * 3 + k] / 32767 * 2; nor[v * 3 + k] = q[v * 4 + k] / 127; }
-      g[v * 4] = q[v * 4 + 3]; g[v * 4 + 1] = (uv[v * 2] * 4096 + uv[v * 2 + 1]) * (col ? -1 : 1) - (col ? 1 : 0); g[v * 4 + 2] = e[v * 2] / 32767 * 2; g[v * 4 + 3] = e[v * 2 + 1] / 32767 * 2;
+      g[v * 4] = q[v * 4 + 3]; g[v * 4 + 1] = (uv[v * 2] * 4096 + uv[v * 2 + 1]) * (col ? -1 : 1) - (col ? 1 : 0); g[v * 4 + 2] = e[v * 2] / 32767 * (q[v * 4 + 3] === 6 ? 16 : 2); g[v * 4 + 3] = e[v * 2 + 1] / 32767 * 2;
     }
     return { pos, nor, g, idx, tris: nt };
   });
@@ -152,7 +152,7 @@ export class Models {
   // load the models of these species; resolves when all have arrived or failed
   zone(keys, first = false) {
     const all = [];
-    if (this.on) for (const k of keys) { const u = useOf(k); if (u) { const r = this.want(u.m, first); if (r.state === 1) all.push(r.done); } }
+    if (this.on) for (const k of keys) { const u = useOf(k); if (u) { const r = this.want(u.m, first); if (r.state === 1) all.push(r.done); else if (r.state === 2) r.used = this.clock; } }
     return Promise.all(all);
   }
 }
