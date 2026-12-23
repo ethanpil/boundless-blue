@@ -6,6 +6,10 @@
 // groups only for pairs whose boxes overlap. Corrections are split by mass (big animals
 // barely move, resting / anchored ones least of all) and followed by the hard constraints (terrain, camera
 // bubble, obstacles) in Encounter._applySep.
+// Swimmers part before they touch: _ahead looks at where two of them will be at their closest and turns both early, and
+// a touch asks for a turn as well as a push. Both go into the group's NV (a wanted sideways velocity, m/s, smoothed over
+// ~0.15 s), which Encounter._steer adds to what the animal wants: it swims clear, nose first. The push itself is kept
+// slow (Encounter._applySep), and only quick where bodies really overlap.
 import { PART } from './build.js';
 
 // plans whose long axis is local +y (bells, upright bodies)
@@ -78,6 +82,7 @@ export function bodyShape(sp, g) {
 const SLOW = new Set(['drift', 'hover', 'rest', 'walk', 'octo']);
 const STATIC = new Set(['colony', 'peek', 'bed']);
 const ON_FLOOR = (e, i) => e.kind === 'walk' || e.kind === 'bed' || ((e.kind === 'rest' || e.kind === 'octo') && e.MODE[i] === 0);
+const STEERS = new Set(['school', 'pod', 'solo', 'shoal', 'mill', 'bait']); // (they swim by Encounter._steer)
 const slowOf = (e) => e.speed < 0.35 && SLOW.has(e.kind);
 // resolve cadence (in 60 fps frames) and the matching safety margin added to the gap: drifting jellies every 5th
 // frame (huge schools / mills every 2nd frame: neighbours there swim together, their relative drift is tiny)
@@ -91,7 +96,7 @@ const marginFor = (e, k, dt) => (k < 3 ? marginOf(k) : Math.min(0.15, Math.max(m
 
 export class Separation {
   constructor(sys) {
-    this.sys = sys; this.frame = 0; this.margin = 0;
+    this.sys = sys; this.frame = 0; this.margin = 0; this.dt = 1 / 60; this.kc = 0;
     this.stats = { pairs: 0, pushes: 0, ms: 0 };
   }
 
@@ -101,7 +106,7 @@ export class Separation {
   _fill(e) {
     const sh = e.entry.shape, n = e.n, P = e.P, F = e.F, SZ = e.SZ, C = e.SC, A = e.SA, H = e.SH, R = e.SR, M = e.SM, FL = e.SF, O = e.SO;
     // a small fixed view of the arrays: the pair loops never touch the (large) encounter object
-    const v = e.SV || (e.SV = { C, A, H, R, Z: SZ, M, FL, D: e.SD, O, hit: 0, ext: 0, x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 });
+    const v = e.SV || (e.SV = { C, A, H, R, Z: SZ, M, FL, D: e.SD, N: e.NV, V: e.V, K: e.SP, O, hit: 0, ext: 0, x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 });
     v.hit = 0;
     const up = e.kind === 'colony' || (sh.ya && (e.sp.plan === 'seahorse' || e.sp.plan === 'cassiopea' || e.sp.plan === 'octopus'));
     const stat = STATIC.has(e.kind), floorKinds = e.kind === 'walk' || e.kind === 'bed' || e.kind === 'rest' || e.kind === 'octo';
@@ -159,13 +164,65 @@ export class Separation {
       const hl = Math.sqrt(ux * ux + uz * uz);
       if (hl < 0.2) { const k = (i + j) & 1; hx = k ? 0.8 : -0.8; hz = 0.6; hk = fi && fj ? 1 : 0.5; } else { hx = ux / hl; hz = uz / hl; hk = 1 / Math.max(hl, 0.5); }
     }
+    // how deep the bodies themselves are in each other (0: only elbow room is taken), for the speed of the push
+    const ha = hi, hb = hj, wx = AA[i3], wy = AA[i3 + 1], wz = AA[i3 + 2], qx = AB[j3], qy = AB[j3 + 1], qz = AB[j3 + 2];
+    const sd = segSegDist(-wx * ha, -wy * ha, -wz * ha, wx * ha, wy * ha, wz * ha, dx - qx * hb, dy - qy * hb, dzz - qz * hb, dx + qx * hb, dy + qy * hb, dzz + qz * hb), pen = (ri + rj - sd) / Math.min(ri, rj);
+    if (pen > a.K[i]) a.K[i] = pen; if (pen > b.K[j]) b.K[j] = pen;
     const ov = need - d + 0.004, wi = mi === 0 ? 0 : mj === 0 ? 1 : mj / (mi + mj), wj = mj === 0 ? 0 : 1 - wi;
     const SA = a.D, SB = b.D;
     if (fi) { const p = ov * wi * hk; SA[i3] -= hx * p; SA[i3 + 2] -= hz * p; }
     else { SA[i3] -= ux * ov * wi; SA[i3 + 1] -= uy * ov * wi; SA[i3 + 2] -= uz * ov * wi; }
     if (fj) { const p = ov * wj * hk; SB[j3] += hx * p; SB[j3 + 2] += hz * p; }
     else { SB[j3] += ux * ov * wj; SB[j3 + 1] += uy * ov * wj; SB[j3 + 2] += uz * ov * wj; }
+    if (this.kc > 0) { // (and a turn away: it closes the rest of the gap by swimming)
+      const w = Math.min(ov * 5, 1.2 * Math.sqrt(zi < zj ? zj : zi)) * this.kc, NA = a.N, NB = b.N;
+      NA[i3] -= ux * w * wi; NA[i3 + 1] -= uy * w * wi * 0.6; NA[i3 + 2] -= uz * w * wi;
+      NB[j3] += ux * w * wj; NB[j3 + 1] += uy * w * wj * 0.6; NB[j3 + 2] += uz * w * wj;
+    }
     a.hit = 1; b.hit = 1;
+  }
+
+  // The look-ahead for two groups (or one of few members with itself): every pair that will pass too close within the next
+  // second or two (big animals look further) turns now. k: this pass's share in the smoothed wish.
+  _ahead(a, b, k) {
+    const va = a.SV, vb = b.SV, dz = b.anchorZ - a.anchorZ, OA = va.O, OB = vb.O, CA = va.C, CB = vb.C, VA = va.V, VB = vb.V, na = a.n, nb = b.n, same = a === b;
+    const T0 = 0.8 + 0.5 * Math.sqrt(Math.max(a.baseSize, b.baseSize)), clos = Math.min(8, 2 * (a.speed + b.speed)) * T0, reach = va.ext + vb.ext + clos;
+    let start = 0;
+    for (let p = 0; p < na; p++) {
+      const i = OA[p], i3 = i * 3, x = CA[i3];
+      if (same) start = p + 1; else while (start < nb && CB[OB[start] * 3] < x - reach) start++;
+      for (let q = start; q < nb; q++) {
+        const j = OB[q], j3 = j * 3, rx = CB[j3] - x;
+        if (rx > reach) break;
+        const ry = CB[j3 + 1] - CA[i3 + 1], rz = CB[j3 + 2] + dz - CA[i3 + 2], wx = VB[j3] - VA[i3], wy = VB[j3 + 1] - VA[i3 + 1], wz = VB[j3 + 2] - VA[i3 + 2];
+        const rw = rx * wx + ry * wy + rz * wz, w2 = wx * wx + wy * wy + wz * wz, zi = va.Z[i], zj = vb.Z[j], T = 0.8 + 0.5 * Math.sqrt(zi > zj ? zi : zj);
+        const tc = w2 > 1e-4 && rw < 0 ? Math.min(T, -rw / w2) : 0, lim = va.H[i] + va.R[i] + vb.H[j] + vb.R[j] + (zi < zj ? 0.3 * zi + 0.05 * zj : 0.3 * zj + 0.05 * zi) + 0.05;
+        const px = rx + wx * tc, py = ry + wy * tc, pz = rz + wz * tc, d2 = px * px + py * py + pz * pz;
+        if (d2 < lim * lim) this._part(va, i, vb, j, px, py, pz, Math.sqrt(d2), k * (1 - 0.6 * tc / T), zi, zj);
+      }
+    }
+  }
+  // (px, py, pz: from i to j at their closest)
+  _part(a, i, b, j, px, py, pz, d, k, zi, zj) {
+    const zm = zi < zj ? zi : zj, i3 = i * 3, j3 = j * 3, AA = a.A, AB = b.A, ax = AA[i3], ay = AA[i3 + 1], az = AA[i3 + 2], bx = AB[j3], by = AB[j3 + 1], bz = AB[j3 + 2];
+    let ux, uy, uz;
+    if (d < 0.02 + 0.05 * zm) { ux = az; uy = 0; uz = -ax; } else { ux = px / d; uy = py / d; uz = pz / d; } // (dead ahead: each keeps to one side)
+    const need = a.H[i] * Math.abs(ux * ax + uy * ay + uz * az) + a.R[i] + b.H[j] * Math.abs(ux * bx + uy * by + uz * bz) + b.R[j] + 0.3 * zm + 0.05 * (zi < zj ? zj : zi) + 0.04; // (a whale is given a wide berth)
+    if (d >= need) return;
+    const mi = a.M[i], mj = b.M[j]; if (mi === 0 && mj === 0) return;
+    const wi = mi === 0 ? 0 : mj === 0 ? 1 : mj / (mi + mj), wj = mj === 0 ? 0 : 1 - wi;
+    const VA = a.V, VB = b.V, si = Math.hypot(VA[i3], VA[i3 + 1], VA[i3 + 2]), sj = Math.hypot(VB[j3], VB[j3 + 1], VB[j3 + 2]), s = (need - d) / need * k * 2.4;
+    if (wi > 0.02) this._turn(a, i3, -ux, -uy, -uz, ax, ay, az, s * Math.min(1, 2 * wi) * Math.max(si, 0.5 * sj, 0.12));
+    if (wj > 0.02) this._turn(b, j3, ux, uy, uz, bx, by, bz, s * Math.min(1, 2 * wj) * Math.max(sj, 0.5 * si, 0.12));
+  }
+  // The turn away along (gx, gy, gz) for an animal pointing along f: mostly sideways, little braking, less up and down; with the other
+  // one straight ahead or behind, round it.
+  _turn(v, i3, gx, gy, gz, fx, fy, fz, s) {
+    const g = (gx * fx + gy * fy + gz * fz), h = Math.hypot(fx, fz) || 1;
+    let x = gx - fx * g * 0.75, y = gy - fy * g * 0.75, z = gz - fz * g * 0.75;
+    const sx = fz / h, sz = -fx / h, sd = x * sx + z * sz;
+    if (x * x + y * y + z * z - g * g * 0.0625 < 0.2) { const e = (sd < 0 ? -1 : 1) * 0.6; x += sx * e; z += sz * e; }
+    v.N[i3] += x * s; v.N[i3 + 1] += y * s * 0.5; v.N[i3 + 2] += z * s;
   }
 
   // Within a group: sweep along x, test only the slab each agent can reach.
@@ -235,8 +292,8 @@ export class Separation {
   // One pass over every group (call after all encounters updated this frame; dt = this frame's step).
   run(c, dt = 1 / 60) {
     const t0 = performance.now(), list = this.sys.enc;
-    const fr = ++this.frame;
-    this.stats.pairs = 0;
+    const fr = ++this.frame, keep = Math.exp(-dt / 0.15);
+    this.stats.pairs = 0; this.dt = dt; this.kc = 1 - keep;
     const act = this._act || (this._act = []);
     let na = 0; // (refilled in place: `length = 0` dropped the array's storage every frame)
     for (const e of list) if (e.nBlk) { e.SB.fill(0); e.nBlk = 0; } // wedge flags last one frame
@@ -253,6 +310,21 @@ export class Separation {
       na++;
     }
     act.length = na;
+    for (const e of act) { e.SU.fill(0); e.SP.fill(0); if (STEERS.has(e.kind)) { const N = e.NV; for (let i = 0; i < e.n * 3; i++) N[i] = Math.abs(N[i]) > 1e-4 ? N[i] * keep : 0; } }
+    if (fr % 3 === 0) { // (every third frame: three frames' share)
+      const k3 = 1 - Math.exp(-Math.min(dt * 3, 0.3) / 0.15);
+      for (let p = 0; p < act.length; p++) {
+        const a = act[p], va = a.SV, sa = STEERS.has(a.kind);
+        if (sa && a.n > 1 && a.n <= 40) this._ahead(a, a, k3);
+        for (let q = p + 1; q < act.length; q++) {
+          const b = act[q], vb = b.SV;
+          if (!sa && !STEERS.has(b.kind)) continue;
+          const dz = b.anchorZ - a.anchorZ, m = Math.min(8, 2 * (a.speed + b.speed)) * (0.8 + 0.5 * Math.sqrt(Math.max(a.baseSize, b.baseSize)));
+          if (va.x0 > vb.x1 + m || vb.x0 > va.x1 + m || va.y0 > vb.y1 + m || vb.y0 > va.y1 + m || va.z0 > vb.z1 + dz + m || vb.z0 + dz > va.z1 + m) continue;
+          this._ahead(a, b, k3);
+        }
+      }
+    }
     for (const e of act) {
       if (!e.sepDue) continue;
       this.margin = e.sepMg;
@@ -270,6 +342,7 @@ export class Separation {
       }
     }
     for (const e of act) if (e.sepDue) e.sepT = e.age;
+    this.kc = 0;
     let pushes = 0;
     for (const e of act) if (e.SV.hit) pushes += e._applySep(c);
     // a second relaxation round inside the groups that moved (pushes from several neighbours partly cancel), and

@@ -425,6 +425,50 @@ export async function turnTest(secs = 60, minSize = 0.9, clearCam = 0) {
   return stat;
 }
 
+// Meeting test: how animals move while others are close, against how they move on their own. Every swimmer of at least minSize within
+// `range` of the camera and in view is sorted, each step, into met (separation, sep.js, moved it in the last 0.4 s) or free. For both:
+// n, off (the share of steps in which it travels more than 35 degrees off its nose at a pace that shows), shove (95th percentile of
+// its speed across its nose, body lengths a second), turn (99th percentile of its rate of turn, degrees a second), snap (steps that
+// turned it over 12 degrees), steep (share of steps pointing over 25 degrees up or down). worst: the species with the most off-nose
+// travel among those met. Not for the animals that hang, crawl or drift.
+export async function meetTest(secs = 40, minSize = 0, range = 16) {
+  const o = window.__ocean, c = o.creatures, sep = c.sep, run = sep.run, prev = new Map(), step = 1 / 30, D = 57.29578;
+  const S = {}, sp = {}, of = (m, k) => m[k] || (m[k] = { n: 0, off: 0, snap: 0, steep: 0, a: [], w: [] });
+  const base = new Map();
+  sep.run = function (x, dt) { // what the pass itself moves
+    for (const e of c.enc) { let b = base.get(e); if (!b || b.length < e.n * 3) base.set(e, b = new Float32Array(e.n * 3)); b.set(e.P.subarray(0, e.n * 3)); }
+    run.call(this, x, dt);
+    for (const e of c.enc) { const b = base.get(e), h = e._met || (e._met = new Float32Array(e.n)); for (let i = 0; i < e.n; i++) { const k = i * 3, d = Math.hypot(e.P[k] - b[k], e.P[k + 1] - b[k + 1], e.P[k + 2] - b[k + 2]); if (d > 0.0005 + 0.002 * e.SZ[i]) h[i] = 0.4; else h[i] -= dt; } }
+  };
+  try {
+    for (let k0 = 0, t = 0; t < secs; t += step, k0++) {
+      o.advance(step);
+      for (const e of c.enc) {
+        if (e.done || !e.elong || !['school', 'pod', 'solo', 'shoal', 'mill', 'bait'].includes(e.kind) || !e.visible || e.dist > range || e.baseSize < minSize || !e._met || e.HOLD && e.HOLD[13] > 0) continue;
+        for (let i = 0; i < e.n; i++) {
+          const k = e.uid * 1000 + i, i3 = i * 3, F = e.F, P = e.P, L = e.SZ[i], x = P[i3], y = P[i3 + 1], z = e.anchorZ + P[i3 + 2], fx = F[i3], fy = F[i3 + 1], fz = F[i3 + 2], p = prev.get(k);
+          if (p && p.k === k0 - 1) {
+            const g = e.kind === 'bait' || e.kind === 'mill' ? 0.85 : 0; // (a drifting ball: its fish swim within it)
+            const mx = (x - p.x) / step - e.Cvx * g, my = (y - p.y) / step - e.Cvy * g, mz = (z - p.z) / step - e.Cvz * g, v = Math.hypot(mx, my, mz), f = mx * fx + my * fy + mz * fz, ac = Math.sqrt(Math.max(0, v * v - f * f)), back = Math.max(0, -f);
+            const dt = Math.acos(Math.min(1, fx * p.fx + fy * p.fy + fz * p.fz)) * D, bad = v > 0.06 && v > 0.25 * L && f < v * 0.82;
+            for (const s of [of(S, (L < 0.45 ? 'small ' : 'big ') + (e._met[i] > 0 ? 'met' : 'free')), e._met[i] > 0 ? of(sp, e.sp.key + ':' + e.kind) : null]) {
+              if (!s) continue;
+              s.n++; if (bad) s.off++; if (dt > 12) s.snap++; if (Math.abs(fy) > 0.42) s.steep++;
+              if (s.a.length < 60000) { s.a.push((ac + back) / L); s.w.push(dt / step); }
+            }
+          }
+          prev.set(k, { x, y, z, fx, fy, fz, k: k0 });
+        }
+      }
+      if (k0 % 30 === 0) await yieldUI();
+    }
+  } finally { sep.run = run; }
+  const fin = (s) => { const q = (a, r) => { a.sort((x, y) => x - y); return +(a[Math.floor(a.length * r)] || 0).toFixed(2); }; return { n: s.n, off: +(s.off / s.n).toFixed(3), shove: q(s.a, 0.95), turn: Math.round(q(s.w, 0.99)), snap: s.snap, steep: +(s.steep / s.n).toFixed(3) }; };
+  const out = {}; for (const k in S) out[k] = fin(S[k]);
+  out.worst = Object.entries(sp).filter(([, s]) => s.n > 60).map(([k, s]) => [k, fin(s)]).sort((a, b) => b[1].off * Math.sqrt(b[1].n) - a[1].off * Math.sqrt(a[1].n)).slice(0, 8).map(([k, f]) => k + ' n' + f.n + ' off' + f.off + ' sh' + f.shove + ' t' + f.turn + ' sn' + f.snap);
+  return out;
+}
+
 // Lift test: how much of an animal's rise or fall is not swum. For every swimmer >= minSize within `range` of the camera and
 // in view, each step's vertical speed is compared with what its forward speed and pitch account for; the rest is the body
 // going up or down like a lift. p95 / max in m/s per species (share: part of the time above 0.25 m/s), the jumps (steps that
