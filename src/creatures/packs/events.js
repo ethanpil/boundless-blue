@@ -40,7 +40,6 @@ export default function pack(kit) {
       mantaLamp: merge(S.manta, { beh: { n: [1, 1], speed: [0.9, 1.3] }, size: [1.45, 1.8], hl: false, interest: 1.2 }),
     },
     names: { thresher: 'Pelagic thresher shark', reefSharkWall: 'Grey reef shark', herring: 'Pacific herring', mantaLamp: 'Reef manta ray' },
-    facts: {}, // (none yet: an on-screen fact needs a source page that was opened and read)
     facts: {
       thresher: 'Pelagic threshers stun small fish with whip-like strikes of the tail, and can catch more than one at a time.',
       reefSharkWall: 'The south pass of Fakarava atoll is home to a single school of about 700 grey reef sharks.',
