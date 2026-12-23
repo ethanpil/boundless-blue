@@ -594,7 +594,7 @@ export class Post {
             // (a wide lens behind a dome keeps nearly everything in focus: what is nearer than the subject softens late)
             float coc = clamp(abs(dq) * uAperture * (dq < 0.0 ? 0.45 : 1.0), 0.0, 1.0);
             float kd = smoothstep(0.1, 0.55, coc);
-            float kt = smoothstep(uSoft.x, uSoft.y, vz) * 0.6;
+            float kt = smoothstep(uSoft.x, uSoft.y, vz) * 0.25;
             vec3 blurA = texture2D(tSoftA, uv).rgb, blurB = texture2D(tSoft, uv).rgb;
             vec3 blur = mix(blurA, blurB, smoothstep(0.45, 1.0, max(coc, kt)));
             col = mix(col, blur, max(kd, kt));

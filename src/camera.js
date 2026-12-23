@@ -137,6 +137,7 @@ export class CameraDirector {
     // stilled. The stand point is kept after the request ends, so the lens eases back from where it was.
     this.mac = { s: { x: 0, v: 0 }, x: 0, y: 0, z: 0, fov: camera.fov, fov0: camera.fov };
     this.aperK = 1;
+    this.closeK = 0;   // how much of a close-up this is (0 wide view .. 1): only close-ups have a shallow focus (main.js, aperture)
     this.tall = tallness(camera.aspect); // 1 = upright phone (setAspect)
     this.rov = { k: 1, t: 0, roll: 0, pitch: 0 }; // ROV drift (update): its clock and weight (eased out while the viewer drags)
     this.momZoom = 1;  // a scene's own lens factor (cam.zoom in creatures/scenes), eased in and out with its gaze
@@ -458,6 +459,8 @@ export class CameraDirector {
     const f0 = Math.abs(zz - 1) < 1e-3 ? M.fov0 : Math.atan(Math.tan(M.fov0 * Math.PI / 360) / zz) * 360 / Math.PI;
     const fov = f0 + (M.fov - f0) * mk;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    // a wide lens keeps everything sharp; the background softens as the lens closes in on something near
+    this.closeK = Math.max(mk, smoothstep(7, 2.5, this.focus.x) * smoothstep(1.1, 1.7, Math.tan(M.fov0 * Math.PI / 360) / Math.tan(fov * Math.PI / 360)));
     const cp = Math.cos(cr.pitch);
     const F = this._f.set(-Math.sin(cr.yaw) * cp, Math.sin(cr.pitch), -Math.cos(cr.yaw) * cp); // the craft's forward
     this.heading.copy(F);

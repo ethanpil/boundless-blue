@@ -696,7 +696,7 @@ function updateEnvironment(C) {
   }
   const sg = U.uSigma.value.y;
   post.params.shafts = p.shafts * p.sun * C.sunMul * C.shaftMul;
-  post.params.softStart = 0.45 / sg;
+  post.params.softStart = 0.9 / sg;
   post.params.softEnd = 2.8 / sg;
   post.params.depth = depth;
   post.params.exposure = 1 + 1.4 * p.glow + 0.4 * (1 - Math.min(1, p.sun)) + C.exposureAdd * (1 - steady);
@@ -709,7 +709,7 @@ function updateEnvironment(C) {
   const spawn = spawnNight * reefy * C.night * (conditions.phase < 0.9 ? 1 : 0);
   snow.setDensity(Math.min(2.5, p.snow * C.snowMul), U.uGlow.value, spawn, speed * P.cruise * director.speedMul.x);
   envSpawn = spawn;
-  post.params.aperture = (1.6 + 0.8 * C.night) * director.aperK; // (aperK: stopped down for a macro moment, camera.js)
+  post.params.aperture = (1.6 + 0.8 * C.night) * director.aperK * (0.1 + 0.9 * director.closeK); // (wide views stay sharp; aperK: stopped down for a macro moment, camera.js)
 }
 
 // The shadow map is drawn every frame, on medium every second one (its box moves only when it is drawn). The controller can
