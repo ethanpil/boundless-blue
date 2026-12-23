@@ -338,3 +338,11 @@ Repacked by `tools/textures.py`: brightness, warmth and slope only, in our own l
 | rust | [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) | Amal Kumar |
 | wood | [Rough Wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel |
 | bark | [Bark Willow 02](https://polyhaven.com/a/bark_willow_02) | Charlotte Baglioni |
+
+## Models (`models/`)
+Animals from [mint.gg](https://mint.gg/free-3d-ocean-animal-models), licensed CC0 1.0 (each model's own page, read 2026-12-22), prepared by `tools/models/convert.mjs`. The names are those in `tools/models/list.mjs`.
+
+- `greatwhite`: https://mint.gg/free-3d-models/great-white-shark
+- `greenturtle`: https://mint.gg/free-3d-models/green-sea-turtle
+- `humpback`: https://mint.gg/free-3d-models/humpback-whale
+- `manta`: https://mint.gg/free-3d-models/giant-manta-ray

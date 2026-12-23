@@ -258,10 +258,11 @@ Object.assign(POI_SPECIES, { whalefall: ['wfTiger', 'wfWhitetip', 'wfWhite', 'ma
 // deep: a lamp-lit zone (no coastal fish blended in over it); hunters = [keys] that strike this zone's bait balls;
 // playful = [keys] of pods that play round the camera; setPieces = { poiType: (director, poi, cam) => spawned? },
 // run by setPiece() below for the zone's own POI types
-const ZONE_PIECES = {};
+const ZONE_PIECES = {}, ZONE_CAST = { whalefall: ['wfTiger', 'wfWhitetip', 'wfWhite', 'mahi', 'reefCrab', 'bottlenose'] };
 for (const z of ZONES) {
   if (z.table) TABLES[z.key] = z.table;
   if (z.poiSpecies) Object.assign(POI_SPECIES, z.poiSpecies);
+  if (z.poiSpecies) ZONE_CAST[z.key] = Object.values(z.poiSpecies).flat();
   if (z.deep) DEEP_ZONES.add(z.key);
   if (z.hunters) HUNTERS[z.key] = z.hunters;
   for (const k of z.playful || []) PLAY.add(k);
@@ -828,6 +829,17 @@ export class Director {
   }
 
   // Next species likely to be spawned soon whose geometry is not cached yet (or null).
+  // every species a zone may show: its tables, hunters and the casts of its set pieces (which models to load, models.js)
+  zoneKeys(zone) {
+    const T = TABLES[zone], o = new Set();
+    if (!T) return o;
+    for (const L of [T.list, T.night, T.dusk]) if (L) for (const r of L) if (!r[0].startsWith('proc:')) o.add(r[0]);
+    if (T.ensure) for (const k of Object.values(T.ensure).flat()) o.add(k);
+    for (const k of HUNTERS[zone] || []) o.add(k);
+    for (const k of ZONE_CAST[zone] || []) o.add(k);
+    return o;
+  }
+
   nextPrewarm(c) {
     const sys = this.sys;
     // (called from every idle callback: no per-call arrays or strings; the procedural keys of a region are made once)

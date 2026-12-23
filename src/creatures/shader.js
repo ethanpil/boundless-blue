@@ -35,6 +35,10 @@ flat varying float vExc;
 flat varying vec4 vVar;
 flat varying vec4 vVar2;
 flat varying float vSail;
+#ifdef CR_MODEL
+varying vec2 vUvM;
+varying vec4 vSkM;   // coarse levels: the skin's colour (sRGB) in place of uv, w = 1
+#endif
 // --- bluechase --- aAnim.y carries the tail-beat amplitude, plus 16 x k for animals with an excitement level
 // (Encounter.SAIL: k = 1..15 for 0..1; k = 0 for all others)
 float crAY() { return aAnim.y - 16.0 * floor(aAnim.y * 0.0625); }
@@ -42,6 +46,9 @@ float crAY() { return aAnim.y - 16.0 * floor(aAnim.y * 0.0625); }
 void crRotZ(inout vec3 p, inout vec3 n, float x0, float th) {
   float cs = cos(th), sn = sin(th);
   float rx = p.x - x0;
+#ifdef CR_MODEL
+  if (rx * x0 < 0.0) return;   // (a flipper's triangles reach into the body: those corners stay where they are)
+#endif
   p.x = x0 + rx * cs;
   p.y += rx * sn;
   n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs);
@@ -94,6 +101,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
   bool isArm = part > 5.5 && part < 6.5;
   // --- bluechase --- a folding dorsal fin (aG.y = 1.5 + its root height, build.js), turned about the root back along
   // the body as the excitement drops (up: 1 raised .. 0 folded into the groove); the fin's sweep is 0.25 as built
+#ifndef CR_MODEL
   if (isMedian && aG.y > 1.25) {
     float k = floor(aAnim.y * 0.0625), fo = k > 0.5 ? 1.0 - (k - 1.0) / 14.0 : 0.0;
     float th = fo * 1.38, cs = cos(th), sn = sin(th), sc = 1.0 - 0.3 * fo;
@@ -101,6 +109,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
     p.y += (dy * cs + dz * sn) * sc - dy; p.z += (dz * cs - dy * sn) * sc - dz;
     n.yz = vec2(n.y * cs + n.z * sn, n.z * cs - n.y * sn);
   }
+#endif
   if (mode < 0.5) {
     // lateral travelling wave (fish, sharks, eels, phocid seals)
     float env = c0 + (1.0 - c0) * tt * tt;
@@ -172,7 +181,11 @@ void crDeform(inout vec3 p, inout vec3 n) {
     } else if (isFlipper) {
       float sd = sign(p.x);
       crRotZ(p, n, aG.z, A * sin(ph) * sd - 0.1 * sd - 0.5 * clamp(bend, -0.8, 0.8));
+#ifdef CR_MODEL
+      p.z += max(0.0, abs(p.x) - abs(aG.z)) * 0.3 * aMot.y * cos(ph);
+#else
       p.z += abs(p.x - aG.z) * 0.3 * aMot.y * cos(ph);
+#endif
     }
     if (isPaired) p.y += aG.w * 0.03 * sin(ph + 1.5);
     if (mode > 3.0 && tt > 0.6) { // sea lion / penguin trunk flex
@@ -295,6 +308,11 @@ flat varying vec4 vVar2;
 flat varying float vSail;
 uniform sampler2DArray uPatTex;   // baked pattern fields (patfield.js)
 uniform float uCrGrade;           // colour grade for sunlit water (main.js)
+#ifdef CR_MODEL
+varying vec2 vUvM;
+varying vec4 vSkM;   // coarse levels: the skin's colour (sRGB) in place of uv, w = 1
+uniform sampler2D uCrMap, uCrNrm;  // a model's painted skin; its relief (slope in xy) and roughness (z)
+#endif
 float crPH = 0.0;                 // relief height written by a pattern (turtle scutes), in body lengths
 float crFp = 0.0;                 // pixel footprint on the skin, in body lengths (set at the top of FRAG_COLOR)
 
@@ -511,6 +529,9 @@ vec2 crGb = vec2(aVar.y - crGy * 65536.0, aVar.z - crGz * 65536.0), crGc = floor
 float crGi = 1.0 + (crGy - 128.0) / 500.0, crFs = 1.0 + (crGz - 128.0) / 250.0; // girth, fin / tentacle scale
 // shape genes: back / hump, belly, head and snout (around zero), maturity (0 juvenile .. 1 adult)
 vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 500.0, (crGc.y - 128.0) / 500.0, (crGb.y - crGc.y * 256.0) / 255.0);
+#ifdef CR_MODEL
+crPos.xy *= mix(1.0, crGi, 0.7);   // (one skin over body and fins: all of it swells together)
+#else
 { // individual proportions: girth, fin size, tentacle length
   float gi = crGi, fs = crFs, pt = aG.x, md = aMot.x;
   if (md > 3.5 && md < 4.5) { if (pt > 5.5 && pt < 6.5) crPos.y *= fs; else crPos.xz *= gi; }
@@ -521,6 +542,7 @@ vec4 crGe = vec4((crGc.x - 128.0) / 500.0, (crGb.x - crGc.x * 256.0 - 128.0) / 5
     else if (pt > 2.5 && pt < 3.5) { crPos.xy *= fs; crPos.z -= (fs - 1.0) * 0.12 * aG.w; } // tail fin: taller and longer
   } else if (md < 6.5) crPos.xz *= pt > 5.5 && pt < 6.5 ? mix(1.0, fs, 0.6) : gi; // octopus: arm span, mantle girth
 }
+#endif
 if (aAnim.y > 255.5) { // --- gape --- a rorqual's lunge (build.js loftGape; Encounter.GAPE: aAnim.y = amplitude + 16 x (16 + g),
   // g = jaw x 64 + pouch, 6 bits each). The throat pleats open into a pouch under the head and chest, then the lower
   // jaw, the mouth's floor and the back of the mouth turn down about the jaw joint (height in aG.w, at tt GAPE_J)
@@ -560,9 +582,17 @@ if (aAnim.y > 255.5) { // --- gape --- a rorqual's lunge (build.js loftGape; Enc
 crDeform(crPos, objectNormal);
 objectNormal = normalize(objectNormal);
 vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat2; vMot = aMot; vFade = aAnim.w; vExc = crAY(); vSail = aAnim.y > 31.5 && aAnim.y < 255.5 ? (floor(aAnim.y * 0.0625) - 1.0) / 14.0 : 0.0; vVar = vec4(aVar.x, crGe.w, crFs, aVar.w); vVar2 = aVar2;
+#ifdef CR_MODEL
+{ // models carry uv where the height on the body is otherwise, and that height where a fin has its reach
+  if (aG.y < -0.5) { float c = -aG.y - 1.0, r = floor(c / 65536.0), g = floor((c - r * 65536.0) / 256.0); vSkM = vec4(vec3(r, g, c - r * 65536.0 - g * 256.0) / 255.0, 1.0); vUvM = vec2(0.0); }
+  else { float ub = floor(aG.y / 4096.0); vUvM = vec2(ub, aG.y - ub * 4096.0) / 4095.0; vSkM = vec4(0.0); }
+  vGv = aG.x < 0.5 ? vec4(aG.x, aG.w, aG.z, 0.0) : vec4(aG.x, 0.0, aG.zw);
+}
+#endif
 `;
 
-const FRAG_COLOR = /* glsl */`
+// ---- pieces of the colour stage that painted skins (FRAG_COLOR_TEX) and drawn ones (FRAG_COLOR) share ----
+const FRAG_FADE = /* glsl */`
 #ifndef CR_JELLY
 // Coming and going: the animal emerges from the haze (CR_HAZE below: its colour turns to the water's), and only the last
 // third, when it already is the colour of the water, thins out in dots. The dots over full colour read as a mesh.
@@ -573,7 +603,133 @@ if (vFade < 0.33) {
 #endif
 // Pixel footprint on the skin, in body lengths: fine markings, skin detail and relief ease out before they are
 // smaller than a few pixels (they sparkle otherwise).
+`;
+const FRAG_SCAR = /* glsl */`
+if (crScar > 0.01 && (crPart == 0.0 || crPart == 10.0)) { // healed scratches and scars
+  // thin wiggly scratches along a noise contour, sparse and individual
+  float cn = crNoise(qw * vec2(5.0, 9.0) + vVar.x * 40.0);
+  float sc2 = (1.0 - smoothstep(0.0, 0.012, abs(cn - 0.5))) * smoothstep(0.62, 0.7, crNoise(qw * 1.7 + vVar.x * 23.0));
+  crCol = mix(crCol, crCol * 1.35 + 0.03, sc2 * crScar * 0.32);
+}
+if (crScar > 0.05 && crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5 && vPat2.z < 0.5))) {
+  // rake marks (cetaceans, sharks): sets of 3-5 parallel pale tooth lines a few centimetres apart, left by a
+  // companion's teeth in play, fights or courtship; up to two sets per animal, each at its own place and angle.
+  // Hash and arithmetic only (no taps); the lines ease to a faint wash once they are under ~3 pixels apart.
+  for (int k = 0; k < 2; k++) {
+    float hk = fract(vVar.x * (41.3 + 17.1 * float(k)) + 0.29 * float(k));
+    if (float(k) > crScar * 2.2) break;
+    vec2 c = vec2(-0.3 + 0.55 * fract(hk * 7.31), 0.02 + 0.11 * fract(hk * 13.7));
+    float an = (fract(hk * 3.97) - 0.5) * 1.8;
+    vec2 dir = vec2(cos(an), sin(an)), d = qw - c;
+    vec2 r = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
+    float sp = 0.006 + 0.006 * fract(hk * 5.3), nl = 3.0 + floor(fract(hk * 9.1) * 2.99), len = 0.05 + 0.09 * fract(hk * 2.3);
+    float u = r.y / sp + 0.25 * sin(r.x * 90.0 + hk * 20.0);
+    float env = (1.0 - smoothstep(len * 0.55, len, abs(r.x))) * (1.0 - smoothstep(nl * 0.5 - 0.3, nl * 0.5 + 0.2, abs(u)));
+    float ln = mix(0.3, 1.0 - smoothstep(0.08, 0.22, abs(fract(u) - 0.5)), 1.0 - smoothstep(sp * 0.25, sp * 0.6, crFp));
+    crCol = mix(crCol, crCol * 1.5 + 0.035, env * ln * min(crScar * 1.4, 0.75));
+  }
+}
+`;
+const FRAG_GRADE = /* glsl */`
+if (uCrGrade > 0.001 && crPart != 4.0) {
+  // Colour that survives the water, as RL() in props/reef.js does for the corals: red is absorbed about four times
+  // faster than blue on the way down, so a saturated skin arrives grey-green beside a graded reef. Coloured skin gets
+  // its saturation widened and its red lifted; neutral skin (grey sharks, white bellies, silver) is left alone and
+  // keeps the water's cast. uCrGrade (main.js) is zero under the lamps, at night and in the top few metres. Within
+  // reach of the white video light (uFill, LIGHT_PATCH in water.js) the true colour is back already, so the grade
+  // eases off there: a turtle at arm's length went orange with both.
+  float gl = dot(crCol, vec3(0.3, 0.55, 0.15));
+  float gx = max(crCol.r, max(crCol.g, crCol.b)), gn = min(crCol.r, min(crCol.g, crCol.b));
+  // (wet brown fur is dull: lifted like a reef fish, sea lions came out brick red)
+#ifdef CR_MODEL
+  float gk = 0.38 * uCrGrade *   // (painted skins are full colour already)
+#else
+  float gk = 0.6 * uCrGrade *
+#endif
+  (crMode == 3.0 && vPat2.z > 0.15 && crPart != 9.0 ? 0.55 : 1.0) * smoothstep(0.18, 0.55, (gx - gn) / max(gx, 1e-4))
+    * (1.0 - 0.6 * min(uFill, 1.0) / (1.0 + 0.25 * dot(vViewPosition, vViewPosition)));
+  vec3 gc = max(vec3(0.0), gl + (crCol - gl) * 1.15);
+  gc.r *= 1.35;
+  crCol = max(mix(crCol, gc, gk), vec3(0.0));   // (?grade= above 1 extrapolates)
+}
+`;
+
+// A model's skin is a picture: one fetch for the colour, one for relief and roughness (FRAG_BUMP_M), and what tells one
+// individual from the next on top: tint, wear, scars, rake marks, a juvenile's brighter colour.
+const FRAG_COLOR_TEX = /* glsl */`
+${FRAG_FADE}
 crFp = length(fwidth(vLoc));
+float crPart = floor(vGv.x + 0.5);
+float crMode = floor(vMot.x + 0.5);
+vec3 cA = crLin(crUnpack(vCol2.y));
+float crNoGill = step(7.5, floor(crUnpack(vCol2.w).z * 255.0 + 0.5));
+float crT = 0.5 - vLoc.z, vN = vGv.y;
+vec2 qw = vec2(-vLoc.z, vLoc.y + abs(vLoc.x));
+if (crMode == 2.0 || crMode == 6.0) qw = vec2(vLoc.x, -vLoc.z);
+float crH2 = fract(vVar.x * 311.77 + 0.37), crMat = vVar.y;
+vec2 m1 = vec2(0.0), m2 = vec2(0.0);
+bool crFin = (crPart > 0.5 && crPart < 3.5 && vGv.w > 0.15) || (crPart > 6.5 && crPart < 7.5 && vMot.x < 0.5);
+vec4 crNr = mix(texture2D(uCrNrm, vUvM), vec4(0.50196, 0.50196, 0.7, 1.0), vSkM.w);
+vec3 crCol = mix(texture2D(uCrMap, vUvM).rgb, crLin(vSkM.rgb), vSkM.w) * crLin(crUnpack(vCol.x)) * 1.584;
+float crRough = clamp(mix(fract(vPat2.w), crNr.z, 0.6), 0.04, 1.0);
+float crSheen = vPat2.z;
+vec3 crGlow = vec3(0.0);
+float crBump = 0.0, crTip = 0.0, crRel = 0.0;
+#if WQ > 0
+{ // the skin of one animal is not the next one's: broad soft patches, its own seed
+  float bm = crNoise(qw * 2.3 + vVar.x * 57.0);
+  crCol *= 0.9 + 0.2 * bm;
+}
+#endif
+#if WQ >= 2
+vec2 crDtH = vec2(0.0);
+float crDtK = 0.0;
+{ // close-up skin (detailtex.js), as on the drawn animals: within 4-7 m of the lens
+  float dL = crMode == 1.0 ? 1.0 : 2.0, dR = 0.0, dC = 0.05; vec2 dS = vec2(24.0);
+  if (crMode == 0.0 && crNoGill < 0.5) { dS = vec2(4.0); dR = 0.002; dC = 0.08; }
+  else if (crMode == 0.0 || crMode == 2.0) dR = 0.0004;
+  else if (crMode == 1.0) { dS = vec2(3.0, 8.0); dR = 0.0004; }
+  if (dR > 0.0 && crPart == 0.0) {
+    vec2 dx = dFdx(qw) * dS, dy = dFdy(qw) * dS;
+    crDtK = (1.0 - smoothstep(4.0, 7.0, length(vViewPosition))) * (1.0 - smoothstep(0.6, 1.2, crFp * dS.x / (dL < 1.5 ? 0.05 : 0.125)));
+    if (crDtK > 0.001) { vec4 dt = dtRead(qw * dS, dx, dy, dL); crDtH = dt.xy * dR * crDtK; crCol *= 1.0 + (dt.w - 0.5) * 2.0 * dC * crDtK; }
+  }
+}
+#endif
+float crJuv = 1.0 - smoothstep(0.25, 0.75, crMat);
+float crScar = vVar2.x * (1.0 - crJuv);
+${FRAG_SCAR}
+if (vVar2.y > 0.01) crCol = mix(crCol, vec3(dot(crCol, vec3(0.3, 0.5, 0.2))) * 1.05, vVar2.y * 0.5);
+${FRAG_GRADE}
+diffuseColor.rgb = crCol;
+`;
+// The model's relief: its slopes turn the normal in the frame of the uv (no tangents in the vertices), and the height
+// field of the drawn details (FRAG_BUMP) goes on top.
+const FRAG_BUMP_M = /* glsl */`
+{
+  vec3 e1 = dFdx(-vViewPosition), e2 = dFdy(-vViewPosition), Nm = normal;
+  vec2 s1 = dFdx(vUvM), s2 = dFdy(vUvM);
+  vec3 a = cross(e2, Nm), b = cross(Nm, e1);
+  vec3 tg = a * s1.x + b * s2.x, bt = a * s1.y + b * s2.y;
+  float dm = max(dot(tg, tg), dot(bt, bt));
+  if (dm > 0.0 && vSkM.w < 0.5) {
+    vec2 sl = (texture2D(uCrNrm, vUvM).xy - 0.50196) * 2.0;
+    float sc = inversesqrt(dm) * faceDirection;
+    normal = normalize(tg * (sl.x * sc) - bt * (sl.y * sc) + Nm * sqrt(max(0.1, 1.0 - dot(sl, sl))));
+  }
+}
+`;
+// A relative drawn on this model's shape: its own colours and markings (FRAG_COLOR), shaded by the model's painted detail
+const FRAG_OWN = /* glsl */`
+{
+  vec3 mt = texture2D(uCrMap, vUvM).rgb, mb = textureLod(uCrMap, vUvM, 5.0).rgb;
+  float lt = dot(mt, vec3(0.3, 0.55, 0.15)), lb = dot(mb, vec3(0.3, 0.55, 0.15));
+  if (vSkM.w < 0.5) diffuseColor.rgb *= clamp(pow((lt + 0.012) / (lb + 0.012), 0.8), 0.12, 1.6);
+}
+`;
+
+const FRAG_COLOR = /* glsl */`
+${FRAG_FADE}crFp = length(fwidth(vLoc));
 float crPart = floor(vGv.x + 0.5);
 float crMode = floor(vMot.x + 0.5);
 vec3 cD = crLin(crUnpack(vCol.x)), cB = crLin(crUnpack(vCol.y)), cP = crLin(crUnpack(vCol.z)), cF = crLin(crUnpack(vCol.w));
@@ -804,31 +960,7 @@ if (crMode == 6.0) { // blanching when alarmed; a dark flush of the chromatophor
   crCol = mix(crCol, cB * 1.15, clamp(vExc - 1.0, 0.0, 1.0) * 0.55);
   crCol = mix(crCol, cP * 0.45, clamp(vExc - 2.4, 0.0, 1.0) * 0.85);
 }
-if (crScar > 0.01 && (crPart == 0.0 || crPart == 10.0)) { // healed scratches and scars
-  // thin wiggly scratches along a noise contour, sparse and individual
-  float cn = crNoise(qw * vec2(5.0, 9.0) + vVar.x * 40.0);
-  float sc2 = (1.0 - smoothstep(0.0, 0.012, abs(cn - 0.5))) * smoothstep(0.62, 0.7, crNoise(qw * 1.7 + vVar.x * 23.0));
-  crCol = mix(crCol, crCol * 1.35 + 0.03, sc2 * crScar * 0.32);
-}
-if (crScar > 0.05 && crPart == 0.0 && (crMode == 1.0 || (crMode == 0.0 && crNoGill > 0.5 && vPat2.z < 0.5))) {
-  // rake marks (cetaceans, sharks): sets of 3-5 parallel pale tooth lines a few centimetres apart, left by a
-  // companion's teeth in play, fights or courtship; up to two sets per animal, each at its own place and angle.
-  // Hash and arithmetic only (no taps); the lines ease to a faint wash once they are under ~3 pixels apart.
-  for (int k = 0; k < 2; k++) {
-    float hk = fract(vVar.x * (41.3 + 17.1 * float(k)) + 0.29 * float(k));
-    if (float(k) > crScar * 2.2) break;
-    vec2 c = vec2(-0.3 + 0.55 * fract(hk * 7.31), 0.02 + 0.11 * fract(hk * 13.7));
-    float an = (fract(hk * 3.97) - 0.5) * 1.8;
-    vec2 dir = vec2(cos(an), sin(an)), d = qw - c;
-    vec2 r = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
-    float sp = 0.006 + 0.006 * fract(hk * 5.3), nl = 3.0 + floor(fract(hk * 9.1) * 2.99), len = 0.05 + 0.09 * fract(hk * 2.3);
-    float u = r.y / sp + 0.25 * sin(r.x * 90.0 + hk * 20.0);
-    float env = (1.0 - smoothstep(len * 0.55, len, abs(r.x))) * (1.0 - smoothstep(nl * 0.5 - 0.3, nl * 0.5 + 0.2, abs(u)));
-    float ln = mix(0.3, 1.0 - smoothstep(0.08, 0.22, abs(fract(u) - 0.5)), 1.0 - smoothstep(sp * 0.25, sp * 0.6, crFp));
-    crCol = mix(crCol, crCol * 1.5 + 0.035, env * ln * min(crScar * 1.4, 0.75));
-  }
-}
-if (crPart == 10.0) {
+${FRAG_SCAR}if (crPart == 10.0) {
   // turtle shell: horn is dry-looking and matte under water, and about half of the adults carry a film of algae and
   // silt in patches over the plates (thickest on the rear half), a few nearly covered. Medium and up read one noise
   // tap for the patches; low reuses the skin micro-variation.
@@ -869,23 +1001,7 @@ if (glowMode == 4.0) {          // ctenophore comb rows: travelling rainbow
   crGlow += rb * row * (0.35 + 1.4 * uGlow) * crGlowAmt;
   crCol = mix(crCol, rb, row * 0.5);
 }
-if (uCrGrade > 0.001 && crPart != 4.0) {
-  // Colour that survives the water, as RL() in props/reef.js does for the corals: red is absorbed about four times
-  // faster than blue on the way down, so a saturated skin arrives grey-green beside a graded reef. Coloured skin gets
-  // its saturation widened and its red lifted; neutral skin (grey sharks, white bellies, silver) is left alone and
-  // keeps the water's cast. uCrGrade (main.js) is zero under the lamps, at night and in the top few metres. Within
-  // reach of the white video light (uFill, LIGHT_PATCH in water.js) the true colour is back already, so the grade
-  // eases off there: a turtle at arm's length went orange with both.
-  float gl = dot(crCol, vec3(0.3, 0.55, 0.15));
-  float gx = max(crCol.r, max(crCol.g, crCol.b)), gn = min(crCol.r, min(crCol.g, crCol.b));
-  // (wet brown fur is dull: lifted like a reef fish, sea lions came out brick red)
-  float gk = 0.6 * uCrGrade * (crMode == 3.0 && vPat2.z > 0.15 && crPart != 9.0 ? 0.55 : 1.0) * smoothstep(0.18, 0.55, (gx - gn) / max(gx, 1e-4))
-    * (1.0 - 0.6 * min(uFill, 1.0) / (1.0 + 0.25 * dot(vViewPosition, vViewPosition)));
-  vec3 gc = max(vec3(0.0), gl + (crCol - gl) * 1.15);
-  gc.r *= 1.35;
-  crCol = max(mix(crCol, gc, gk), vec3(0.0));   // (?grade= above 1 extrapolates)
-}
-diffuseColor.rgb = crCol;
+${FRAG_GRADE}diffuseColor.rgb = crCol;
 `;
 
 // Skin relief: surface-gradient bump mapping (Mikkelsen 2010) from two height fields of FRAG_COLOR. crBump is the
@@ -993,18 +1109,19 @@ const FOG_LINE = 'outgoingLight = waterFog(outgoingLight, vWPos);';
 const CR_HAZE = FOG_LINE + `
 if (vFade < 0.995) outgoingLight = mix(waterColor(normalize(vWPos - cameraPosition)), outgoingLight, smoothstep(0.25, 1.0, vFade));`;
 
-function patchShader(shader, jelly) {
+function patchShader(shader, jelly, model = 0) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <beginnormal_vertex>', VERT_MAIN)
     .replace('#include <begin_vertex>', 'vec3 transformed = crPos;');
   let fs = shader.fragmentShader
-    .replace('#include <color_fragment>', FRAG_COLOR)
+    .replace('#include <color_fragment>', model === 1 ? FRAG_COLOR_TEX : model ? FRAG_COLOR + FRAG_OWN : FRAG_COLOR)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = crRough;')
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_BUMP)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (model ? FRAG_BUMP_M : '') + FRAG_BUMP)
     .replace('#include <aomap_fragment>', FRAG_SHEEN);
   if (!fs.includes(FOG_LINE)) throw new Error('creature shader: fog line not found');
   fs = fs.replace(FOG_LINE, CR_HAZE);
   if (jelly) fs = '#define CR_JELLY\n' + fs;
+  if (model) { fs = '#define CR_MODEL ' + model + '\n' + fs; shader.vertexShader = '#define CR_MODEL ' + model + '\n' + shader.vertexShader; }
   const finT = `if (crFin || crTip > 0.0) { // thin fins and octopus arm tips let light through
       vec3 vdir = normalize(vWPos - cameraPosition);
       // toward the sun, and (seen from below) against the bright surface: fins glow as the downwelling light comes through
@@ -1064,5 +1181,16 @@ export function makeMaterials() {
     fragmentHead: FRAG_HEAD,
     patch: (sh) => patchShader(sh, true),
   });
-  return { opaque, jelly };
+  // the material of one model (models.js): tex = its two pictures; own: the species' own colours on the model's shape
+  const model = (tex, own) => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0 });
+    applyWater(m, {
+      key: own ? 'creature-own-v1' : 'creature-tex-v1',
+      uniforms: { ...uniforms, uCrMap: { value: tex[0] }, uCrNrm: { value: tex[1] } },
+      vertexHead: VERT_HEAD, fragmentHead: FRAG_HEAD,
+      patch: (sh) => patchShader(sh, false, own ? 2 : 1),
+    });
+    return m;
+  };
+  return { opaque, jelly, model };
 }

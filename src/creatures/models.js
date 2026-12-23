@@ -1,0 +1,143 @@
+// Animals with a real 3D model: modelled bodies with painted skins (models/, CC0, listed in docs/SOURCES.md; made by
+// tools/models/convert.mjs), drawn by the creature material with the same swimming motion as the bodies of build.js.
+//
+//   Models.pick(sp)      the species as a group should use it now: a copy with its model once that is loaded, else `sp`
+//                        itself (the body of build.js), and the load starts. So nothing ever waits for a download, and a
+//                        file that cannot be had costs only the looks.
+//   Models.zone(keys)    load what these species need (boot, zone jumps, the zone ahead)
+//   Models.tick()        once a frame: hands one finished picture to the GPU, drops what has not been used for longest
+//
+// A model file (.bin, gzip) holds six detail levels, LOD +1 .. -4. Vertices carry the same parts as build.js (aG: part,
+// uv packed in one number, hinge or place along the fin, height on the body or reach of the fin), see decode().
+import * as THREE from 'three';
+import { USE } from './modellist.js';
+import { VER } from './modelver.js';
+
+const DIR = 'models/';
+const CAP = { low: 16, medium: 26, high: 44, ultra: 60 };
+const _use = new Map(); // species key -> its row of USE, or null
+export function useOf(key) {
+  let u = _use.get(key);
+  if (u === undefined) { u = USE[key] || null; if (typeof u === 'string') u = { m: u }; _use.set(key, u); }
+  return u;
+}
+
+async function gunzip(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return buf; // (a server may have unpacked it already)
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+// -> { meta, lods: [{ pos, nor, g, idx, tris }] } as build.js makes them, finest first
+export function decode(buf) {
+  const dv = new DataView(buf), jl = dv.getUint32(4, true);
+  if (dv.getUint32(0, true) !== 0x314d4242) throw new Error('not a model file');
+  const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl)));
+  let o = 8 + jl;
+  const take = (T, n) => { const a = new T(buf, o, n); o += (n * T.BYTES_PER_ELEMENT + 3) & ~3; return a; };
+  const lods = meta.lods.map(([nv, nt, col]) => { // (col: no uv, the skin's colour at every vertex: a negative number)
+    const p = take(Int16Array, nv * 3), q = take(Int8Array, nv * 4), uv = take(Uint16Array, nv * 2), e = take(Int16Array, nv * 2), idx = take(Uint16Array, nt * 3);
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), g = new Float32Array(nv * 4);
+    for (let v = 0; v < nv; v++) {
+      for (let k = 0; k < 3; k++) { pos[v * 3 + k] = p[v * 3 + k] / 32767 * 2; nor[v * 3 + k] = q[v * 4 + k] / 127; }
+      g[v * 4] = q[v * 4 + 3]; g[v * 4 + 1] = (uv[v * 2] * 4096 + uv[v * 2 + 1]) * (col ? -1 : 1) - (col ? 1 : 0); g[v * 4 + 2] = e[v * 2] / 32767 * 2; g[v * 4 + 3] = e[v * 2 + 1] / 32767 * 2;
+    }
+    return { pos, nor, g, idx, tris: nt };
+  });
+  return { meta, lods };
+}
+
+export class Models {
+  constructor(sys, make) {
+    this.sys = sys; this.make = make; this.recs = new Map(); this.list = []; this.up = []; this.running = 0; this.queue = [];
+    this.on = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('models') === '0') && typeof DecompressionStream !== 'undefined' && typeof createImageBitmap !== 'undefined';
+    const t = sys.env.tier;
+    this.cap = CAP[t] || 40; this.px = t === 'low' ? [512, 512] : t === 'medium' ? [1024, 512] : [1024, 1024];
+    this.clock = 0;
+  }
+  rec(name) {
+    let r = this.recs.get(name);
+    if (!r) { r = { name, state: 0, lods: null, meta: null, tex: null, mats: {}, refs: 0, used: 0, done: null, tries: 0 }; this.recs.set(name, r); this.list.push(r); }
+    return r;
+  }
+  // 0 not asked for, 1 on its way, 2 ready, 3 failed
+  want(name, first = false) {
+    const r = this.rec(name);
+    if (r.state !== 0 || !this.on) return r;
+    r.state = 1; r.done = new Promise((ok) => { r.ok = ok; });
+    if (first) this.queue.unshift(r); else this.queue.push(r);
+    this._pump();
+    return r;
+  }
+  _pump() {
+    while (this.running < 4 && this.queue.length) {
+      const r = this.queue.shift(); this.running++;
+      this._load(r).catch(() => { r.state = ++r.tries < 2 ? 0 : 3; r.ok(false); }).finally(() => { this.running--; this._pump(); });
+    }
+  }
+  async _load(r) {
+    const get = async (u) => { const a = await fetch(DIR + u + '?v=' + (VER[r.name] || 0)); if (!a.ok) throw new Error(u + ' ' + a.status); return a; };
+    const pic = async (px, s) => createImageBitmap(await (await get(`${px}/${r.name}-${s}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const [bin, c, n] = await Promise.all([r.lods ? null : get(r.name + '.bin').then((a) => a.arrayBuffer()).then(gunzip), pic(this.px[0], 'c'), pic(this.px[1], 'n')]);
+    if (bin) { const d = decode(bin); r.lods = d.lods; r.meta = d.meta; }
+    r.tex = [c, n].map((im, i) => {
+      const t = new THREE.Texture(im);
+      t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = i ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = this.sys.env.tier === 'low' ? 1 : 4; t.needsUpdate = true;
+      t.onUpdate = () => { im.close(); t.onUpdate = null; };
+      return t;
+    });
+    this.up.push(r);
+  }
+  // hand pictures to the GPU: all that are waiting (flush: behind the title card), else one a call
+  tick(flush = false) {
+    this.clock++;
+    while (this.up.length) {
+      const r = this.up[0], k = r.k || 0;
+      try { this.sys.env.renderer.initTexture(r.tex[k]); } catch (e) { /* drawn later, then */ }
+      if (k) { this.up.shift(); r.k = 0; r.used = this.clock; r.state = 2; r.ok(true); } else r.k = 1;
+      if (!flush) break;
+    }
+    if ((this.clock & 127) === 0) this._evict();
+  }
+  _evict() {
+    let n = 0; for (const r of this.list) if (r.state === 2) n++;
+    while (n > this.cap) {
+      let o = null; for (const r of this.list) if (r.state === 2 && r.refs === 0 && (!o || r.used < o.used)) o = r;
+      if (!o || this.clock - o.used < 1800) return;
+      for (const t of o.tex) t.dispose();
+      for (const k in o.mats) o.mats[k].dispose();
+      o.tex = null; o.mats = {}; o.state = 0; n--; // (the vertices stay: 1 MB at most, and GeoCache may still hold them)
+    }
+  }
+  mat(r, own) { const k = own ? 'own' : 'tex'; return r.mats[k] || (r.mats[k] = this.make(r.tex, own)); }
+
+  pick(sp) {
+    if (!this.on || sp.model) return sp;
+    const u = useOf(sp.key);
+    if (!u) return sp;
+    const r = this.want(u.m, true);
+    if (r.state !== 2) return sp;
+    r.used = this.clock;
+    return this.dress(sp, u, r);
+  }
+  // the species with its model: same key, same behaviour, its own geometry key
+  dress(sp, u, r) {
+    let d = u.dressed;
+    if (!d || d.model !== r) {
+      d = u.dressed = { ...sp, gk: sp.key + '@' + r.name, model: r, modelOwn: !!u.own };
+      if (!u.own) d.col = { ...sp.col, d: u.tint ?? 0xd0d0d0, a: sp.col.a || 0 };
+      if (u.sheen !== undefined) d.sheen = u.sheen;
+      if (u.rough !== undefined) d.rough = u.rough;
+    }
+    return d;
+  }
+  // load the models of these species; resolves when all have arrived or failed
+  zone(keys, first = false) {
+    const all = [];
+    if (this.on) for (const k of keys) { const u = useOf(k); if (u) { const r = this.want(u.m, first); if (r.state === 1) all.push(r.done); } }
+    return Promise.all(all);
+  }
+}
+// The geometry of a dressed species at one level (build.js buildSpecies)
+export const modelGeo = (sp, lod) => sp.model.lods[Math.min(5, Math.max(0, 1 - lod))];

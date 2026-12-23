@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { makeMaterials } from './shader.js';
 import { GeoCache, Encounter } from './encounter.js';
 import { heroCount, heroVariant } from './build.js';
+import { Models, useOf } from './models.js';
 import { Director } from './director.js';
 import { commonName, FACTS } from './species.js';
 import { FX } from './fx.js';
@@ -29,6 +30,7 @@ export class Creatures {
     this.world = world; this.env = env;
     this.shape = env.shape; this.seq = env.seq; this.U = env.U; this.seed = env.seed | 0;
     this.mats = makeMaterials();
+    this.models = new Models(this, this.mats.model); this._mdT = 0;
     // (96 before background life, whose coarse levels would push out the prewarmed species; 128 before the hero variants,
     // which add a few level-0 builds per turtle / shark / grouper / ray species in the zone)
     this.cache = new GeoCache(152); this._hvN = 0;
@@ -77,6 +79,7 @@ export class Creatures {
         const sp = this.director.nextPrewarm(this.ctx);
         if (!sp) break;
         this.cache.prebuild(sp);
+        if (this.models.on && useOf(sp.key)) { this.models.zone([sp.key]); continue; }
         // hero species: one of the other builds too, so the first group already has a choice (heroPick queues the rest)
         const nv = heroCount(sp);
         if (nv > 1) this.wantLod(heroVariant(sp, 1 + this._hvN++ % (nv - 1)), 0);
@@ -400,7 +403,20 @@ export class Creatures {
     }
   }
 
+  // The models of a zone's animals (boot, zone jumps): resolves when they are ready to draw, or failed
+  zoneModels(zone) {
+    const p = this.models.zone(this.director.zoneKeys(zone), true);
+    let on = true;
+    const go = () => { if (on) { this.models.tick(true); setTimeout(go, 30); } }; // (no frames are drawn meanwhile)
+    go();
+    return p.finally(() => { on = false; });
+  }
   update(dt, time, cam) {
+    this.models.tick();
+    if ((this._mdT -= dt) < 0 && this.models.on) { // the zones coming up
+      this._mdT = 4;
+      for (const g of this.seq.weights(cam.s + 260)) this.models.zone(this.director.zoneKeys(g.key));
+    }
     const t0 = performance.now();
     const c = this.ctx;
     if (LOAD.cr !== this._loadK) { // the quality controller asks for fewer animals (or allows them back): new groups follow

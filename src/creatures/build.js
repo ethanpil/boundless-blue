@@ -2,6 +2,7 @@
 // (nose/front at z = +0.5, tail tip near z = -0.5, dorsal +y, lateral x) and scaled per
 // instance. Upright plans (jellies, octopus, seahorse) use local +y as their axis.
 // Vertex attribute aG = (part, v, u|lateral|rootX|index, w|flex|distance) — see shader.js.
+import { modelGeo } from './models.js';
 import { mulberry32 } from '../noise.js';
 
 export const PART = { BODY: 0, MEDIAN: 1, PAIRED: 2, CAUDAL: 3, EYE: 4, GLOW: 5, ARM: 6, FLIPPER: 7, TOOTH: 8, BEAK: 9, SHELL: 10 };
@@ -1148,6 +1149,7 @@ export const hasSpeck = (sp) => !NOT_FISH.has(sp.plan);
 const PLAN_EXT = new Map();
 export function registerPlan(name, build, { speck = false } = {}) { PLAN_EXT.set(name, build); if (!speck) NOT_FISH.add(name); }
 export function buildSpecies(sp, lod = 0) {
+  if (sp.model) return modelGeo(sp, hasSpeck(sp) ? lod : Math.max(lod, -1)); // (models.js)
   if (lod < -1 && !hasSpeck(sp)) lod = -1;
   const ext = PLAN_EXT.get(sp.plan);
   if (ext) return ext(sp, Math.max(lod, -3)); // (registered plans have no card: see hasCard)

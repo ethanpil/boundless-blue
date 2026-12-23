@@ -2,7 +2,7 @@
 // The page itself comes from the network when that answers within 4 s, so an update shows on the next visit; scripts
 // carry their version in the address, so a stored one is never out of date; pictures are shown from the store and
 // refreshed behind it.
-const FILES = ["dist/start.js?v=7d11310b82","dist/main.js?v=bb5f3196a7","dist/worker.js?v=a3069fbda5"];
+const FILES = ["dist/start.js?v=7d11310b82","dist/main.js?v=0ff509ed7c","dist/worker.js?v=a3069fbda5"];
 const CODE = 'bb-code', MEDIA = 'bb-media', PAGE = './';
 
 self.addEventListener('install', (e) => {
@@ -31,11 +31,21 @@ async function media(req, e) {
   return saved;
 }
 
+// models carry their version in the address as well: never fetched twice, and an older version goes when a newer one comes
+async function model(req) {
+  const c = await caches.open(MEDIA), saved = await c.match(req);
+  if (saved) return saved;
+  const r = await fetch(req);
+  if (r.ok) { const copy = r.clone(); c.delete(req, { ignoreSearch: true }).then(() => c.put(req, copy)).catch(() => {}); }
+  return r;
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request, u = new URL(req.url), root = new URL(self.registration.scope);
   if (req.method !== 'GET' || u.origin !== root.origin || !u.pathname.startsWith(root.pathname)) return;
   const f = u.pathname.slice(root.pathname.length);
   if (req.mode === 'navigate') { if (f === '' || f === 'index.html') e.respondWith(page(req)); }
   else if (f.startsWith('dist/') && u.search) e.respondWith(code(req));
+  else if (f.startsWith('models/') && u.search) { if (req.cache !== 'reload') e.respondWith(model(req)); }
   else if (/^(textures|thumbs|icons)\//.test(f) || f === 'manifest.webmanifest') { if (req.cache !== 'reload') e.respondWith(media(req, e)); }
 });

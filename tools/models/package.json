@@ -1,0 +1,7 @@
+{
+  "name": "boundless-blue-models",
+  "private": true,
+  "type": "module",
+  "description": "Offline conversion of CC0 3D models into the small files the site loads (see README.md here). Not needed to build the site.",
+  "dependencies": { "meshoptimizer": "^0.25.0", "sharp": "^0.34.0", "three": "0.186.1", "three-mesh-bvh": "^0.9.0" }
+}

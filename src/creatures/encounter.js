@@ -136,6 +136,8 @@ export class GeoCache {
 // geometry is built, else the next one that is, and the seed's own choice is queued for idle time (building level 0 at
 // spawn time would stall the frame). Big schools keep the authored build. plan.gv forces a build (gallery, tests).
 function heroPick(sys, sp, plan) {
+  const md = sys.models ? sys.models.pick(sp) : sp; // (a real model, once it is loaded)
+  if (md !== sp) return md;
   const nv = heroCount(sp);
   if (nv < 2) return sp;
   if (plan.gv !== undefined) return heroVariant(sp, plan.gv % nv);
@@ -253,7 +255,8 @@ export class Encounter {
     this.geo = geo; this.lod = 0; this.lodGeo = [null, null, null, null, geo]; this.lodEntry = [null, null, null, null, this.entry]; // LOD -4..0
     this.instAttrs = [aCol, aCol2, aPat, aPat2, aMot, aVar, aVar2];
     this.tris = this.entry.tris * n;
-    const mat = sp.translucent ? sys.mats.jelly : sys.mats.opaque;
+    const mat = sp.model ? sys.models.mat(sp.model, sp.modelOwn) : sp.translucent ? sys.mats.jelly : sys.mats.opaque;
+    if (sp.model) sp.model.refs++;
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
@@ -3625,6 +3628,7 @@ export class Encounter {
   dispose() {
     const sys = this.sys;
     sys.world.remove(this.mesh);
+    if (this.sp.model) { this.sp.model.refs--; this.sp.model.used = sys.models.clock; }
     for (let k = 0; k < 5; k++) if (this.lodGeo[k]) sys.cache.release(this.lodEntry[k], this.lodGeo[k]);
     this.mesh.dispose();
     if (this.nearMesh) {
