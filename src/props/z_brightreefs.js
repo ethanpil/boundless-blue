@@ -51,6 +51,7 @@ const pastel = (pal) => { const t = tintFrom(pal, 0.08), o = { knollLo: t, pave:
 
 // ---- cushions (free: a test for room among another layer's things): palm-sized to bucket-sized branching corals (cauliflower corals, young staghorns), pale at the tips,
 // growing in patches of one colour all over the reef beside the route
+const CUSHIONS = { m: ['poci', 'cory', 'stag', 'poci', 'turb', 'digit', 'cactus'], lo: 0.6 };
 function cushion(seed) {
   const b = new Builder(), rng = mulberry32(seed * 977 + 5), n = 15 + Math.floor(rng() * 7), W = 0.4 + 0.12 * rng(), H = 0.42 + 0.2 * rng(), fat = 0.8 + 0.5 * rng();
   for (let k = 0; k < n; k++) {
@@ -61,7 +62,7 @@ function cushion(seed) {
     // (the growing tip is pale)
     const i = b.vc - 1; b.C[i * 3] = b.C[i * 3 + 1] = b.C[i * 3 + 2] = 1.5; b.P[i * 3] += d[0] * 0.03; b.P[i * 3 + 1] += d[1] * 0.03; b.P[i * 3 + 2] += d[2] * 0.03;
   }
-  const t = b.build(); t.solid = false; t.label = 'Cauliflower coral'; return t;
+  const t = b.build(); t.solid = false; t.label = 'Cauliflower coral'; t.scan = CUSHIONS; return t;
 }
 const CUSH = []; // (made one per step, by the first chunk that needs them)
 // pal: colours; per: patches per chunk at full budget; reach: metres to the sides

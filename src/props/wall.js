@@ -85,6 +85,7 @@ export function* initWall() {
   lab(W.whip, 'Whip coral', null);
   lab(W.crin, 'Feather star', 'Feather stars climb to high perches at night to comb plankton from the current');
   lab(W.enc, 'Encrusting sponge', null); lab(W.encHi, 'Encrusting sponge', null);
+  for (const t of W.sun) t.scan = { m: 'tuba', lo: 0.6 };
   lab(W.sun, 'Sun coral (Tubastraea)', 'Sun corals have no algae; they open at night to catch plankton in the shade');
   for (const t of [...W.crin, ...W.whip]) t.solid = false;
   return W;

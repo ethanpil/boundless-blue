@@ -39,7 +39,8 @@ const NAME = { white: 'Lophelia coral (white)', orange: 'Lophelia coral (orange)
 const hiT = (tier) => tier === 'high' || tier === 'ultra';
 const colOpts = (tier, h, orange) => ({ h, col: orange ? LIVE_ORANGE : LIVE_WHITE, detail: hiT(tier) ? 1 : 0, maxSeg: hiT(tier) ? 160 : 110 });
 const deadOpts = (tier, h) => ({ h, live: 0, broken: 0.3, spread: 1.35, detail: 0, maxSeg: hiT(tier) ? 90 : 60 });
-const labelLive = (t, orange) => lab(t, orange ? NAME.orange : NAME.white, orange ? CC_FACTS.orange : CC_FACTS.white);
+const REAL = { m: ['madre', 'enallo', 'madre'], lo: 0.5 }; // (scans.js)
+const labelLive = (t, orange) => lab(Object.assign(t, { scan: REAL }), orange ? NAME.orange : NAME.white, orange ? CC_FACTS.orange : CC_FACTS.white);
 function* labelled(it, f) { const t = yield* it; return t ? f(t) : t; }
 export const recipeOf = (g) => recipe(g, 'nb6cc', (g) => {
   const u = (k) => sv(g, 640 + k), darwin = coldCoral(g).darwin;
@@ -281,7 +282,7 @@ export function* layoutCcA(ctx) {
       const ib = pick(rng, lo), sc = 0.9 + rng() * 0.3, R = upTo(p.n, rng() * TAU), Pp = [p.x - p.n[0] * 0.006, p.y - p.n[1] * 0.006, p.s + p.n[2] * 0.006];
       if (!grips(it, ctx.s0, ib.tpl, R, sc, sc, sc, Pp, 0.045)) continue;
       if (!clearBox(pc, Pp[0], Pp[2], Pp[1], Pp[1] + 0.05, 0.1, SOFT)) continue;
-      if (iput(ctx, ib, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, tint(rng, 0.1), 'item')) n++;
+      if (iput(ctx, ib, Pp[0], Pp[1], Pp[2], R, sc, sc, sc, tint(rng, 0.1), 'item')) { n++; it.raw = true; } // (it sits on this very shape)
     }
   }
   // the mounds themselves (labels at their crowns)

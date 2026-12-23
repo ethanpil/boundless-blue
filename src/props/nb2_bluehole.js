@@ -52,6 +52,7 @@ export function* initBluehole() {
   lab(B.black, 'Black coral', 'Black corals grow below the reach of strong light, on deep walls and under overhangs.');
   lab(B.plate, 'Plate coral', 'On the wall, plate corals grow in flat shelves to catch the light falling in from above.');
   lab(B.enc, 'Encrusting sponge', null);
+  for (const t of B.sun) t.scan = { m: 'tuba', lo: 0.6 };
   lab(B.sun, 'Sun coral (Tubastraea)', null);
   lab(B.crin, 'Feather star', null);
   lab(B.ledge, 'Limestone ledge', 'Blue holes formed as caves in limestone during the ice ages, when the sea was 120 m lower.');

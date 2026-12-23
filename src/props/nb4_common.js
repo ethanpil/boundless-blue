@@ -236,6 +236,7 @@ function stagedNB4(layout, nBuild, part) {
     if (FS) for (const j of FS.jobs) jobs.push({ ib: j });
     for (const b0 of L.batches) {
       if (!b0 || !b0.items.length) continue;
+      if (b0 instanceof IBatch && FS && FS.far.get(b0) === null) continue; // (scans.js draws them)
       if (b0 instanceof IBatch) { jobs.push({ ib: b0 }); continue; }
       const b = (FS && FS.far.get(b0)) || b0;
       const its = b.items;

@@ -5,6 +5,7 @@
 // pillow or boulder of a pile) has its bottom flattened onto y = 0, so the whole footprint is contact band:
 // seated with groundY it is buried at the high spots and never hovers over a dip.
 import { Builder, TAU, fbm3, vn3, sat, sstep, lerp, icosphere } from './core.js';
+import { ROCK_N, ROCK_SCANS } from './rockscans.js';
 import { mulberry32 } from '../noise.js';
 
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -219,6 +220,25 @@ function topOf(b, v0) { let top = 0; for (let i = v0; i < b.vc; i++) top = Math.
 // kind: 'round' | 'angular' | 'erratic' | 'tafoni' | 'block', or a silhouette of rockForm: 'wedge' | 'shelf' |
 // 'ledge' | 'split' | 'facet'. Proportions vary widely (squat, tall, elongated), and the cut faces of the angular
 // kinds are shaded flat with sharp edges (creaseNormals).
+// Real boulders (rockscans.js): how far their surface is from the middle in every direction, blended over the four
+// nearest entries. -> { s: proportions, r(x, y, z) } for a unit direction
+const SCANS = [];
+function scannedRock(k) {
+  if (SCANS[k]) return SCANS[k];
+  const q = ROCK_SCANS[k], b = atob(q[3]), N = ROCK_N, m = new Float32Array(N * N);
+  for (let i = 0; i < m.length; i++) m[i] = b.charCodeAt(i) / 255 * 1.8;
+  const at = (i, j) => { // (over an edge of the octahedron's square the map goes on mirrored)
+    if (i < 0) { i = 0; j = N - 1 - j; } else if (i >= N) { i = N - 1; j = N - 1 - j; }
+    if (j < 0) { j = 0; i = N - 1 - i; } else if (j >= N) { j = N - 1; i = N - 1 - i; }
+    return m[j * N + i];
+  };
+  return (SCANS[k] = { s: q, r(x, y, z) {
+    const l = Math.abs(x) + Math.abs(y) + Math.abs(z), a = x / l, c = z / l;
+    const u = ((y < 0 ? (1 - Math.abs(c)) * (a < 0 ? -1 : 1) : a) + 1) / 2 * N - 0.5, v = ((y < 0 ? (1 - Math.abs(a)) * (c < 0 ? -1 : 1) : c) + 1) / 2 * N - 0.5;
+    const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
+    return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+  } });
+}
 const FORM_KINDS = { wedge: 1, shelf: 1, ledge: 1, split: 1, facet: 1 };
 export function* boulder(seed, { litho = 'granite', kind = 'round', detail = 3, growth = 0.7, big = false } = {}) {
   if (kind === 'ledge') return yield* ledge(seed, { litho, detail, growth, big });
@@ -231,9 +251,12 @@ export function* boulder(seed, { litho = 'granite', kind = 'round', detail = 3, 
     if (u < 0.25) sx *= 1.3 + rng() * 0.4; else if (u < 0.42) { sy *= 0.6; sx *= 1.15; sz *= 1.15; } else if (u < 0.54) sy *= 1.3 + rng() * 0.3;
   }
   const amp = cut ? 0.1 + rng() * 0.1 : kind === 'ledge' || kind === 'shelf' ? 0.1 + rng() * 0.08 : 0.18 + rng() * 0.16, f1 = 0.75 + rng() * 0.9;
-  const skx = (rng() - 0.5) * 0.5, skz = (rng() - 0.5) * 0.5;
+  let skx = (rng() - 0.5) * 0.5, skz = (rng() - 0.5) * 0.5;
   const planes = [];
-  const np = kind === 'angular' ? 5 + Math.floor(rng() * 5) : kind === 'block' ? 6 : !FORM_KINDS[kind] && rng() < 0.4 ? 1 : 0;
+  // three in four take the shape of a real boulder; the pitted, split, shelved and layered ones keep their own
+  const real = kind !== 'tafoni' && kind !== 'split' && kind !== 'shelf' && rng() < 0.75 ? scannedRock(Math.floor(rng() * ROCK_SCANS.length)) : null, flip = rng() < 0.5 ? -1 : 1;
+  if (real) { sx = real.s[0] * (0.88 + rng() * 0.24) * 0.95; sy = real.s[1] * (0.9 + rng() * 0.35) * 1.05; sz = real.s[2] * (0.88 + rng() * 0.24) * 0.95; skx *= 0.4; skz *= 0.4; }
+  const np = real ? 0 : kind === 'angular' ? 5 + Math.floor(rng() * 5) : kind === 'block' ? 6 : !FORM_KINDS[kind] && rng() < 0.4 ? 1 : 0;
   for (let k = 0; k < np; k++) {
     let n;
     if (kind === 'block') { const a = (k % 4) * TAU / 4 + rng() * 0.3; n = k < 4 ? [Math.cos(a), (rng() - 0.5) * 0.2, Math.sin(a)] : [(rng() - 0.5) * 0.3, k === 4 ? 1 : -1, (rng() - 0.5) * 0.3]; }
@@ -242,12 +265,12 @@ export function* boulder(seed, { litho = 'granite', kind = 'round', detail = 3, 
     planes.push([n[0] / l, n[1] / l, n[2] / l, (kind === 'block' ? 0.62 : 0.5) + rng() * 0.32]);
   }
   const pitT = kind === 'tafoni' ? 0.2 + rng() * 0.12 : rng() < 0.2 ? 0.42 : 9, exf = litho.indexOf('ranite') > 0 && kind === 'round' ? 0.035 : 0;
-  const fl = -(0.2 + rng() * 0.16), form = FORM_KINDS[kind] ? rockForm(kind, rng, fl) : null;
+  const fl = -(0.2 + rng() * 0.16) * (real ? 1.5 : 1), form = FORM_KINDS[kind] && !real ? rockForm(kind, rng, fl) : null;
   const tag = new Uint8Array(icosphere(detail).pos.length / 3), p = [0, 0, 0], i0 = b.I.length;
   let vi = 0;
   const v0 = yield* blobG(b, detail, (x, y, z, o) => {
-    let d = 1 + amp * fbm3(x * f1 + ox, y * f1, z * f1, 3, seed) + 0.06 * vn3(x * 4.6 + ox, y * 4.6, z * 4.6, seed + 3);
-    if (kind === 'erratic') d -= amp * 0.6 * sstep(0.1, 0.8, y) * fbm3(x * f1 + ox, y * f1, z * f1, 2, seed); // ice-scoured top
+    let d = real ? real.r(x * flip, y, z) : 1 + amp * fbm3(x * f1 + ox, y * f1, z * f1, 3, seed) + 0.06 * vn3(x * 4.6 + ox, y * 4.6, z * 4.6, seed + 3);
+    if (kind === 'erratic') d -= amp * (real ? 0 : 0.6) * sstep(0.1, 0.8, y) * fbm3(x * f1 + ox, y * f1, z * f1, 2, seed); // ice-scoured top
     if (pitT < 1) d -= 0.13 * sstep(pitT, pitT + 0.12, vn3(x * 5.5 + ox, y * 5.5, z * 5.5, seed + 5));
     if (exf) d += exf * Math.abs(Math.sin((y + 0.3 * vn3(x, y, z, seed + 8)) * 9));
     p[0] = x * d; p[1] = y * d; p[2] = z * d;
@@ -258,10 +281,10 @@ export function* boulder(seed, { litho = 'granite', kind = 'round', detail = 3, 
     }
     let px = p[0], py = p[1] * sy, pz = p[2];
     if (py < fl * sy) { py = fl * sy + (py - fl * sy) * 0.1; tg = 0; }
-    tag[vi++] = cut || form ? tg : 0;
+    tag[vi++] = !real && (cut || form) ? tg : 0;
     o[0] = px * sx + skx * (py - fl * sy); o[1] = py - fl * sy; o[2] = pz * sz + skz * (py - fl * sy);
   });
-  if (cut || form) creaseNormals(b, v0, i0, tag);
+  if (!real && (cut || form)) creaseNormals(b, v0, i0, tag);
   const top = topOf(b, v0), key = texKey(rng), tmp = [0, 0, 0];
   yield* paintG(b, v0, (i, x, y, z, nx, ny, nz, o) => {
     lithoCol(L, x, y, z, seed, tmp);

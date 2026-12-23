@@ -213,6 +213,9 @@ export function* initDebris() {
     girder: yield* each([1, 2, 3], girders), tyre: yield* each([1, 2, 3], tyres), bottles: yield* each([1, 2], bottles), gas: yield* each([1, 2], gasBottles),
   }; yield;
   const D = T.debris;
+  // the scanned pieces that stand for them when they are loaded (scans.js)
+  for (const t of D.cannon) t.scan = { m: 'cannon', lo: 0.95, hi: 1.1 }; for (const t of D.anchor.slice(0, 2)) t.scan = { m: 'anchor', lo: 0.95, hi: 1.05 };
+  for (const t of D.barrel) t.scan = { m: 'cask', lo: 0.95, hi: 1.05, grow: 0.7 };
   for (const k in D) for (const t of D[k]) growthFilm(t.fx); // a faint growth film, like the hulls
   for (const t of D.anchor.slice(0, 2)) { t.label = 'Admiralty anchor'; t.fact = 'Old anchors had a stock across the shank, so one fluke always dug into the seabed.'; } yield;
   for (const t of D.anchor.slice(2)) { t.label = 'Stockless anchor'; t.fact = 'Stockless anchors, from the 1820s on, could be hauled right up into the hawse pipe.'; } yield;

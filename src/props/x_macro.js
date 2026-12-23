@@ -679,7 +679,7 @@ function spoils(ctx, c, x, y, s) {
 }
 // every vertex of the props already in the chunk against the candidates (sliced)
 function* scan(ctx, C, Y) {
-  const s0 = ctx.s0, meshes = [], M = new THREE.Matrix4(), v = new THREE.Vector3();
+  const s0 = ctx.s0, meshes = [], copies = [], M = new THREE.Matrix4(), v = new THREE.Vector3();
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const c of C) {
     c.bx0 = Math.min(c.ax, c.bx, c.sx, c.x) - 0.6; c.bx1 = Math.max(c.ax, c.bx, c.sx, c.x) + 0.6;
@@ -687,7 +687,7 @@ function* scan(ctx, C, Y) {
     x0 = Math.min(x0, c.bx0); x1 = Math.max(x1, c.bx1); z0 = Math.min(z0, c.bz0); z1 = Math.max(z1, c.bz1);
   }
   /* (the Node audit's mock chunk has no meshes) */
-  if (ctx.group && ctx.group.traverse) ctx.group.traverse((m) => { if (m.isMesh && m.geometry && !m.userData.fineTwin && m.material && !m.material.transparent && m.material.depthWrite !== false && m.material !== KEEP) meshes.push(m); });
+  if (ctx.group && ctx.group.traverse) ctx.group.traverse((m) => { if (m.userData.scans) copies.push(m.userData.scans); if (m.isMesh && m.geometry && !m.userData.fineTwin && m.material && !m.material.transparent && m.material.depthWrite !== false && m.material !== KEEP) meshes.push(m); });
   const test = (x, y, z) => {
     for (let k = 0; k < C.length; k++) {
       const c = C[k];
@@ -695,6 +695,13 @@ function* scan(ctx, C, Y) {
       if (spoils(ctx, c, x, y, s0 - z)) c.bad = true;
     }
   };
+  for (const L of copies) for (const e of L) { // scanned corals (scans.js): their coarse copies stand for them
+    const z = e.z - e.oz, r = e.r + 0.6;
+    if (e.x < x0 - r || e.x > x1 + r || z < z0 - r || z > z1 + r || !e.rc.lods) continue;
+    if (Y.over()) { yield; Y.reset(); }
+    const P = e.rc.lods[2].attributes.position.array, m = e.M;
+    for (let i = 0; i < P.length; i += 3) test(m[0] * P[i] + m[3] * P[i + 1] + m[6] * P[i + 2] + m[9], m[1] * P[i] + m[4] * P[i + 1] + m[7] * P[i + 2] + m[10], m[2] * P[i] + m[5] * P[i + 1] + m[8] * P[i + 2] + m[11]);
+  }
   for (const m of meshes) {
     // the mesh's matrix relative to the chunk group
     M.identity();

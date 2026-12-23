@@ -261,6 +261,7 @@ function coralHead(sd) {
   const grow = key > 5 ? 0.32 : key > 1.5 ? 0.3 : 0.1;
   b.paint(0, (i, x, y, z, nx, ny, nz, o) => { o[3] = grow; o[4] = key; });
   const t = b.build();
+  if (key < 5) t.scan = { m: key < 1.5 ? BRAINS : MASSES, lo: 0.4, up: 1.05 };
   if (key > 5) { t.label = 'Reef rock'; t.fact = 'Most of a reef is old coral skeleton, cemented by coralline algae and riddled with burrows.'; }
   return t;
 }
@@ -464,6 +465,7 @@ function knoll(sd, fam, lo = false) {
   });
   const padT = pad.build(), top = (x, z) => Math.max(0, padT.rayDown(x, z)), sup = new Builder();
   b.append(pad); sup.append(pad);
+  const bare = new Builder(), parts = []; bare.append(pad); // (without the colonies that have a scan: scans.js)
   // tight obstacle capsules: the pad and each raised colony fitted on their own (one fit over the whole
   // knoll wrapped a flat 6 m mound in two capsules reaching metres above the reef). A pad strip's round
   // section is wider than the mound is thick, so it sinks until its top meets the pad's top: the mound
@@ -487,11 +489,14 @@ function knoll(sd, fam, lo = false) {
     else if (f === 'table') tableInto(c, rng, x, z, Math.min(0.48, r * 0.9), t, pickC(rng, TABLE));
     else digitsInto(c, rng, x, z, r, t + r * (0.8 + rng() * 0.6), pickC(rng, DIGIT));
     b.append(c); if (SOLID.has(f)) sup.append(c);
-    for (const o of c.build().capsules(1, 1, 2).list) obs.push(o.slice());
+    const ct = c.build();
+    ct.scan = FORM_SCAN[f]; parts.push(ct);
+    for (const o of ct.capsules(1, 1, 2).list) obs.push(o.slice());
     if (r > mainR) { mainR = r; main = f; }
   }
   cullBase(b, 0.02);
   const t = b.build();
+  if (parts.length) { cullBase(bare, 0.02); t.bare = bare.build(); t.bare.hv = t.vc; t.parts = parts; }
   [t.label, t.fact] = FORM_NAME[main] || FORM_NAME.dome;
   t.support = true; t.supTpl = sup.build(); t.obs = obs;
   return t;
@@ -575,7 +580,8 @@ function reefHead(sd) {
     }
   }
   cullBase(b, BASE_Y + 0.01);
-  const t = b.build();
+  const t = b.build(); // (up: what settles on a head is seated on this shape: the scan is laid a little above it)
+  t.scan = [{ m: ['dome', 'lumps', 'honey', 'dome'], lo: 0.4, up: 1.07 }, { m: BRAINS, lo: 0.4, up: 1.07 }, { m: ['pillar', 'honey', 'lumps'], lo: 0.4, up: 1.07 }, { m: ['column', 'knobs', 'finger'], up: 1.05 }][kind];
   [t.label, t.fact] = FORM_NAME[f];
   t.support = true; if (sup) t.supTpl = sup;
   return t;
@@ -586,35 +592,44 @@ function reefHead(sd) {
 // overgrown. Each dome's flat base (inside the tier below it, or on the floor) is culled.
 function towerHead(sd) {
   const b = new Builder(), rng = mulberry32(sd * 6271 + 3), tiers = 3 + (rng() < 0.4 ? 1 : 0);
-  let y = 0, r = 1.35 + rng() * 0.25, cx = 0, cz = 0;
+  let y = 0, r = 1.35 + rng() * 0.25, cx = 0, cz = 0; const parts = [];
   for (let k = 0; k < tiers; k++) {
     const c = new Builder(), h = r * (0.85 + rng() * 0.3), pal = k % 2 ? BRAINP : HEADP, key = k % 2 ? 0.62 + rng() * 0.76 : 2;
     domeInto(c, rng, cx, cz, r, h, k ? 3 : 4, pickC(rng, pal), key, 0.16 + rng() * 0.08, 1.4 + rng() * 0.8, true);
     c.xform(0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0, y, 0);
     cullBase(c, y + BASE_Y + 0.01);
     b.append(c);
+    const ct = c.build(); ct.scan = { m: k % 2 ? BRAINS : MASSES, lo: 0.4, up: 1.05 }; parts.push(ct);
     // the next tier starts well inside this one (its rim at ~60 % of this dome's height leaves a ledge)
     const a = rng() * TAU, off = r * 0.18 * rng();
     y += h * (0.55 + rng() * 0.1); cx += Math.cos(a) * off; cz += Math.sin(a) * off; r *= 0.66 + rng() * 0.1;
   }
   const t = b.build();
-  t.label = 'Coral bommie'; t.support = true;
+  t.label = 'Coral bommie'; t.support = true; t.parts = parts;
   return t;
 }
 
+// The scanned coral that stands for a template (scans.js), by growth form
+const as = (f, m) => (s, k) => { const t = f(s, k); t.scan = typeof m === 'function' ? m(t) : m; return t; };
+const STAGS = ['stag', 'digit', 'antler', 'stag', 'turb'], BRAINS = ['brain', 'honey', 'brain', 'dome'], MASSES = ['lumps', 'dome', 'honey', 'lumps'];
+const acroScan = (t) => ({ corymb: ['cory', 'poci'], brush: ['digit', 'stag'], open: ['antler', 'stag'], thicket: ['stag', 'cory', 'turb', 'poci'] })[t.form];
+const staghornS = as(staghorn, STAGS), acroS = as(acroThicket, acroScan), elkhornS = as(elkhorn, { m: ['antler', 'column'], lo: 0.6 }), fingerS = as(fingerCoral, ['finger', 'knobs', 'column']), pillarS = as(pillarCoral, { m: 'pillar', hi: 1.8 }),
+  tableS = as(tableCoral, { m: 'table', lo: 0.45, hi: 1.1 }), plateS = as(plateCoral, ['plate', 'ruffle', 'plate']), mushroomS = as(mushroomCoral, { m: 'fungia', lo: 0.5 }), lettuceS = as(lettuceCoral, ['cactus', 'cactus2', 'ruffle']),
+  brainS = as(brainCoral, { m: BRAINS, lo: 0.5 }), boulderS = as(boulderCoral, { m: MASSES, lo: 0.5 });
+const FORM_SCAN = { bush: ['poci', 'cory', 'cactus', 'turb', 'cactus2'], cup: ['plate', 'ruffle'], branch: STAGS, table: { m: 'table', lo: 0.45, hi: 1.1 }, digits: ['finger', 'knobs', 'column'], dome: { m: MASSES, lo: 0.5, up: 1.05 }, brain: { m: BRAINS, lo: 0.5, up: 1.05 } };
 export function* initReef() {
   const R = (n, f, o = 0) => each(n, (_, i) => f(100 + i * 17 + o));
-  T.stag = yield* R(12, staghorn); yield;
-  T.reefStag = yield* R(16, (s) => acroThicket(s, ACRO_TIP[s % ACRO_TIP.length])); yield;
-  T.elkhorn = yield* R(6, elkhorn); yield;
-  T.finger = yield* R(8, fingerCoral); yield;
-  T.pillar = yield* R(6, pillarCoral); yield;
-  T.table = yield* R(10, tableCoral); yield;
-  T.plateC = yield* R(8, plateCoral); yield;
-  T.mushroom = yield* R(8, mushroomCoral); yield;
-  T.lettuce = yield* R(6, lettuceCoral); yield;
-  T.brain = yield* R(10, brainCoral); yield;
-  T.boulder = yield* R(8, boulderCoral); yield;
+  T.stag = yield* R(12, staghornS); yield;
+  T.reefStag = yield* R(16, (s) => acroS(s, ACRO_TIP[s % ACRO_TIP.length])); yield;
+  T.elkhorn = yield* R(6, elkhornS); yield;
+  T.finger = yield* R(8, fingerS); yield;
+  T.pillar = yield* R(6, pillarS); yield;
+  T.table = yield* R(10, tableS); yield;
+  T.plateC = yield* R(8, plateS); yield;
+  T.mushroom = yield* R(8, mushroomS); yield;
+  T.lettuce = yield* R(6, lettuceS); yield;
+  T.brain = yield* R(10, brainS); yield;
+  T.boulder = yield* R(8, boulderS); yield;
   T.coralMound = yield* each([41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52], coralHead); yield;
   T.reefHead = yield* each(16, (_, i) => reefHead(201 + i)); yield;
   T.reefTower = yield* each(6, (_, i) => towerHead(251 + i)); yield;
@@ -623,7 +638,7 @@ export function* initReef() {
   T.knollLo = yield* each(9, (_, i) => knoll(700 + i, 'mixed', true)); yield; // far bands: fogged, ~340 triangles
   T.reefPave = yield* each(8, (_, i) => pavement(900 + i)); yield;
   T.fan = yield* R(16, (s) => seaFan(s, { h: 0.8 + (s % 5) * 0.2 })); yield;
-  T.tubeSp = yield* R(10, (s) => tubeSponges(s, { n: 1 + (s % 8), h: 0.5 + (s % 5) * 0.22, r: 0.07 + (s % 4) * 0.025, rings: 4 })); yield;
+  T.tubeSp = yield* R(10, as((s) => tubeSponges(s, { n: 1 + (s % 8), h: 0.5 + (s % 5) * 0.22, r: 0.07 + (s % 4) * 0.025, rings: 4 }), (t) => (t.maxY > 0.6 ? { m: 'tube', lo: 0.8, hi: 1.5 } : null))); yield;
   T.barrel = yield* R(8, barrelSponge); yield;
   T.vase = yield* R(6, vaseSponge); yield;
   T.soft = yield* R(14, (s) => softCoral(s, { h: 0.5 + (s % 4) * 0.18 })); yield;
@@ -635,7 +650,7 @@ export function* initReef() {
     : { form: AF[(k * 5 + 3) % 6], tent: [0.85, 0.55, 0.8], tipC: [1.25, 1.1, 1.3], tlen: 0.28 + 0.05 * (k % 5), tentacles: 26 + (k % 6) * 4, thick: 0.036, tseg: 2 })); yield;
   T.whip = yield* R(12, (s) => seaWhips(s, { n: 1 + (s % 8), h: 0.8 + (s % 4) * 0.3 })); yield;
   const M = [[0.08, 0.35, 0.75], [0.06, 0.5, 0.5], [0.35, 0.45, 0.12], [0.4, 0.15, 0.55], [0.6, 0.5, 0.12], [0.15, 0.25, 0.6], [0.3, 0.2, 0.1], [0.05, 0.6, 0.35]];
-  T.clam = yield* each(M, (m, i) => giantClam(i + 1, m)); yield;
+  T.clam = yield* each(M, (m, i) => as(giantClam, { m: 'clam', lo: 0.8, hi: 1.3, grow: 0 })(i + 1, m)); yield;
   T.star = yield* R(10, (s) => seastar(s, { arms: s % 7 === 0 ? 6 : 5, fat: 1.2 + (s % 5) * 0.4, curl: 0.03 + (s % 4) * 0.03 })); yield;
   T.linckia = yield* R(4, (s) => seastar(s, { arms: 5, fat: 5, thin: 0.6, curl: 0.02, col: [0.25, 0.45, 1.2] })); yield;
   T.cots = yield* R(4, (s) => seastar(s, { arms: 13 + (s % 4), fat: 3.5, thin: 0.8, curl: 0.05, spines: 70, col: [0.65, 0.45, 0.5] })); yield;
@@ -657,10 +672,10 @@ const SEG_POOLS = { // pool: [templates per segment, build(seed, k)]
   knollMassive: [6, (sd) => knoll(sd, 'massive')], knollPlating: [6, (sd) => knoll(sd, 'plating')],
   knollLo: [6, (sd) => knoll(sd, 'mixed', true)],
   reefPave: [6, (sd) => pavement(sd)],
-  reefStag: [8, (sd) => acroThicket(sd, ACRO_TIP[sd % ACRO_TIP.length])], stag: [6, (sd) => staghorn(sd)],
-  elkhorn: [4, (sd) => elkhorn(sd)], finger: [5, (sd) => fingerCoral(sd)], pillar: [4, (sd) => pillarCoral(sd)],
-  table: [6, (sd) => tableCoral(sd)], plateC: [5, (sd) => plateCoral(sd)], lettuce: [4, (sd) => lettuceCoral(sd)],
-  brain: [6, (sd) => brainCoral(sd)], boulder: [6, (sd) => boulderCoral(sd)], coralMound: [8, (sd) => coralHead(sd)],
+  reefStag: [8, (sd) => acroS(sd, ACRO_TIP[sd % ACRO_TIP.length])], stag: [6, staghornS],
+  elkhorn: [4, elkhornS], finger: [5, fingerS], pillar: [4, pillarS],
+  table: [6, tableS], plateC: [5, plateS], lettuce: [4, lettuceS],
+  brain: [6, brainS], boulder: [6, boulderS], coralMound: [8, (sd) => coralHead(sd)],
 };
 const FRAME_POOLS = ['reefHead', 'knollMixed', 'knollBranchy', 'knollMassive', 'knollPlating', 'knollLo'];
 const POOL_USERS = { // zone -> the shared coral pools its populators read

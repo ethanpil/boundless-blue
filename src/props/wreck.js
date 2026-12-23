@@ -10,15 +10,17 @@
 // Placement keeps the flight tube clear (low parts may pass under the camera), seats the burial cut below
 // the sand, registers tight capsules, labels with facts, feature labels, and 'wreck' / 'treasure' / 'arch'
 // POIs; debris fields, sea fans and sponges on the hulls, treasure, bells and container spills follow.
-import { Batch, T, TAU, TUBE, LOW_GAP, sstep, lerp, floorSampler, presence, placedPoints, rotX, rotY, mul3, orient, budgetK, bendSpots, tierK, poi } from './core.js';
+import { Batch, Builder, T, TAU, TUBE, LOW_GAP, sstep, lerp, floorSampler, presence, placedPoints, rotX, rotY, mul3, orient, budgetK, bendSpots, tierK, poi } from './core.js';
 import { putFloor, pickW, tintFrom, putBend, clusterer, groundY, microSteps, steps } from './scatter.js';
 import { MAT } from './materials.js';
 import { mulberry32 } from '../noise.js';
 import { make, pickCond, freighter, galleon } from './wreck_types.js';
+import { finishWreckG } from './wreck_hull.js';
 import { sailship, tug, trawler, destroyer, yacht, paddle, section, smallBoat } from './wreck_types2.js';
 import { submarine, fighter, bomber, seaplane } from './wreck_air.js';
 import { initDebris } from './wreck_debris.js';
 import { ready } from './units.js';
+import { scans } from './scans.js';
 
 // ---------- kinds ----------
 // conds: resting-state weights; big: a main slot (else a small slot, which may lie under the flight path when low);
@@ -233,6 +235,27 @@ function segmentPlan(ctx, seg) {
   }
   return L;
 }
+// The real ship (scans.js 'ship', and its two halves): its own mesh at a coarser level is the template, laid into its
+// resting state by the same steps as the lofted hulls, so seats, obstacles, growth and labels follow the true shape.
+const SHIP_L = 30;
+function* scannedShip(d) {
+  const rng = mulberry32(d.seed ^ 0x51a7), out = [], whole = d.cond !== 'broken', names = ['stern section', 'bow section'];
+  for (const [k, m] of (whole ? ['ship'] : ['stern', 'bow']).entries()) {
+    const r = scans.ready(m), g = r.lods[1], P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array, L = SHIP_L * (0.95 + rng() * 0.15);
+    const list = whole ? d.cond === 'list' : k === 1, st = { roll: rng.sign() * (list ? rng.range(0.2, 0.5) : rng.range(0, 0.12)), pitch: rng.range(-0.04, 0.04), bury: L * (d.cond === 'buried' ? rng.range(0.07, 0.1) : rng.range(0.035, 0.06)), sink: 0.25 };
+    const b = new Builder(); b.skipObs = []; b.obsX = [];
+    for (let i = 0; i < P.length; i += 3) b.v(P[i] * L, P[i + 1] * L, P[i + 2] * L, N[i], N[i + 1], N[i + 2], 0.3, 0.2, 0.12, 0.3, 0);
+    yield;
+    for (let i = 0; i < I.length; i += 3) b.t(I[i], I[i + 1], I[i + 2]);
+    yield;
+    const fin = yield* finishWreckG(b, null, { ...st, cover: { cx: 2.6, cy: 2.6, cz: 4, maxN: 70 } }), t = b.build(), R = fin.R;
+    t.scan = { m, A: R.map((v) => v * L), o: [0, 0, 0], grow: 0.55 };
+    t.deckY = t.box[1] + (t.box[4] - t.box[1]) * 0.5; t.label = whole ? 'Merchant ship' : 'Merchant ship ' + names[k]; t.fact = d.facts[0]; t.feats = []; t.attach = []; t.sinkK = st.sink; t.skin = 40; t.cond = d.cond; t.kind = 'galleon';
+    t.part = whole ? 'whole' : names[k]; t.cutEnd = whole ? 0 : k ? 1 : -1;
+    out.push(t); yield;
+  }
+  return out;
+}
 function jobOf(ctx, sl) {
   if (sl.job || sl.field) return sl.job; // a debris field has no hull to build
   const tier = ctx.tier;
@@ -240,7 +263,9 @@ function jobOf(ctx, sl) {
     factory: function* () {
       const d = designFor(sl.kind, sl.seed, { hero: sl.hero, tier, cond: sl.cond });
       yield;
-      const pieces = yield* make(d);
+      // wooden ships of size: mostly the real one, where it has arrived (a skeleton of ribs is lofted)
+      const real = (sl.kind === 'galleon' || sl.kind === 'brig') && d.cond !== 'skeleton' && d.cond !== 'side' && (sl.seed >>> 8) % 4 !== 0 && ['ship', 'bow', 'stern'].every((m) => scans.ready(m));
+      const pieces = yield* (real ? scannedShip(d) : make(d));
       for (const t of pieces) { probe(t); t.points(90); t.points(200); yield; yield* upPointsG(t); yield; }
       const r = mulberry32(sl.seed ^ 77);
       sl.design = { kind: d.kind, label: d.label, year: d.year, cond: d.cond };

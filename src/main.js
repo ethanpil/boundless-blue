@@ -8,6 +8,7 @@ import { Terrain } from './terrain.js';
 import { Background, Surface, MarineSnow } from './env.js';
 import { Post } from './post.js';
 import { registerProps } from './props/index.js';
+import { scans } from './props/scans.js';
 import { setLazy, unitsDone, need } from './props/units.js';
 import { registerNewBiomeProps } from './props/newbiomes.js';
 import { registerNewBiomeProps2 } from './props/newbiomes2.js';
@@ -136,7 +137,7 @@ const snow = new MarineSnow(); scene.add(snow.mesh);
 // ?sharpen=0 turns the sharpen-on-upscale off (A/B); 0..1 scales it
 post = new Post(renderer, scene, camera, { msaa: Q.msaa, shaftDiv: Q.shaftDiv, shaftSteps: Q.shaftSteps, ao: Q.ao, fxaa: Q.fxaa, sharpen: num('sharpen') ?? 1,
   taa: TAA, sun: SHADOWS && tier !== 'medium' ? sun : null }); // (medium: its shafts do not test the shadow map)
-window.__ocean = { scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
+window.__ocean = { scans, scene, camera, terrain, shape, seq, creatures, surprises, post, U, obstacles, labels, conditions, director, renderer, tier, world };
 
 // ---------- blended environment parameters ----------
 const ONE3 = [1, 1, 1];
@@ -716,6 +717,11 @@ function updateEnvironment(C) {
 // take the shadows away (quality.js, shadowMap 0): they fade out, and then the map is no longer drawn. The same
 // where there is no sun to speak of (the deep zones: under 0.2 of about 3; a moonlit reef has 0.3).
 let shadowTick = 0, shadowOz = 0;
+let scanT = 0;
+function scanTick(dt) {
+  if ((scanT -= dt) < 0) { scanT = 3; for (const g of seq.segs) if (g.end > s && g.start < s + 1000) scans.zone(g.key); scans.sweep(); } // the zones ahead, well before their first chunk
+  scans.update(camera, world.position.z, reach());
+}
 function sunShadow(dt) {
   const sh = sun.shadow, on = res.features.shadowMap > 0 && sun.intensity > 0.2, k = sh.intensity;
   sh.intensity = on ? Math.min(0.8, k + dt) : Math.max(0, k - dt);
@@ -881,6 +887,7 @@ async function jumpInPlace(key, onProgress, at, seek = null, back = null, half =
     s = newS; lastSegId = -1; captionTimer = 0;
     placeCamera(0, simTime, C);
     const models = creatures.zoneModels(seq.segs[seq.segAt(s)].key, 6000);
+    await within(scans.zone(seq.segs[seq.segAt(s)].key), 5000); // (what is not here when a chunk is built is drawn the old way)
     await terrain.primeAsync(s, onProgress, paint, reach());
     await within(models, 3500);
     await within(precompile(world), 4000); // the cover stays up until the new zone's shaders are ready
@@ -939,6 +946,8 @@ async function boot() {
     startSeek = go.seek || null;
   }
   if (startTour && stopTime(startTour, 0)) { conditions.setPhase(stopTime(startTour, 0)); C = conditions.update(0); }
+  scans.start(world, tier, renderer);
+  const zoneScans = scans.zone(START_KEY);
   bootProgress(0.2, 'raising the scenery'); await paint();
   await bootSteps(need([START_KEY]), 0.2, 0.5);
   bootProgress(0.5, 'waking the sea life');
@@ -955,6 +964,7 @@ async function boot() {
   });
   const zoneModels = creatures.zoneModels(seq.segs[seq.segAt(s)].key, 12000);
   bootProgress(0.62, 'descending'); await paint();
+  await within(zoneScans, 6000);
   await terrain.primeAsync(s, (f) => bootProgress(0.62 + 0.26 * f), paint, reach());
   // shader compiles report no progress: the bar eases most of the way meanwhile
   bootProgress(0.98, 'warming up the lights', 2500); await paint();
@@ -1049,6 +1059,7 @@ function tick(dt, draw) {
   snow.update(camera, dt, renderer);
   creatures.update(paused || jumping ? 0 : dt, time, camState);
   surprises.update(paused || jumping ? 0 : dt, time, camState);
+  if (!jumping) scanTick(dt);
   if (soft) soft.update(creatures, camera.position, Oz);
   if (SHADOWS) sunShadow(dt);
   if (ambience) ambience.update(dt);

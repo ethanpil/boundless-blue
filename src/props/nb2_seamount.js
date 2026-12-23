@@ -52,6 +52,7 @@ export function* initSeamount() {
   lab(S.jewel, 'Jewel anemones', 'Not true anemones: each colour patch is one clone, splitting again and again.');
   lab(S.zoan, 'Zoanthids', 'Zoanthids are colonial polyps; some make palytoxin, one of the most potent poisons known.');
   lab(S.enc, 'Encrusting sponge', null);
+  for (const t of S.sun) t.scan = { m: 'tuba', lo: 0.6 };
   lab(S.sun, 'Sun coral (Tubastraea)', 'Sun corals have no algae; they open at night to catch plankton in the shade.');
   lab(S.crin, 'Feather star', 'Feather stars climb to the highest perches to comb plankton from the current.');
   lab(S.ledge, 'Basalt ledge', 'Old lava flows weather unevenly, leaving overhangs where fish shelter from the current.');

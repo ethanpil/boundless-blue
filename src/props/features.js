@@ -248,6 +248,7 @@ export function* initFeatures() {
   T.xmas = yield* each([1, 2, 3, 4, 5, 6], xmasWorms); yield;
   T.duster = yield* each([1, 2, 3, 4, 5], featherDusters); yield;
   T.chest = yield* each([1, 2, 3], treasureChest); yield;
+  for (const t of T.chest) t.scan = { m: 'chest', lo: 0.95, hi: 1.1, grow: 0.3 };
   T.coinSpill = yield* each([1, 2, 3], coinSpill); yield;
   T.bell = yield* each([1, 2], shipBell); yield;
   T.bottle = yield* each([1], bottle); yield;

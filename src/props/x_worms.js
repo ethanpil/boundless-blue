@@ -96,7 +96,7 @@ function spots(t) {
 
 // The worm bommie: a coral tower under the route, its summit just below the lens. Returns its support or null.
 function bommie(ctx, gnd, rng, st) {
-  const pool = T.reefTower;
+  const pool = T.reefTower; // (its worms sit on this very shape: `raw` keeps the scans off it)
   if (!pool || !pool.length || rng() > 0.7) return null;
   for (let tries = 0; tries < 3; tries++) {
     const s = ctx.s0 + 8 + rng() * 48, t = pool[Math.floor(rng() * pool.length)], yaw = rng() * TAU;
@@ -109,7 +109,7 @@ function bommie(ctx, gnd, rng, st) {
     if (sy < 0.85 || sy > 1.9) continue;                     // the route is too low or too high above the floor here
     const sx = Math.min(1.5, Math.max(1, sy)), k = 0.92 + rng() * 0.16;
     if (!st.add(t, x, y0, -(s - ctx.s0), rotY(yaw), sx, sy, sx, k, k, k)) return null;
-    st.last.g = 1;
+    st.last.g = 1; st.last.raw = true;
     return gnd.addSupport(st.last, s);
   }
   return null;

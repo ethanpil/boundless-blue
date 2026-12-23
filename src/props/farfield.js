@@ -360,7 +360,11 @@ const sandTint = (k, mul = 1) => { const c = BIOMES[k].sand; return tinted([[c[0
 export function* initFarField() {
   if (built) return;
   built = true;
-  const c = coralT(); yield; const r = rockT(); yield;
+  const c = coralT(); yield;
+  // the scanned corals stand for these too (scans.js brings their light copies for the distance)
+  const real = (L, scan) => { for (const t of L) for (const u of [t, t.lo, t.hi]) if (u) u.scan = scan; };
+  real(c.bommie, { m: ['lumps', 'pillar', 'column', 'honey'], lo: 0.4 }); real(c.head, { m: ['brain', 'dome', 'honey', 'lumps'], lo: 0.4 }); real(c.bush, { m: ['poci', 'cory', 'turb', 'cactus'], lo: 0.5 });
+  real(c.branch, { m: ['stag', 'antler', 'digit'], lo: 0.6 }); real(c.table, { m: 'table', lo: 0.4, hi: 1.1 }); real(coldT().bush, { m: ['madre', 'enallo'], lo: 0.6 }); yield; const r = rockT(); yield;
   const reefKinds = [
     K(2.6, c.mound, [0.8, 1.5], { ys: [0.7, 1.2], cr: 4.5 }),
     K(1.2, c.bommie, [0.9, 1.6], { big: 2.5, n: [1, 2], cr: 4 }),
@@ -501,6 +505,7 @@ function recordHero(ctx, obj) {
   if (!q) HEROQ.set(ctx.group, (q = []));
   obj.updateMatrixWorld(true);
   obj.traverse((m) => {
+    if (m.userData.scans) { q.push({ scans: m.userData.scans, n: m.userData.scans.length }); return; }
     if (!m.isMesh || !m.geometry || m.userData.fineTwin) return; // (fine.js: the coarse level stands for both)
     const e = m.matrixWorld.elements, geo = m.geometry, id = e[0] === 1 && e[5] === 1 && e[10] === 1 && !e[12] && !e[13] && !e[14] && !e[1] && !e[2] && !e[4] && !e[6] && !e[8] && !e[9];
     if (m.isInstancedMesh) {
@@ -520,12 +525,16 @@ function stampSteps(ctx, g) {
   HEROQ.delete(ctx.group);
   const s0 = ctx.s0;
   for (const m of q) {
+    if (m.scans) { out.push(() => stampScans(g, s0, m.scans)); continue; }
     if (m.inst) { out.push(() => stampInst(g, s0, m)); continue; }
     const nv = m.P.length / 3, nt = m.I.length / 3;
     for (let a = 0; a < nv; a += STAMP) out.push(() => stampVerts(g, s0, m, a, Math.min(nv, a + STAMP)));
     for (let a = 0; a < nt; a += STAMP_T) out.push(() => stampBig(g, s0, m, a, Math.min(nt, a + STAMP_T)));
   }
   return out;
+}
+function stampScans(g, s0, L) { // (scans.js: global x and y, z from the chunk's start)
+  for (const e of L) { const r = Math.min(4, e.r * 0.75), ps = s0 - (e.z - e.oz); for (let dx = -r; dx <= r; dx += 1) for (let dz = -r; dz <= r; dz += 1) if (dx * dx + dz * dz <= r * r + 0.5) stamp(g, s0, e.x + dx, e.y + e.r * 0.5, ps + dz); }
 }
 function stampInst(g, s0, m) { // a disc of the template's footprint at each instance, at its top height
   const A = m.A, bb = m.bb, rx = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z), e = m.e;

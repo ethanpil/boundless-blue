@@ -29,6 +29,7 @@
 // Flags: ?fine=0 (off), ?fine=1 (on in every tier, for comparisons).
 import * as THREE from 'three';
 import { Batch, vn3, CHUNK, templateTone } from './core.js';
+import { scanSplit } from './scans.js';
 
 const QP = typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search) : null;
 const FLAG = QP ? QP.get('fine') : typeof process !== 'undefined' && process.env ? process.env.FINE ?? null : null; // (Node tools: FINE=0|1)
@@ -205,7 +206,15 @@ const _r = [0, 0];
 // a batch to its merge view without the near items (an Object.create(b) with its own items / vc / ic; batches not in
 // it merge as they are), jobs are objects with build(): twin steps (returning null), then the LOD bins. Batches of
 // one material share their bins (one draw call per bin, not per batch).
+// The scanned corals (scans.js, every tier) leave the merge first; what they leave of a batch goes on here.
 export function fineSplitAll(ctx, batches) {
+  const S = scanSplit(ctx, batches), F = fineSplit(ctx, S ? batches.map((b) => S.far.get(b) || b) : batches);
+  if (!S) return F;
+  if (F) for (const b of batches) { const v = S.far.get(b) || b, w = F.far.get(v); if (w) S.far.set(b, w); }
+  if (F) S.jobs.push(...F.jobs);
+  return S;
+}
+function fineSplit(ctx, batches) {
   if (!fineOn(ctx.tier) || !batches) return null;
   const c = chunkState(ctx);
   if (c.left <= 0) return null;
