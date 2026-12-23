@@ -258,6 +258,8 @@ function bandPoints(pos, pred, max, low = true) {
 }
 
 // ---------- Template: immutable geometry variant ----------
+// (scans.js: the surface of the scan that will be drawn in place of an item, for what rests on it)
+export const seatHook = { of: null };
 export class Template {
   constructor(b) {
     this.pos = Float32Array.from(b.P); this.nor = Float32Array.from(b.N);
@@ -818,7 +820,7 @@ export class Ground {
     const R = it.R;
     if (Math.abs(R[4] - 1) > 1e-4) return null;
     const rad = it.tpl.r * Math.max(it.sx, it.sz) + 0.2;
-    const sp = { it, tpl: it.tpl.supTpl || it.tpl, x: it.x, y: it.y, s, c: R[0], sn: R[2], sx: it.sx, sy: it.sy, sz: it.sz, r2: rad * rad };
+    const sp = { it, tpl: (seatHook.of && seatHook.of(it)) || it.tpl.supTpl || it.tpl, x: it.x, y: it.y, s, c: R[0], sn: R[2], sx: it.sx, sy: it.sy, sz: it.sz, r2: rad * rad };
     for (let i = Math.floor((sp.x - rad) / 4); i <= Math.floor((sp.x + rad) / 4); i++) {
       for (let j = Math.floor((s - rad) / 4); j <= Math.floor((s + rad) / 4); j++) {
         const k = hkey(i, j); let a = this.hash.get(k);

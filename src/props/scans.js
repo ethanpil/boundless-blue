@@ -13,7 +13,7 @@
 // ?scans=0 turns them off.
 import * as THREE from 'three';
 import { applyWater } from '../water.js';
-import { Batch } from './core.js';
+import { Batch, Template, seatHook } from './core.js';
 import { SCAN } from './scanver.js';
 import { LOAD } from '../load.js';
 
@@ -138,14 +138,14 @@ function material(tex, col = null) {
 
 const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
 class ScanField {
-  constructor() { this.recs = new Map(); this.on = false; this.k = 1; this.stats = { n: 0, drawn: 0, tris: 0, ms: 0 }; }
+  constructor() { this.recs = new Map(); this.pics = new Map(); this.on = false; this.k = 1; this.stats = { n: 0, drawn: 0, tris: 0, ms: 0 }; }
   start(world, tier, renderer) {
-    this.tier = TIER[tier] || TIER.high; this.world = world; this.renderer = renderer; this.shadow = tier === 'high' || tier === 'ultra'; this.on = ON;
+    this.tier = TIER[tier] || TIER.high; this.world = world; this.renderer = renderer; this.shadow = tier === 'low' ? 0 : tier === 'medium' ? 1 : 2; this.on = ON; // (1: the near levels cast)
     if (!this.on) return;
-    // (its program is compiled behind the title card with the rest of the scene: a mesh that is never drawn carries it)
+    seatHook.of = seatOf;
+    // (their programs are compiled behind the title card with the rest of the scene: meshes that are never drawn carry them)
     const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true;
-    const m = this._mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9), 3)).setAttribute('aSc', new THREE.BufferAttribute(new Float32Array(9), 3)), material(t), 1);
-    m.visible = false;
+    for (const mat of [material(t), material(t, t)]) this._mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9), 3)).setAttribute('aSc', new THREE.BufferAttribute(new Float32Array(9), 3)), mat, 1).visible = false;
   }
   rec(name) {
     let r = this.recs.get(name);
@@ -156,17 +156,21 @@ class ScanField {
     const r = this.rec(name); r.used = performance.now();
     if (!this.on || r.state || !r.box || performance.now() < r.again) return r;
     r.state = 1;
-    const get = async (u) => { const a = await fetch(`models/scans/${u}?v=${SCAN[name][0]}`); if (!a.ok) throw new Error(u + ' ' + a.status); return a; };
-    const pic = (n, srgb) => get(`${this.tier.px}/${n}.webp`).then((a) => a.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then((im) => {
+    const px = SCAN[name][8] || name, get = async (u, of = name) => { const a = await fetch(`models/scans/${u}?v=${SCAN[of][0]}`); if (!a.ok) throw new Error(u + ' ' + a.status); return a; };
+    const pic = (n, srgb) => { // (the ship's halves share the ship's)
+      let q = this.pics.get(n);
+      if (!q) { this.pics.set(n, (q = { n: 0, p: load(n, srgb) })); q.p.catch(() => this.pics.delete(n)); }
+      return q.p;
+    };
+    const load = (n, srgb) => get(`${this.tier.px}/${n}.webp`, px).then((a) => a.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then((im) => {
       const t = new THREE.Texture(im);
       t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = this.tier === TIER.low ? 1 : 4; t.needsUpdate = true;
       t.onUpdate = () => { im.close(); t.onUpdate = null; };
       return t;
     });
-    const px = SCAN[name][8] || name;
     r.done = Promise.all([get(name + '.bin').then((a) => a.arrayBuffer()).then(gunzip), pic(px), r.color ? pic(px + '_c', true) : null]).then(([bin, t, c]) => {
-      r.lods = decode(bin); r.mat = material(t, c); r.tex = [t, c];
-      try { for (const x of r.tex) if (x) this.renderer.initTexture(x); } catch (e) { /* drawn later, then */ }
+      r.lods = decode(bin); r.mat = material(t, c); r.tex = [px, c && px + '_c'].filter(Boolean); for (const n of r.tex) this.pics.get(n).n++;
+      try { for (const x of [t, c]) if (x) this.renderer.initTexture(x); } catch (e) { /* drawn later, then */ }
       r.state = 2;
     }).catch(() => { r.state = 0; r.again = performance.now() + Math.min(300, 5 * 3 ** r.tries++) * 1000; });
     return r;
@@ -178,7 +182,7 @@ class ScanField {
     const t = performance.now();
     for (const r of this.recs.values()) if (r.state === 2 && !r.items.length && t - r.used > 60000) {
       for (const m of r.mesh) if (m) { this.world.remove(m); m.geometry.dispose(); m.dispose(); }
-      for (const g of r.lods) g.dispose(); for (const x of r.tex) if (x) x.dispose();
+      for (const g of r.lods) g.dispose(); for (const n of r.tex) { const q = this.pics.get(n); if (q && !--q.n) { this.pics.delete(n); q.p.then((x) => x.dispose()); } }
       r.mat.dispose(); r.mesh = []; r.cap = []; r.lods = r.mat = r.tex = null; r.state = 0;
     }
   }
@@ -191,14 +195,14 @@ class ScanField {
     if (old) { G.dispose(); m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); }
     for (const k of ['aCA', 'aCB']) G.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    if (!old) { m.frustumCulled = false; m.count = 0; m.matrixAutoUpdate = false; m.receiveShadow = this.shadow; m.castShadow = this.shadow; m.name = 'scan'; this.world.add(m); }
+    if (!old) { m.frustumCulled = false; m.count = 0; m.matrixAutoUpdate = false; m.receiveShadow = m.castShadow = this.shadow > 0; m.name = 'scan'; this.world.add(m); }
     return m;
   }
   _need(r, q, n) {
     if (r.cap[q] >= n) return r.mesh[q];
     const cap = r.cap[q] = Math.max(16, Math.ceil(n * 1.5));
     r.mesh[q] = this._mesh(r.lods[q], r.mat, cap, r.mesh[q]);
-    if (q === 3) r.mesh[q].castShadow = false;
+    if (q === 3 || (this.shadow === 1 && q === 2)) r.mesh[q].castShadow = false;
     return r.mesh[q];
   }
 
@@ -208,9 +212,9 @@ class ScanField {
     // the choice holds for some way and some turning (the margins below): it is made anew after 0.5 m or 3 degrees, or when
     // a chunk came or went
     cam.updateMatrixWorld();
-    const E = cam.matrixWorld.elements, q = this.last ||= new Float64Array(7), gz = E[14] - oz;
-    if (!this.dirty && Math.abs(E[12] - q[0]) + Math.abs(E[13] - q[1]) + Math.abs(gz - q[2]) < 0.5 && E[8] * q[3] + E[9] * q[4] + E[10] * q[5] > 0.9986 && Math.abs(cam.projectionMatrix.elements[5] - q[6]) < 0.03 * q[6]) return;
-    q[0] = E[12]; q[1] = E[13]; q[2] = gz; q[3] = E[8]; q[4] = E[9]; q[5] = E[10]; q[6] = cam.projectionMatrix.elements[5]; this.dirty = false;
+    const E = cam.matrixWorld.elements, q = this.last ||= new Float64Array(8), gz = E[14] - oz;
+    if (!this.dirty && Math.abs(E[12] - q[0]) + Math.abs(E[13] - q[1]) + Math.abs(gz - q[2]) < 0.5 && E[8] * q[3] + E[9] * q[4] + E[10] * q[5] > 0.9986 && Math.abs(cam.projectionMatrix.elements[5] - q[6]) < 0.03 * q[6] && Math.abs(cam.projectionMatrix.elements[0] - q[7]) < 0.03 * q[7]) return;
+    q[0] = E[12]; q[1] = E[13]; q[2] = gz; q[3] = E[8]; q[4] = E[9]; q[5] = E[10]; q[6] = cam.projectionMatrix.elements[5]; q[7] = cam.projectionMatrix.elements[0]; this.dirty = false;
     const t0 = performance.now(), T = this.tier, far = Math.min(T.far * LOAD.lod, seen);
     _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14] - oz, anchor = Math.round(cz / 64) * 64;
@@ -254,6 +258,7 @@ class ScanField {
     }
     // over the budget: coarser levels sooner; under it: back, slowly
     this.k = tris > T.tris ? Math.max(0.35, this.k * 0.93) : tris < T.tris * 0.8 ? Math.min(1, this.k * 1.02) : this.k;
+    if (tris > T.tris && this.k > 0.35) this.dirty = true; // (standing still too)
     const s = this.stats; s.n = all; s.drawn = drawn; s.tris = tris; s.ms = s.ms * 0.95 + (performance.now() - t0) * 0.05;
   }
   // -> handle: drop() takes the copies out again (the chunk is gone)
@@ -273,9 +278,11 @@ function fit(t, r) {
   const q = t.scan.m ? t.scan : {}, S = r.box;
   if (q.A) return { A: q.A, o: q.o, tone: [1, 1, 1], tip: [1, 1, 1], grow: q.grow ?? 0.55 };
   const B = t.box, bx = B[3] - B[0], bz = B[5] - B[2], a = S[3] - S[0], c = S[5] - S[2], y0 = t.minY > 0.2 ? t.minY : Math.max(t.minY, -0.05), turn = (bx / bz - 1.2) * (a / c - 1.2) < 0 && (bx > bz * 1.2 ? c > a * 1.2 : bz > bx * 1.2 && a > c * 1.2);
-  const k = Math.max(bx, bz) / Math.max(a, c); let h = Math.max(k * (q.lo ?? 0.7), Math.min(k * (q.hi ?? 1.45), (t.maxY - y0) / (S[4] - S[1])));
+  let k = Math.max(bx, bz) / Math.max(a, c), h = Math.max(k * (q.lo ?? 0.7), Math.min(k * (q.hi ?? 1.45), (t.maxY - y0) / (S[4] - S[1])));
+  // no taller than the shape that was checked against the route and the animals: what is too tall is made smaller
+  const top = (t.maxY - y0) * 1.12 / (h * (S[4] - S[1]));
+  if (top < 1) { h *= top; k *= Math.sqrt(top); }
   const A = turn ? [0, 0, k, 0, h, 0, -k, 0, 0] : [k, 0, 0, 0, h, 0, 0, 0, k], mx = (S[0] + S[3]) / 2, mz = (S[2] + S[5]) / 2;
-  if (q.up) { for (let i = 0; i < 9; i++) A[i] *= q.up; h *= q.up; }
   const o = [(B[0] + B[3]) / 2 - A[0] * mx - A[2] * mz, y0 - S[1] * h, (B[2] + B[5]) / 2 - A[6] * mx - A[8] * mz];
   const C = t.col, P = t.pos, tone = [0, 0, 0, 0], tip = [0, 0, 0, 0], yh = 1 / Math.max(1e-3, t.maxY - t.minY);
   for (let i = 0; i < t.vc; i++) { // the lit part of the colours: the template's own shading is not wanted twice
@@ -286,8 +293,8 @@ function fit(t, r) {
   if (!tone[3]) for (let c = 0; c < 3; c++) tone[c] = tip[c]; if (!tip[3]) for (let c = 0; c < 3; c++) tip[c] = tone[c];
   return { A, o, tone, tip, grow: q.grow ?? 0.55 };
 }
-const SMALL = { brain: 1, lumps: 1, honey: 1, knobs: 1, fungia: 1 }; // (lumpy ones: over 2.4 m across they turn into smooth hills)
-const nameOf = (t, it) => { let s = t.scan && (t.scan.m || t.scan); if (!Array.isArray(s)) return s; if (t.r * it.sx > 1.2) s = s.filter((n) => !SMALL[n]); return s[(Math.imul(Math.floor(it.x * 41) ^ Math.floor(it.z * 29), 0x9e3779b1) >>> 16) % s.length]; };
+const SMALL = { brain: 1.8, lumps: 1.2, honey: 1.2, knobs: 1.2, fungia: 1 }; // (lumpy ones: over 2.4 m across they turn into smooth hills)
+const nameOf = (t, it) => { let s = t.scan && (t.scan.m || t.scan); if (!Array.isArray(s)) return s; const w = t.r * it.sx; if (w > 1) s = s.filter((n) => !(w > SMALL[n])); return s[(Math.imul(Math.floor(it.x * 41) ^ Math.floor(it.z * 29), 0x9e3779b1) >>> 16) % s.length]; };
 // tarred and painted things, bleached and rusted by the sea
 const ONE = [1, 1, 1], WOOD = [2.1, 2.5, 3], GAIN = { ship: WOOD, bow: WOOD, stern: WOOD, cask: [1.4, 1.6, 1.8], anchor: [8, 3.6, 1.7] };
 function record(it, t, r, z0, lod) {
@@ -311,6 +318,32 @@ function record(it, t, r, z0, lod) {
   const rad = Math.sqrt((M[0] ** 2 + M[1] ** 2 + M[2] ** 2) * hx * hx + (M[3] ** 2 + M[4] ** 2 + M[5] ** 2) * hy * hy + (M[6] ** 2 + M[7] ** 2 + M[8] ** 2) * hz * hz);
   return { rc: r, x, y, z: z0 + z, oz: z0, r: rad, M, C, q: -1, h: 9, far: lod };
 }
+// What rests on a scan rests on its own surface. The choice is made here, then (it.scn); without it the built shape stays
+const seatOf = (it) => {
+  const t = it.tpl;
+  if (!scans.on || it.raw || it.drape || !(t.scan || t.parts)) return null;
+  const P = t.scan ? [t] : t.parts, R = P.map((p) => scans.ready(nameOf(p, it)));
+  if (!R.every(Boolean)) { it.raw = true; return null; }
+  it.scn = t.scan ? R[0] : R;
+  const M = t._seats ||= new Map(), key = R.map((r) => r.name).join();
+  let q = M.get(key);
+  if (!q) M.set(key, (q = seat(P.map((p, i) => [R[i], fitOf(p, R[i])]), t.bare)));
+  return q;
+};
+function seat(L, bare) { // the second level of each, in the template's space
+  const b = { P: [], N: [], C: [], F: [], I: [] };
+  const add = (p, n, I, A, o) => {
+    const v0 = b.P.length / 3, w = [0, 1, 2].map((c) => 1 / (A[c] ** 2 + A[3 + c] ** 2 + A[6 + c] ** 2));
+    for (let i = 0; i < p.length; i += 3) {
+      const u = [0, 1, 2].map((r) => A[r * 3] * w[0] * n[i] + A[r * 3 + 1] * w[1] * n[i + 1] + A[r * 3 + 2] * w[2] * n[i + 2]), l = 1 / (Math.hypot(...u) || 1);
+      for (let r = 0; r < 3; r++) { b.P.push(A[r * 3] * p[i] + A[r * 3 + 1] * p[i + 1] + A[r * 3 + 2] * p[i + 2] + o[r]); b.N.push(u[r] * l); }
+    }
+    for (let i = 0; i < I.length; i++) b.I.push(I[i] + v0);
+  };
+  for (const [r, f] of L) { const g = r.lods[1]; add(g.attributes.position.array, g.attributes.normal.array, g.index.array, f.A, f.o); }
+  if (bare) add(bare.pos, bare.nor, bare.idx, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]);
+  return new Template(b);
+}
 const HIDE = { low: { near: 45, mid: 100 }, medium: { near: 58, mid: 120 }, high: { near: 70, mid: 150 } };
 
 // Placements of a chunk's batches that have a scan: null, or { far: batch -> what is left of it to merge, jobs }
@@ -330,9 +363,9 @@ export function scanSplit(ctx, batches) {
       const it = its[i], t = it.tpl;
       let put = it;
       if (t && t.scan && !it.drape && !it.raw) {
-        const r = scans.ready(nameOf(t, it)); if (r) { list.push(record(it, t, r, -ctx.s0, hide)); put = null; }
+        const r = it.scn || scans.ready(nameOf(t, it)); if (r) { list.push(record(it, t, r, -ctx.s0, hide)); put = null; }
       } else if (t && t.parts && !it.raw) {
-        let ok = true; const rs = t.parts.map((p) => scans.ready(nameOf(p, it)) || (ok = false));
+        let ok = true; const rs = it.scn || t.parts.map((p) => scans.ready(nameOf(p, it)) || (ok = false));
         if (ok) { t.parts.forEach((p, k) => list.push(record(it, p, rs[k], -ctx.s0, hide))); put = t.bare ? { ...it, tpl: t.bare } : null; }
       }
       if (put !== it && !v) { v = Object.create(b); v.items = its.slice(0, i); }

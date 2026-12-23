@@ -261,7 +261,7 @@ function coralHead(sd) {
   const grow = key > 5 ? 0.32 : key > 1.5 ? 0.3 : 0.1;
   b.paint(0, (i, x, y, z, nx, ny, nz, o) => { o[3] = grow; o[4] = key; });
   const t = b.build();
-  if (key < 5) t.scan = { m: key < 1.5 ? BRAINS : MASSES, lo: 0.4, up: 1.05 };
+  if (key < 5) t.scan = { m: key < 1.5 ? BRAINS : MASSES, lo: 0.4 };
   if (key > 5) { t.label = 'Reef rock'; t.fact = 'Most of a reef is old coral skeleton, cemented by coralline algae and riddled with burrows.'; }
   return t;
 }
@@ -580,8 +580,8 @@ function reefHead(sd) {
     }
   }
   cullBase(b, BASE_Y + 0.01);
-  const t = b.build(); // (up: what settles on a head is seated on this shape: the scan is laid a little above it)
-  t.scan = [{ m: ['dome', 'lumps', 'honey', 'dome'], lo: 0.4, up: 1.07 }, { m: BRAINS, lo: 0.4, up: 1.07 }, { m: ['pillar', 'honey', 'lumps'], lo: 0.4, up: 1.07 }, { m: ['column', 'knobs', 'finger'], up: 1.05 }][kind];
+  const t = b.build();
+  t.scan = [{ m: ['dome', 'lumps', 'honey', 'dome'], lo: 0.4 }, { m: BRAINS, lo: 0.4 }, { m: ['pillar', 'honey', 'lumps'], lo: 0.4 }, { m: ['column', 'knobs', 'finger'] }][kind];
   [t.label, t.fact] = FORM_NAME[f];
   t.support = true; if (sup) t.supTpl = sup;
   return t;
@@ -599,7 +599,7 @@ function towerHead(sd) {
     c.xform(0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0, y, 0);
     cullBase(c, y + BASE_Y + 0.01);
     b.append(c);
-    const ct = c.build(); ct.scan = { m: k % 2 ? BRAINS : MASSES, lo: 0.4, up: 1.05 }; parts.push(ct);
+    const ct = c.build(); ct.scan = { m: k % 2 ? BRAINS : MASSES, lo: 0.4 }; parts.push(ct);
     // the next tier starts well inside this one (its rim at ~60 % of this dome's height leaves a ledge)
     const a = rng() * TAU, off = r * 0.18 * rng();
     y += h * (0.55 + rng() * 0.1); cx += Math.cos(a) * off; cz += Math.sin(a) * off; r *= 0.66 + rng() * 0.1;
@@ -616,7 +616,7 @@ const acroScan = (t) => ({ corymb: ['cory', 'poci'], brush: ['digit', 'stag'], o
 const staghornS = as(staghorn, STAGS), acroS = as(acroThicket, acroScan), elkhornS = as(elkhorn, { m: ['antler', 'column'], lo: 0.6 }), fingerS = as(fingerCoral, ['finger', 'knobs', 'column']), pillarS = as(pillarCoral, { m: 'pillar', hi: 1.8 }),
   tableS = as(tableCoral, { m: 'table', lo: 0.45, hi: 1.1 }), plateS = as(plateCoral, ['plate', 'ruffle', 'plate']), mushroomS = as(mushroomCoral, { m: 'fungia', lo: 0.5 }), lettuceS = as(lettuceCoral, ['cactus', 'cactus2', 'ruffle']),
   brainS = as(brainCoral, { m: BRAINS, lo: 0.5 }), boulderS = as(boulderCoral, { m: MASSES, lo: 0.5 });
-const FORM_SCAN = { bush: ['poci', 'cory', 'cactus', 'turb', 'cactus2'], cup: ['plate', 'ruffle'], branch: STAGS, table: { m: 'table', lo: 0.45, hi: 1.1 }, digits: ['finger', 'knobs', 'column'], dome: { m: MASSES, lo: 0.5, up: 1.05 }, brain: { m: BRAINS, lo: 0.5, up: 1.05 } };
+const FORM_SCAN = { bush: ['poci', 'cory', 'cactus', 'turb', 'cactus2'], cup: ['plate', 'ruffle'], branch: STAGS, table: { m: 'table', lo: 0.45, hi: 1.1 }, digits: ['finger', 'knobs', 'column'], dome: { m: MASSES, lo: 0.5 }, brain: { m: BRAINS, lo: 0.5 } };
 export function* initReef() {
   const R = (n, f, o = 0) => each(n, (_, i) => f(100 + i * 17 + o));
   T.stag = yield* R(12, staghornS); yield;

@@ -251,7 +251,7 @@ function* scannedShip(d) {
     const fin = yield* finishWreckG(b, null, { ...st, cover: { cx: 2.6, cy: 2.6, cz: 4, maxN: 70 } }), t = b.build(), R = fin.R;
     t.scan = { m, A: R.map((v) => v * L), o: [0, 0, 0], grow: 0.55 };
     t.deckY = t.box[1] + (t.box[4] - t.box[1]) * 0.5; t.label = whole ? 'Merchant ship' : 'Merchant ship ' + names[k]; t.fact = d.facts[0]; t.feats = []; t.attach = []; t.sinkK = st.sink; t.skin = 40; t.cond = d.cond; t.kind = 'galleon';
-    t.part = whole ? 'whole' : names[k]; t.cutEnd = whole ? 0 : k ? 1 : -1;
+    t.part = whole ? 'whole' : names[k]; t.cutEnd = whole ? 0 : k ? -1 : 1; // (this hull's bow points to +z)
     out.push(t); yield;
   }
   return out;
