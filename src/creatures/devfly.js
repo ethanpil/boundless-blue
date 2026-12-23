@@ -448,7 +448,7 @@ export async function meetTest(secs = 40, minSize = 0, range = 16) {
         for (let i = 0; i < e.n; i++) {
           const k = e.uid * 1000 + i, i3 = i * 3, F = e.F, P = e.P, L = e.SZ[i], x = P[i3], y = P[i3 + 1], z = e.anchorZ + P[i3 + 2], fx = F[i3], fy = F[i3 + 1], fz = F[i3 + 2], p = prev.get(k);
           if (p && p.k === k0 - 1) {
-            const g = e.kind === 'bait' || e.kind === 'mill' ? 0.85 : 0; // (a drifting ball: its fish swim within it)
+            const g = e.kind === 'bait' || e.kind === 'mill' ? 0.15 : 0; // (RIDE in encounter.js)
             const mx = (x - p.x) / step - e.Cvx * g, my = (y - p.y) / step - e.Cvy * g, mz = (z - p.z) / step - e.Cvz * g, v = Math.hypot(mx, my, mz), f = mx * fx + my * fy + mz * fz, ac = Math.sqrt(Math.max(0, v * v - f * f)), back = Math.max(0, -f);
             const dt = Math.acos(Math.min(1, fx * p.fx + fy * p.fy + fz * p.fz)) * D, bad = v > 0.06 && v > 0.25 * L && f < v * 0.82;
             for (const s of [of(S, (L < 0.45 ? 'small ' : 'big ') + (e._met[i] > 0 ? 'met' : 'free')), e._met[i] > 0 ? of(sp, e.sp.key + ':' + e.kind) : null]) {

@@ -2,6 +2,17 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-23] Limbs that work, animals that make way
+
+### Changed
+- Every kind of animal was measured and filmed for how it moves its limbs. Sea lions and fur seals now row and spread their hind flippers and bend through the trunk; turtles, penguins and ghost sharks use their hind end; wrasses and parrotfish row with their side fins, triggerfish ripple the fins on back and belly, sharks hold their side fins stiff, krill beat their legs, crabs step more slowly and further.
+- Animals on a collision course see each other coming and turn early, nose first, instead of being pushed apart. Small fish no longer slide sideways or backwards, turn round on the level instead of flipping over, and turn at a pace a fish can manage.
+- Fish in circling schools and bait balls point the way they really move, also while the whole school travels.
+
+### Fixed
+- The roots of side fins no longer swing into the body at the end of a stroke.
+- A sea lion whose pod was on the far side of a whale swam into the whale; it now goes round.
+
 ## [2026-12-23] Real animals, real corals
 
 ### Added

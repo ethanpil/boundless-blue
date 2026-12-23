@@ -164,6 +164,9 @@ function jitter(hex, r, amt) {
 const bytes = (a, b, c) => Math.round(clamp(a, 0, 1) * 255) * 65536 + Math.round(clamp(b, 0, 1) * 255) * 256 + Math.round(clamp(c, 0, 1) * 255);
 
 const STATIC_KINDS = new Set(['colony', 'peek', 'bed']);
+// A ball or mill that travels: its fish point along their real way through the water, ring and travel together (the leading side
+// swims fast, the other nearly waits), less this share of the travel. (At 0.85 up to a fifth of them were carried tail first.)
+const RIDE = 0.15;
 const NOEVADE = new Set(['swirl', 'play', 'circle', 'curious', 'strike', 'lunge', 'majestic', 'bow']); // ('bow' --- react ---)
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const INST_NAMES = ['aCol', 'aCol2', 'aPat', 'aPat2', 'aMot', 'aVar', 'aVar2'];
@@ -1992,7 +1995,7 @@ export class Encounter {
   // What an animal's velocity has across or against its nose, beyond a slow slide (0.3 body lengths a second, at most 0.14 m/s), dies away. In a
   // drifting ball or mill it is judged against the drift.
   _noseFirst(i, dt, kind) {
-    const V = this.V, F = this.F, i3 = i * 3, g = kind === 'bait' || kind === 'mill' ? 0.85 : 0, gx = this.Cvx * g, gy = this.Cvy * g, gz = this.Cvz * g;
+    const V = this.V, F = this.F, i3 = i * 3, g = kind === 'bait' || kind === 'mill' ? RIDE : 0, gx = this.Cvx * g, gy = this.Cvy * g, gz = this.Cvz * g;
     const vx = V[i3] - gx, vy = V[i3 + 1] - gy, vz = V[i3 + 2] - gz, fx = F[i3], fy = F[i3 + 1], fz = F[i3 + 2], fw = vx * fx + vy * fy + vz * fz;
     const lx = vx - fx * fw, ly = vy - fy * fw, lz = vz - fz * fw, la = h3(lx, ly, lz), lm = Math.min(0.04 + 0.3 * this.SZ[i], 0.14), k = Math.min(1, dt * 12);
     const kl = la > lm ? 1 - k * (1 - lm / la) : 1, f2 = fw < 0 ? fw * (1 - k) : fw;
@@ -2076,7 +2079,7 @@ export class Encounter {
   // _orient for a flock / shoal member: a drifting ball's fish face their milling direction, not the drift; the curious
   // one of a shoal turns its head to the camera
   _orientFor(i, dts, vx, vy, vz, dt, kind) {
-    if (kind === 'bait' || kind === 'mill') this._orient(i, dts, vx - this.Cvx * 0.85, vy - this.Cvy * 0.85, vz - this.Cvz * 0.85, dt);
+    if (kind === 'bait' || kind === 'mill') this._orient(i, dts, vx - this.Cvx * RIDE, vy - this.Cvy * RIDE, vz - this.Cvz * RIDE, dt);
     else if (i === this.inspect) { const lk = this.lookCam; this.lookCam = 0.85; this._orient(i, dts, vx, vy, vz, dt); this.lookCam = lk; }
     else this._orient(i, dts, vx, vy, vz, dt);
   }
@@ -2112,7 +2115,7 @@ export class Encounter {
       if (spd > 0.04) {
         if (h2(vx, vz) > spd * 0.15) { dpsi = Math.atan2(vx, vz) - psi; dpsi -= TAU * Math.round(dpsi / TAU); }
         // (round a ring the heading would trail the circle by the springs' lag, 30-40 degrees for a jack: it leads by as much)
-        if (this.kind === 'mill' && Math.abs(dpsi) < 1.2) dpsi -= clamp(this.SL[i * 4 + 3] * 2 / wn, -0.9, 0.9);
+        if (this.kind === 'mill' && Math.abs(dpsi) < 1.2) { const g = 1 - RIDE; dpsi -= clamp(this.SL[i * 4 + 3] * 2 / wn * (vx * (vx - this.Cvx * g) + vz * (vz - this.Cvz * g)) / Math.max(vx * vx + vz * vz, 0.04), -0.9, 0.9); }
         thD = Math.asin(clamp(vy / spd, -mp, mp));
       }
       const kd = 1 + 2 * wn * dt; // semi-implicit damping: stable for any step
