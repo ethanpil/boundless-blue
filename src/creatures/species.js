@@ -2077,10 +2077,10 @@ export const PACK_TABLES = {};
     + ' senorita sheephead puffer boxfish mandarinfish halfmoon opaleye oldWife seaSweep magpiePerch');
   T(3, 'picasso clownTrigger juvTrigger filefish leatherjacket');
   T(4, 'krill northernKrill amphipod');
-  T(2, 'harbourSeal leopardSeal weddellSeal ringedSeal harpSeal walrus');
+  T(2, 'harbourSeal leopardSeal weddellSeal ringedSeal harpSeal walrus flyingFish bcFlying'); // (flying fish: their wings are held out)
   for (const k in SPECIES) { // sharks and their like: the side fins are stiff planes
     const x = SPECIES[k], m = x && x.mot; if (!m) continue;
-    if (!m.style && m.mode === 0 && x.fins?.caudal && (x.gill === false && /hetero|lunate/.test(x.fins.caudal.shape) || /Shark|shark|guitarfish|sawfish|wobbegong|portJackson/.test(k))) x.mot = { ...m, style: 2 };
+    if (!m.style && m.mode === 0 && x.fins?.caudal && (x.gill === false && /hetero|lunate|thresher/.test(x.fins.caudal.shape) || /Shark|shark|guitarfish|sawfish|wobbegong|portJackson/.test(k))) x.mot = { ...m, style: 2 };
     if (m.mode === 10 && m.beat >= 7) x.mot = { ...m, amp: m.amp * 2, beat: m.beat / 2 }; // (crabs, lobsters: half as many steps, twice as long: a leg swings about 15 degrees)
   }
   // flipper swimmers (mode 3)

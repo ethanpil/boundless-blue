@@ -68,7 +68,7 @@ void crRotZ(inout vec3 p, inout vec3 n, float x0, float th) {
 // alone (turned about one point, a tall fin's upper edge went into the body). A pelvic fin hangs from a point.
 void crStroke(inout vec3 p, inout vec3 n, vec3 h, float up, float row, float w) {
   vec2 q = p.xy - h.xy; float y0 = h.z < 0.5 ? q.y : 0.0; q.y -= y0; float e = smoothstep(0.0, 0.2, w), th = up * e * (h.x < 0.0 ? -1.0 : 1.0), c = cos(th), s = sin(th);
-  p.xy = h.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c + y0); p.z += length(q) * row * e;
+  p.xy = h.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c + y0); float zr = length(q) * row * e; p.z += zr / (1.0 + 8.0 * abs(zr)); // (long fins, a lionfish's, sweep less for their length)
   n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
 }
 
@@ -170,13 +170,13 @@ void crDeform(inout vec3 p, inout vec3 n) {
         float a = ph - 0.7 * aG.w;
         p.x += sd * aG.w * (1.0 - pel) * fl * (0.05 + 0.05 * cos(a)); // (opened from the flank as it rows)
         crStroke(p, n, x0, fl * (sin(a + 0.35 * cos(a)) + 0.1) - 0.25 * st * sd, 0.45 * fl * cos(a), aG.w);
-      } else if (style == 2.0) // sharks, seals: planes held stiff that bank and steer, the tips giving a little with the beat
+      } else if (style == 2.0) // sharks, seals, flying fish: planes held stiff that bank and steer, the tips giving a little with the beat
         crStroke(p, n, x0, 0.045 * sin(ph - 0.8) * aG.w - 0.45 * st * sd, 0.0, aG.w);
       else crStroke(p, n, x0, 0.16 * sin(ph * 0.7 + 1.3) - 0.2 * st * sd, 0.0, aG.w);
       // sculling: a hovering fish fans its pectorals (left and right out of phase, ~1.5 Hz), fading out with way on
       // bony fish only (no-gill-cover flag, low byte of aCol2.w >= 8): seals hold their fore flippers to the body and
       // sharks' pectorals are stiff planes
-      float rest = (1.0 - smoothstep(0.45, 1.1, crAY())) * (1.0 - step(7.5, aCol2.w - floor(aCol2.w / 256.0) * 256.0));
+      float rest = (style == 2.0 ? 0.0 : 1.0) * (1.0 - smoothstep(0.45, 1.1, crAY())) * (1.0 - step(7.5, aCol2.w - floor(aCol2.w / 256.0) * 256.0));
       // (9.400234 = 6128 x 2 pi / 4096: whole cycles per uTime wrap, so the fins do not pop once an hour)
       if (hinged) crStroke(p, n, x0, 0.12 * rest * sin(uTime * 9.400234 + sd * 1.7 + aVar.x * 23.0 + 1.4), 0.5 * rest * sin(uTime * 9.400234 + sd * 1.7 + aVar.x * 23.0 - 0.8 * aG.w), aG.w);
       else p.z += aG.w * 0.04 * rest * sin(uTime * 9.400234 + sign(p.x) * 1.7 + aVar.x * 23.0);
@@ -248,11 +248,11 @@ void crDeform(inout vec3 p, inout vec3 n) {
       p.z += abs(p.x - aG.z) * 0.3 * aMot.y * cos(ph);
 #endif
     }
-    // the hind end. hs: the side of a hind flipper (0: not one), hd: how far out on it (body lengths)
+    // the hind end. hs: the side of a hind flipper, hd: how far out on it (body lengths)
 #ifdef CR_MODEL
-    float hs = part > 2.5 && part < 3.5 ? aG.z : 0.0;
+    bool hind = part > 2.5 && part < 3.5; float hs = hind ? aG.z : 0.0;
 #else
-    float hs = (isPaired || part > 2.5 && part < 3.5) && style > 0.5 && style < 2.5 ? clamp(p.x * 25.0, -1.0, 1.0) : 0.0;
+    bool hind = (isPaired || part > 2.5 && part < 3.5) && style > 0.5 && style < 2.5; float hs = hind ? clamp(p.x * 25.0, -1.0, 1.0) : 0.0;
 #endif
     float hd = aG.w * 0.2;
     if (style == 1.0) {
@@ -260,14 +260,14 @@ void crDeform(inout vec3 p, inout vec3 n) {
       // follow through; between pulls they open and close, and in a turn they swing over and tilt
       float w = smoothstep(0.35, 1.0, tt), a = ph - 1.2 - 2.2 * (tt - 0.4), g = 0.35 + 0.65 * min(ay, 1.3);
       p.y += 0.06 * g * w * sin(a); n.z += 0.13 * g * w * cos(a) * n.y;
-      if (hs != 0.0) {
+      if (hind) {
         float k = 0.1 + 0.42 * g * sin(ph - 2.9 - 1.1 * aG.w) + hs * (0.2 * sin(ph * 0.5 + 0.8) - 0.5 * st) + 0.35 * clamp(bendV, -1.0, 1.0);
         p.y += hd * k; n.z += k * 0.8 * n.y;
         p.x += hs * hd * (0.12 + 0.2 * sin(ph * 0.5 - 0.6)) + hd * 0.6 * st;
       }
     } else if (style == 2.0) {
       // turtles: the hind flippers trail as rudders, paddle a little by turns and take the turn's lead
-      if (hs != 0.0) {
+      if (hind) {
         float k = 0.3 * sin(ph * 0.5 + 1.5708 * hs - 0.8 * aG.w) + 0.16 * min(ay, 1.2) * sin(ph - 1.7) - 0.5 * hs * st;
         p.y += hd * k; n.z += k * 0.8 * n.y;
         p.x += hs * hd * (0.08 + 0.22 * sin(ph * 0.5 + 1.5708 * hs + 1.2)) + hd * 0.9 * st;
@@ -280,7 +280,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
       float w = smoothstep(0.35, 1.05, tt), a = ph * 0.5 - 5.5 * tt; p.x += 0.055 * w * sin(a); n.z -= 0.3 * w * cos(a) * n.x;
       if (isMedian) p.x += aG.w * 0.02 * sin(ph * 1.5 - (0.5 - p.z) * 12.0);
     }
-    if (isPaired && hs == 0.0) p.y += aG.w * 0.03 * sin(ph + 1.5);
+    if (isPaired && !hind) p.y += aG.w * 0.03 * sin(ph + 1.5);
   } else if (mode < 4.5) {
     // jellyfish: bell pulse + lagging tentacles (local +y is the bell apex)
     float pc = 0.5 + 0.5 * sin(ph);

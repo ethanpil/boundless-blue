@@ -9,6 +9,7 @@
 //
 // A model file (.bin, gzip) holds the detail levels LOD 0 .. -4, and -hi.bin LOD +1 (high and ultra only). Vertices carry the same parts as build.js (aG: part,
 // uv packed in one number, hinge or place along the fin, height on the body or reach of the fin), see decode().
+import { scaleHinge } from './hinge.js';
 import * as THREE from 'three';
 import { USE } from './modellist.js';
 import { VER } from './modelver.js';
@@ -185,7 +186,7 @@ function scaled(l, [x, y, z], sail) {
     pos[v] *= x; pos[v + 1] *= y; pos[v + 2] *= z;
     const a = nor[v] / x, b = nor[v + 1] / y, c = nor[v + 2] / z, k = 1 / (Math.hypot(a, b, c) || 1); nor[v] = a * k; nor[v + 1] = b * k; nor[v + 2] = c * k;
   }
-  for (let v = 0; v < g.length; v += 4) if (g[v] === 7) { if (Math.abs(g[v + 2]) < 1.5) g[v + 2] *= x; g[v + 3] *= y; } else if (g[v] === 1 && g[v + 2] > 1.25) g[v + 2] = 1.5 + (g[v + 2] - 1.5) * y; // (a flipper's hinge)
+  for (let v = 0; v < g.length; v += 4) if (g[v] === 7) { if (Math.abs(g[v + 2]) < 1.5) g[v + 2] *= x; g[v + 3] *= y; } else if (g[v] === 2 && g[v + 2] > 5) g[v + 2] = 10 + scaleHinge(g[v + 2] - 10, x, y); else if (g[v] === 1 && g[v + 2] > 1.25) g[v + 2] = 1.5 + (g[v + 2] - 1.5) * y; // (a flipper's hinge)
   return { ...l, pos, nor, g };
 }
 export const modelGeo = (sp, lod) => (sp.modelLods || sp.model.lods)[Math.min(5, Math.max(0, 1 - lod + sp.modelStep))];

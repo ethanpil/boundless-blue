@@ -134,7 +134,7 @@ function backFin(m, { y, z, h }) {
       const u = i / nU, w = k / nW, H = h * Math.pow(Math.sin(Math.PI * (0.12 + 0.8 * u)), 0.6), a = 0.35 - 0.9 * u;
       P0.push(s * 0.003 * (1 - w), y[0] + (y[1] - y[0]) * u + Math.sin(a) * H * w, z[0] + (z[1] - z[0]) * u - Math.cos(a) * H * w + 0.012 * (1 - w)); N0.push(s, 0, 0); T0.push(m.uv[b * 2], m.uv[b * 2 + 1]); G.push(u, w);
     }
-    for (let i = 0; i < nU; i++) for (let k = 0; k < nW; k++) { const q = o + i * (nW + 1) + k, r = q + nW + 1; if (s > 0) I.push(q, q + 1, r, q + 1, r + 1, r); else I.push(q, r, q + 1, q + 1, r, r + 1); }
+    for (let i = 0; i < nU; i++) for (let k = 0; k < nW; k++) { const q = o + i * (nW + 1) + k, r = q + nW + 1; if (s < 0) I.push(q, q + 1, r, q + 1, r + 1, r); else I.push(q, r, q + 1, q + 1, r, r + 1); }
   }
   const cat = (T, a, c) => { const e = new T(a.length + c.length); e.set(a); e.set(c, a.length); return e; };
   m.pos = cat(Float32Array, m.pos, P0); m.nor = cat(Float32Array, m.nor, N0); m.uv = cat(Float32Array, m.uv, T0); m.idx = cat(Uint32Array, m.idx, I);

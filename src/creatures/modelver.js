@@ -84,7 +84,7 @@ export const VER = {
   "ruffle": '2e569694',
   "sailfish": 'ec6a8d5b',
   "sardine": '5e5d03a4',
-  "seahorse": 'dd463b22',
+  "seahorse": '0b87abc4',
   "sealion": 'dc8395cf',
   "ship": '9689d8ad',
   "ship_c": 'db109e84',
