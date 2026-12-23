@@ -64,7 +64,7 @@ export default function pack(kit) {
   species.srSardineRun = merge(species.srSardine, { det: -1, interest: 0.95, beh: { ...SCHOOL, n: [240, 380], speed: [0.9, 1.4], zone: 'mid', dist: [5, 14], routes: { along: 1, oncoming: 3, cross: 2 } } });
   const names = {
     srSardine: 'Southern African sardine', srSardineRun: 'Southern African sardine', srDolphin: 'Common dolphin', srCopper: 'Copper shark',
-    srDusky: 'Dusky shark', srFurSeal: 'Cape fur seal', srShad: 'Elsewhere called bluefish, this fish is "shad" or "elf" in South Africa and "tailor" in Australia.',
+    srDusky: 'Dusky shark', srFurSeal: 'Cape fur seal', srShad: 'Shad (elf)', srBrydes: "Bryde's whale", srGannet: 'Cape gannet',
   };
   // (each read on its source page: docs/SOURCES.md)
   const facts = {
