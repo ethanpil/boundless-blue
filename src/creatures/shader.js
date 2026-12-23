@@ -5,7 +5,7 @@
 //   aCol2  packed: pattern2 colour, accent (iris / fin edge / glow), [finEdge, finRays, iris], [csLevel, csSharp, glowMode]
 //   aPat   pattern1 type, scale, param, pattern2 type
 //   aPat2  pattern2 scale, param, sheen (alpha for jellies), floor(glow*10)+roughness
-//   aMot   animation mode, amplitude, waves per length, envelope base
+//   aMot   animation mode + 0.1 x style (mot.style, species.js "limbs"), amplitude, waves per length, envelope base
 //   aAnim  (dynamic) phase, amplitude scale, turn bend (head / tail / arch, packed), fade
 import * as THREE from 'three';
 import { applyWater } from '../water.js';
@@ -62,6 +62,29 @@ void crRotZ(inout vec3 p, inout vec3 n, float x0, float th) {
   n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs);
 }
 
+// A paired fin turned about its root h (x, y): up: the stroke's angle (tip up on both sides for +), row: how far the tip swings
+// forward (a share of the fin's reach), w: 0 at the root to 1 at the tip.
+// A pectoral fin (h.z = 0) swings about its root line, which runs up the flank: every ray by its distance out from the flank
+// alone (turned about one point, a tall fin's upper edge went into the body). A pelvic fin hangs from a point.
+void crStroke(inout vec3 p, inout vec3 n, vec3 h, float up, float row, float w) {
+  vec2 q = p.xy - h.xy; float y0 = h.z < 0.5 ? q.y : 0.0; q.y -= y0; float e = smoothstep(0.0, 0.2, w), th = up * e * (h.x < 0.0 ? -1.0 : 1.0), c = cos(th), s = sin(th);
+  p.xy = h.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c + y0); p.z += length(q) * row * e;
+  n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+}
+
+// The root of this vertex' paired fin (hinge.js): x, y, and 1 for a pelvic fin, 0 for a pectoral, -1 where there is none.
+vec3 crHinge() {
+#ifdef CR_MODEL
+  float k = aG.z - 11.0;
+#else
+  float k = aG.y - 11.0;
+#endif
+  if (k < -0.5) return vec3(0.0, 0.0, -1.0);
+  float pel = step(32767.5, k); k -= pel * 32768.0;
+  float x = floor((k + 0.5) / 256.0);
+  return vec3(x / 252.0 - 0.25, (k - x * 256.0) / 254.0 - 0.5, pel);
+}
+
 // One arc of the spine: a cross-section at distance d (body lengths, + toward the tail) from the anchor, on a spine of
 // curvature k, is moved onto the arc and turned with its tangent. q = (lateral, offset along +z from its station), nq the
 // same components of the normal. Returns (lateral, z relative to the anchor). The ends curl toward +lateral for k > 0.
@@ -96,6 +119,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
   float c0 = aMot.w;
   float tt = clamp(0.5 - p.z, 0.0, 1.4);
   float tt0 = 0.5 - p.z;
+  float style = floor(fract(mode) * 10.0 + 0.5); mode = floor(mode);
   // turn bend: head and tail curvature and the arch, 8 bits each (see packBend in encounter.js); the octopus passes
   // its jet factor unpacked
   float bend = aAnim.z, bendT = 0.0, bendV = 0.0;
@@ -129,16 +153,37 @@ void crDeform(inout vec3 p, inout vec3 n) {
     float denv = 2.0 * (1.0 - c0) * tt;
     float arg = ph - K * tt;
     float s = sin(arg), c = cos(arg);
+    // fish that row or flap their side fins (style 1: wrasses, parrotfish, damsels, tangs, butterflyfish, puffers) or wave their back
+    // and belly fins (style 3: triggerfish, filefish) hold the body nearly still, until they are in a hurry
+    if (style == 1.0 || style == 3.0) A *= mix(0.4, 1.0, smoothstep(1.05, 1.5, crAY()));
     p.x += A * env * s;
     n.z += A * (denv * s - env * K * c) * n.x;
-    if (isPaired) {
-      p.y += aG.w * 0.035 * sin(ph * 0.7 + 1.3);
+    if (isPaired && style == 4.0) { // krill, amphipods: the swimming legs beat one after the other, back to front
+      float a = ph * 2.0 + aG.z * 5.0; p.z += aG.w * (0.035 + 0.05 * crAY()) * sin(a); p.y += aG.w * 0.03 * crAY() * max(0.0, cos(a));
+    } else if (isPaired) {
+      vec3 x0 = crHinge(); float pel = x0.z;
+      bool hinged = pel > -0.5; // (a fin of build.js or of a model; other parts of a plan only sway)
+      float ay = crAY(), sd = x0.x < 0.0 ? -1.0 : 1.0, st = clamp(bend, -0.8, 0.8);
+      if (!hinged) p.y += aG.w * 0.035 * sin(ph * 0.7 + 1.3);
+      else if (style == 1.0) { // both fins down together, tips trailing, the way back up with the blade feathered
+        float fl = mix(0.7, 0.12, pel) * smoothstep(0.35, 0.8, ay) * (1.0 - 0.7 * smoothstep(1.05, 1.5, ay));
+        float a = ph - 0.7 * aG.w;
+        p.x += sd * aG.w * (1.0 - pel) * fl * (0.05 + 0.05 * cos(a)); // (opened from the flank as it rows)
+        crStroke(p, n, x0, fl * (sin(a + 0.35 * cos(a)) + 0.1) - 0.25 * st * sd, 0.45 * fl * cos(a), aG.w);
+      } else if (style == 2.0) // sharks, seals: planes held stiff that bank and steer, the tips giving a little with the beat
+        crStroke(p, n, x0, 0.045 * sin(ph - 0.8) * aG.w - 0.45 * st * sd, 0.0, aG.w);
+      else crStroke(p, n, x0, 0.16 * sin(ph * 0.7 + 1.3) - 0.2 * st * sd, 0.0, aG.w);
       // sculling: a hovering fish fans its pectorals (left and right out of phase, ~1.5 Hz), fading out with way on
       // bony fish only (no-gill-cover flag, low byte of aCol2.w >= 8): seals hold their fore flippers to the body and
       // sharks' pectorals are stiff planes
       float rest = (1.0 - smoothstep(0.45, 1.1, crAY())) * (1.0 - step(7.5, aCol2.w - floor(aCol2.w / 256.0) * 256.0));
       // (9.400234 = 6128 x 2 pi / 4096: whole cycles per uTime wrap, so the fins do not pop once an hour)
-      p.z += aG.w * 0.04 * rest * sin(uTime * 9.400234 + sign(p.x) * 1.7 + aVar.x * 23.0);
+      if (hinged) crStroke(p, n, x0, 0.12 * rest * sin(uTime * 9.400234 + sd * 1.7 + aVar.x * 23.0 + 1.4), 0.5 * rest * sin(uTime * 9.400234 + sd * 1.7 + aVar.x * 23.0 - 0.8 * aG.w), aG.w);
+      else p.z += aG.w * 0.04 * rest * sin(uTime * 9.400234 + sign(p.x) * 1.7 + aVar.x * 23.0);
+    }
+    if (isMedian && style == 3.0 && !foI) { // the soft fins behind the middle: a wave runs back along them, both to the same side
+      float back = smoothstep(0.42, 0.55, 0.5 - p.z);
+      p.x += aG.w * back * 0.055 * (0.5 + 0.5 * min(crAY(), 1.0)) * sin(ph - (0.5 - p.z) * 15.0);
     }
     if (isMedian) p.x += aG.w * 0.012 * sin(ph * 1.7 - fz * 6.0);
     // always-on ripple along the edge of the dorsal and anal fins (3 Hz = whole cycles per uTime wrap), tiny
@@ -179,6 +224,7 @@ void crDeform(inout vec3 p, inout vec3 n) {
   } else if (mode < 3.5) {
     // flipper strokes (turtles, penguins, sea lions); the stroke leans against the turn
     p.y += 0.006 * sin(ph * 2.0 + 1.0);
+    float ay = crAY(), st = clamp(bend, -0.8, 0.8);
     if (isFlipper && c0 > 0.5) {
       // birds (c0 = 1 + z of the wing's front root; plans/sardinerun.js gannet): the wings beat above a stroke
       // amplitude of ~0.4 and fold back below it, fully swept at 0 (a plunge dive): each wing turns as a rigid plate
@@ -193,17 +239,48 @@ void crDeform(inout vec3 p, inout vec3 n) {
       n.xz = vec2(n.x * cf + sd * n.z * sf, -sd * n.x * sf + n.z * cf);
     } else if (isFlipper) {
       float sd = sign(p.x);
-      crRotZ(p, n, aG.z, A * sin(ph) * sd - 0.1 * sd - 0.5 * clamp(bend, -0.8, 0.8));
+      // (sea lions: a quick pull down and back, a slow way up again; gliding, the flippers lie down along the belly)
+      float sk = style == 1.0 ? A * sin(ph + 0.55 * cos(ph)) - 0.55 * (1.0 - smoothstep(0.2, 0.7, ay)) - 0.12 : A * sin(ph) - 0.1;
+      crRotZ(p, n, aG.z, sk * sd - 0.5 * st);
 #ifdef CR_MODEL
       if (abs(aG.z) < 1.5) p.z += max(0.0, length(p.xy - vec2(aG.z, aG.w)) - 0.02) * 0.3 * aMot.y * cos(ph);
 #else
       p.z += abs(p.x - aG.z) * 0.3 * aMot.y * cos(ph);
 #endif
     }
-    if (isPaired) p.y += aG.w * 0.03 * sin(ph + 1.5);
-    if (mode > 3.0 && tt > 0.6) { // sea lion / penguin trunk flex
-      p.y += 0.02 * crAY() * (tt - 0.6) * sin(ph);
+    // the hind end. hs: the side of a hind flipper (0: not one), hd: how far out on it (body lengths)
+#ifdef CR_MODEL
+    float hs = part > 2.5 && part < 3.5 ? aG.z : 0.0;
+#else
+    float hs = (isPaired || part > 2.5 && part < 3.5) && style > 0.5 && style < 2.5 ? clamp(p.x * 25.0, -1.0, 1.0) : 0.0;
+#endif
+    float hd = aG.w * 0.2;
+    if (style == 1.0) {
+      // sea lions, fur seals: the pull runs back through the loins as a wave, and the hind flippers, held together as a rudder,
+      // follow through; between pulls they open and close, and in a turn they swing over and tilt
+      float w = smoothstep(0.35, 1.0, tt), a = ph - 1.2 - 2.2 * (tt - 0.4), g = 0.35 + 0.65 * min(ay, 1.3);
+      p.y += 0.06 * g * w * sin(a); n.z += 0.13 * g * w * cos(a) * n.y;
+      if (hs != 0.0) {
+        float k = 0.1 + 0.42 * g * sin(ph - 2.9 - 1.1 * aG.w) + hs * (0.2 * sin(ph * 0.5 + 0.8) - 0.5 * st) + 0.35 * clamp(bendV, -1.0, 1.0);
+        p.y += hd * k; n.z += k * 0.8 * n.y;
+        p.x += hs * hd * (0.12 + 0.2 * sin(ph * 0.5 - 0.6)) + hd * 0.6 * st;
+      }
+    } else if (style == 2.0) {
+      // turtles: the hind flippers trail as rudders, paddle a little by turns and take the turn's lead
+      if (hs != 0.0) {
+        float k = 0.3 * sin(ph * 0.5 + 1.5708 * hs - 0.8 * aG.w) + 0.16 * min(ay, 1.2) * sin(ph - 1.7) - 0.5 * hs * st;
+        p.y += hd * k; n.z += k * 0.8 * n.y;
+        p.x += hs * hd * (0.08 + 0.22 * sin(ph * 0.5 + 1.5708 * hs + 1.2)) + hd * 0.9 * st;
+      }
+    } else if (style == 3.0) {
+      // penguins: the feet and the stub of a tail steer; a slight nod of the hind end with each stroke
+      float w = smoothstep(0.55, 1.0, tt); p.y += w * (0.018 * min(ay, 1.3) * sin(ph - 1.1) + 0.03 * clamp(bendV, -1.0, 1.0)); p.x += w * 0.035 * st;
+    } else if (style == 4.0) {
+      // ghost sharks: they fly on the side fins, the long tail winding slowly after
+      float w = smoothstep(0.35, 1.05, tt), a = ph * 0.5 - 5.5 * tt; p.x += 0.055 * w * sin(a); n.z -= 0.3 * w * cos(a) * n.x;
+      if (isMedian) p.x += aG.w * 0.02 * sin(ph * 1.5 - (0.5 - p.z) * 12.0);
     }
+    if (isPaired && hs == 0.0) p.y += aG.w * 0.03 * sin(ph + 1.5);
   } else if (mode < 4.5) {
     // jellyfish: bell pulse + lagging tentacles (local +y is the bell apex)
     float pc = 0.5 + 0.5 * sin(ph);
@@ -229,11 +306,11 @@ void crDeform(inout vec3 p, inout vec3 n) {
       float pulse = A * 0.06 * (0.5 + 0.5 * sin(ph)) * (1.0 - smoothstep(0.45, 0.65, tt));
       p.xy *= 1.0 - pulse;
     }
-    if (isMedian) p.y += aG.w * aG.w * 0.022 * sin(ph * 2.3 - aG.z * 12.0); // gentle travelling ripple along the fin
+    if (isMedian) p.y += aG.w * aG.w * 0.03 * sin(ph * 2.3 - aG.z * 12.0); // gentle travelling ripple along the fin
     if (isArm) {
       float d = aG.w;
-      p.x += sin(ph * 0.6 - d * 7.0 + aG.z * 1.3) * d * 0.05;
-      p.y += cos(ph * 0.5 - d * 6.0 + aG.z * 2.1) * d * 0.04;
+      p.x += sin(ph * 0.6 - d * 7.0 + aG.z * 1.3) * d * 0.075;
+      p.y += cos(ph * 0.5 - d * 6.0 + aG.z * 2.1) * d * 0.06;
     }
   } else if (mode < 6.5) {
     // octopus (local +y up): curling / crawling arms, breathing mantle; J = jet (arms stream behind)
@@ -303,7 +380,10 @@ void crDeform(inout vec3 p, inout vec3 n) {
     // mola: stiff body, big sculling dorsal + anal fins
     p.x += 0.012 * sin(ph) * (tt - 0.4);
     if (isMedian) p.x += aG.w * A * sin(ph) * sign(p.y);
-    if (isPaired) p.y += aG.w * 0.03 * sin(ph * 2.0);
+    if (isPaired) {
+      vec3 h = crHinge();
+      if (h.z > -0.5) crStroke(p, n, h, 0.4 * sin(ph * 2.0 - 0.6 * aG.w), 0.25 * cos(ph * 2.0), aG.w); else p.y += aG.w * 0.03 * sin(ph * 2.0);
+    }
   } else if (mode < 8.5) {
     // anchored sway: tail fixed (t=1), head free (garden eels, morays in holes)
     float env = (1.0 - min(tt, 1.0));
@@ -642,8 +722,10 @@ vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat
 { // models carry uv where the height on the body is otherwise, and that height where a fin has its reach
   if (aG.y < -0.5) { float c = -aG.y - 1.0, r = floor(c / 65536.0), g = floor((c - r * 65536.0) / 256.0); vSkM = vec4(vec3(r, g, c - r * 65536.0 - g * 256.0) / 255.0, 1.0); vUvM = vec2(0.0); }
   else { float ub = floor(aG.y / 4096.0); vUvM = vec2(ub, aG.y - ub * 4096.0) / 4095.0; vSkM = vec4(0.0); }
-  vGv = aG.x < 0.5 ? vec4(aG.x, aG.w, aG.z, 0.0) : vec4(aG.x, abs(aG.x - 4.0) < 0.5 ? vSkM.z : 0.0, aG.zw); // (an eye: its colour carries the place on the ball)
+  vGv = aG.x < 0.5 ? vec4(aG.x, aG.w, aG.z, 0.0) : aG.x > 1.5 && aG.x < 2.5 ? vec4(aG.x, 0.0, 0.0, aG.w) : vec4(aG.x, abs(aG.x - 4.0) < 0.5 ? vSkM.z : 0.0, aG.zw); // (an eye: its colour carries the place on the ball)
 }
+#else
+if (aG.y > 5.0) vGv.y = -0.2; // (a side fin of build.js: 10 + its root's place, crDeform)
 #endif
 `;
 

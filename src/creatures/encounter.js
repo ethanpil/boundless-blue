@@ -301,7 +301,7 @@ export class Encounter {
       aPat.array[o] = pat[0]; aPat.array[o + 1] = pat[1] * (pat[0] === 8 || pat[0] === 12 || pat[0] === 22 || pat[0] === 23 || pat[0] === 24 || pat[0] === 28 ? 1 : scaleJ * pj); aPat.array[o + 2] = pat[2]; aPat.array[o + 3] = pat2[0];
       aPat2.array[o] = pat2[1] * (pat2[0] === 3 || pat2[0] === 1 || pat2[0] === 4 || pat2[0] === 6 ? pj : 1); aPat2.array[o + 1] = pat2[2];
       aPat2.array[o + 2] = sp.sheen ?? 0.3; aPat2.array[o + 3] = roughGlow;
-      aMot.array[o] = mot.mode; aMot.array[o + 1] = mot.amp * (1 + (rng() - 0.5) * 0.3); aMot.array[o + 2] = mot.waves * (1 + (rng() - 0.5) * 0.15); aMot.array[o + 3] = mot.c0;
+      aMot.array[o] = mot.mode + (mot.style || 0) * 0.1; aMot.array[o + 1] = mot.amp * (1 + (rng() - 0.5) * 0.3); aMot.array[o + 2] = mot.waves * (1 + (rng() - 0.5) * 0.15); aMot.array[o + 3] = mot.c0;
       // individual: seed, girth, fin (or tentacle) size, pattern intensity (girth and fin size are packed with the
       // shape genes once the member's size is known, below)
       aVar.array[o] = rng();

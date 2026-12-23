@@ -2,6 +2,7 @@
 // (nose/front at z = +0.5, tail tip near z = -0.5, dorsal +y, lateral x) and scaled per
 // instance. Upright plans (jellies, octopus, seahorse) use local +y as their axis.
 // Vertex attribute aG = (part, v, u|lateral|rootX|index, w|flex|distance) — see shader.js.
+import { packHinge } from './hinge.js';
 import { modelGeo } from './models.js';
 import { mulberry32 } from '../noise.js';
 
@@ -458,6 +459,7 @@ export function buildFish(sp, lod = 0) {
       const rx = r1[0] - r0[0], ry = r1[1] - r0[1], rz = r1[2] - r0[2];
       let px = ry * dz - rz * dy, py = rz * dx - rx * dz, pz = rx * dy - ry * dx;
       const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
+      const g0 = gb.count;
       fin(gb, {
         nU: f.spikes ? Math.min(f.spikes * 2, det.speck ? 8 : 24) : Math.max(det.speck ? 2 : 3, det.fu - 1), nW: det.fw + (f.thick > 0.08 && !det.speck ? 1 : 0), pn: [px, py, pz],
         part: f.part ?? (kind === 'flip' ? PART.FLIPPER : kind === 'ceph' ? PART.PAIRED : PART.PAIRED),
@@ -466,6 +468,8 @@ export function buildFish(sp, lod = 0) {
         dir: () => [dx, dy, dz],
         H: (u) => f.h * ctrl(shp, u) * (f.spikes ? 0.3 + 0.7 * Math.pow(Math.abs(Math.cos(u * f.spikes * PI)), 0.5) : 1), // (spikes: a row of legs)
       });
+      // (a fin that strokes about its root, shader crStroke: aG.y = 10 + the root's place, hinge.js)
+      if ((kind === 'pect' || kind === 'pelv') && !f.part && !f.spikes) { const x0 = 10 + packHinge((r0[0] + r1[0]) / 2, (r0[1] + r1[1]) / 2, kind === 'pelv'); for (let v = g0; v < gb.count; v++) gb.G[v * 4 + 1] = x0; }
     }
   }
   // caudal fin / flukes

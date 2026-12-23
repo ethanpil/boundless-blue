@@ -40,7 +40,7 @@ export function decode(buf) {
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), g = new Float32Array(nv * 4);
     for (let v = 0; v < nv; v++) {
       for (let k = 0; k < 3; k++) { pos[v * 3 + k] = p[v * 3 + k] / 32767 * 2; nor[v * 3 + k] = q[v * 4 + k] / 127; }
-      g[v * 4] = q[v * 4 + 3]; g[v * 4 + 1] = (uv[v * 2] * 4096 + uv[v * 2 + 1]) * (col ? -1 : 1) - (col ? 1 : 0); g[v * 4 + 2] = e[v * 2] / 32767 * (q[v * 4 + 3] === 6 ? 16 : 2); g[v * 4 + 3] = e[v * 2 + 1] / 32767 * 2;
+      g[v * 4] = q[v * 4 + 3]; g[v * 4 + 1] = (uv[v * 2] * 4096 + uv[v * 2 + 1]) * (col ? -1 : 1) - (col ? 1 : 0); g[v * 4 + 2] = e[v * 2] / 32767 * (q[v * 4 + 3] === 6 ? 16 : 2); if (q[v * 4 + 3] === 2 && e[v * 2]) g[v * 4 + 2] = 10 + e[v * 2] + 32768; g[v * 4 + 3] = e[v * 2 + 1] / 32767 * 2;
     }
     return { pos, nor, g, idx, tris: nt };
   });

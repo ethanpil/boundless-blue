@@ -119,7 +119,7 @@ export default function pack(kit) {
   });
   // ---- sea dragons (plan 'seadragon'; stiff body, swaying leaves: motion mode 7)
   const DRAGON = { plan: 'seadragon', det: 1, finEdge: 0.4, finRays: 0.7, iris: 0.6, glowMode: 0, glow: 0, sheen: 0.12, rough: 0.5,
-    mot: { mode: 7, amp: 0.07, waves: 0, c0: 0, beat: 0.4, idle: 1 } };
+    mot: { mode: 7, amp: 0.045, waves: 0, c0: 0, beat: 0.4, idle: 1 } };
   species.leafyDragon = { ...DRAGON, dragon: { leafy: true },
     col: C(0xb89c3c, 0xdcc478, 0xf2ead0, 0x8c8a34, 0x6a5626, 0x302010), pat: [1, 8, 0.2], pat2: [6, 7, 0.62], cs: [-0.4, 0.3],
     beh: { kind: 'hover', n: [1, 2], speed: [0.02, 0.07], zone: 'floor', alt: [0.5, 1.5], spread: 2 }, size: [0.26, 0.35], interest: 0.85 };

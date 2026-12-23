@@ -2064,3 +2064,28 @@ export const PACK_TABLES = {};
     Object.assign(MORPHS, p.morphs);
   }
 }
+
+// --- limbs --- how an animal uses its fins and legs (mot.style; shader.js crDeform). Without one a fish beats its tail and its
+// side fins only trim and scull.
+{
+  const T = (style, keys) => { for (const k of keys.split(' ')) if (SPECIES[k]) SPECIES[k].mot = { ...SPECIES[k].mot, style }; else console.warn('limbs: no species ' + k); };
+  // swim on their side fins, the tail joining in when they are in a hurry: wrasses, parrotfish, damsels and anemonefish, tangs,
+  // butterflyfish, angelfish, sea chubs, puffers and boxfish, dragonets
+  T(1, 'clownfish pinkSkunkClown tomatoClown blackClown clarkClown dominoDamsel humbug chromis sergeant puSergeant garibaldi galDamsel blacksmith blacksmithCloud'
+    + ' bluetang yellowtang powderTang ppPowder ppConvict gpConvict galSurgeon puBarber foxface moorish bannerfish butterfly copperband blGolden blPyramid blRaccoon'
+    + ' emperorAngel queenAngel regalAngel flameAngel galKingAngel parrotfish galParrot ppParrot bumphead bumpheadHerd napoleon senatorWrasse blueGroper galHogfish cleanerWrasse'
+    + ' senorita sheephead puffer boxfish mandarinfish halfmoon opaleye oldWife seaSweep magpiePerch');
+  T(3, 'picasso clownTrigger juvTrigger filefish leatherjacket');
+  T(4, 'krill northernKrill amphipod');
+  T(2, 'harbourSeal leopardSeal weddellSeal ringedSeal harpSeal walrus');
+  for (const k in SPECIES) { // sharks and their like: the side fins are stiff planes
+    const x = SPECIES[k], m = x && x.mot; if (!m) continue;
+    if (!m.style && m.mode === 0 && x.fins?.caudal && (x.gill === false && /hetero|lunate/.test(x.fins.caudal.shape) || /Shark|shark|guitarfish|sawfish|wobbegong|portJackson/.test(k))) x.mot = { ...m, style: 2 };
+    if (m.mode === 10 && m.beat >= 7) x.mot = { ...m, amp: m.amp * 2, beat: m.beat / 2 }; // (crabs, lobsters: half as many steps, twice as long: a leg swings about 15 degrees)
+  }
+  // flipper swimmers (mode 3)
+  T(1, 'seaLion galSeaLion ausSeaLion rigSeaLion srSeaLion srFurSeal puPup puMother');
+  T(2, 'greenTurtle turtleRest hawksbill loggerhead loggerheadJuv leatherback');
+  T(3, 'emperorPenguin adeliePenguin galPenguin');
+  T(4, 'chimaera rabbitfish');
+}

@@ -2,6 +2,7 @@
 // and models/<size>/<name>-c.webp / -n.webp (colour; slope in red and green, roughness in blue).
 //   cd tools/models && npm install && node convert.mjs <folder with the GLBs> [name ...]
 // What to convert, and how, is in list.mjs; the file format is read by src/creatures/models.js.
+import { packHinge } from '../../src/creatures/hinge.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -109,7 +110,7 @@ function unbend(m, pts, axis, rigid) { // rigid(z, a): what goes with the head a
   }
 }
 // Limbs turned about their root into a swimming pose (unit coordinates): x the root, z/y the box they are in, yaw swings the tip
-// back, roll lifts it, pitch turns the blade; soft: how far from the root the turn is complete.
+// back, roll lifts it, pitch turns the blade; grow: longer; soft: how far from the root the turn is complete.
 function pose(m, L) {
   const { pos, nor } = m, e = new THREE.Euler(), q = new THREE.Quaternion(), I = new THREE.Quaternion(), p = new THREE.Vector3(), D = Math.PI / 180;
   for (const l of L) for (let v = 0; v < pos.length / 3; v++) {
@@ -117,10 +118,27 @@ function pose(m, L) {
     if (x < l.x || z < l.z[0] || z > l.z[1] || (l.y && (y < l.y[0] || y > l.y[1]))) continue;
     const w = smooth(0, l.soft ?? 0.05, x - l.x);
     q.slerpQuaternions(I, new THREE.Quaternion().setFromEuler(e.set((l.pitch || 0) * D, (l.yaw || 0) * D, (l.roll || 0) * D, 'ZYX')), w);
-    p.set(x - l.at[0], y - l.at[1], z - l.at[2]).applyQuaternion(q);
+    p.set(x - l.at[0], y - l.at[1], z - l.at[2]).applyQuaternion(q).multiplyScalar(1 + ((l.grow || 1) - 1) * w);
     pos[v * 3] = (p.x + l.at[0]) * sx; pos[v * 3 + 1] = p.y + l.at[1]; pos[v * 3 + 2] = p.z + l.at[2];
     p.set(nor[v * 3] * sx, nor[v * 3 + 1], nor[v * 3 + 2]).applyQuaternion(q); nor[v * 3] = p.x * sx; nor[v * 3 + 1] = p.y; nor[v * 3 + 2] = p.z;
   }
+}
+// A fin the scan lacks (the seahorse's, whose beating drives it): a small fan on the back between two heights, both faces.
+// Its skin is a spot of the body beside its root.
+function backFin(m, { y, z, h }) {
+  const nU = 7, nW = 3, P0 = [], N0 = [], T0 = [], G = [], I = [], base = m.pos.length / 3;
+  let b = 0, bd = 1e9; for (let v = 0; v < base; v++) { const d = Math.hypot(m.pos[v * 3 + 1] - (y[0] + y[1]) / 2, m.pos[v * 3 + 2] - (z[0] + z[1]) / 2); if (d < bd) { bd = d; b = v; } }
+  for (const s of [1, -1]) {
+    const o = base + P0.length / 3;
+    for (let i = 0; i <= nU; i++) for (let k = 0; k <= nW; k++) {
+      const u = i / nU, w = k / nW, H = h * Math.pow(Math.sin(Math.PI * (0.12 + 0.8 * u)), 0.6), a = 0.35 - 0.9 * u;
+      P0.push(s * 0.003 * (1 - w), y[0] + (y[1] - y[0]) * u + Math.sin(a) * H * w, z[0] + (z[1] - z[0]) * u - Math.cos(a) * H * w + 0.012 * (1 - w)); N0.push(s, 0, 0); T0.push(m.uv[b * 2], m.uv[b * 2 + 1]); G.push(u, w);
+    }
+    for (let i = 0; i < nU; i++) for (let k = 0; k < nW; k++) { const q = o + i * (nW + 1) + k, r = q + nW + 1; if (s > 0) I.push(q, q + 1, r, q + 1, r + 1, r); else I.push(q, r, q + 1, q + 1, r, r + 1); }
+  }
+  const cat = (T, a, c) => { const e = new T(a.length + c.length); e.set(a); e.set(c, a.length); return e; };
+  m.pos = cat(Float32Array, m.pos, P0); m.nor = cat(Float32Array, m.nor, N0); m.uv = cat(Float32Array, m.uv, T0); m.idx = cat(Uint32Array, m.idx, I);
+  m.thick = cat(Float32Array, m.thick, new Float32Array(P0.length / 3).fill(0.01)); m.fin0 = base; m.finG = G; m.at = null;
 }
 // Wall thickness at every vertex (a ray inward): fins are thin, the body is not.
 function thickness(m) {
@@ -225,6 +243,12 @@ function parts(m, spec) {
     for (let v = 0; v < nv; v++) if (rest[v] >= 0 && touch.has(rest[v]) && N.get(rest[v]) < nv * 0.06) { const w = touch.get(rest[v]); part[v] = part[w]; mask[v] = mask[w]; one[v] = one[w]; two[v] = two[w]; }
   }
   for (let v = 0; v < nv; v++) if (zc !== undefined && (pos[v * 3 + 2] < zc || part[v] === P.CAUDAL) && part[v] !== P.FLIPPER) { part[v] = P.CAUDAL; gw[v] = clamp((zc - pos[v * 3 + 2]) / (zc - core.z0), 0, 1); }
+  // the side fins' hinges (aG.z: where each meets the body, hinge.js): the shader strokes a fin about it
+  if (!plain) { const S = new Map(); for (let i = 0; i < m.idx.length; i += 3) { const q = [m.idx[i], m.idx[i + 1], m.idx[i + 2]]; if (q.some((v) => part[v] === P.PAIRED) && q.some((v) => part[v] !== P.PAIRED)) for (const v of q) if (part[v] === P.PAIRED) { const k = mask[v] === 2 ? two[v] : one[v], s = S.get(k) || S.set(k, [0, 0, 0, 0, 0, 0]).get(k); s[0]++; s[1] += pos[v * 3]; s[2] += pos[v * 3 + 1]; } }
+    const kOf = (v) => (mask[v] === 2 ? two[v] : one[v]);
+    for (let v = 0; v < nv; v++) { const s = part[v] === P.PAIRED && S.get(kOf(v)); if (s) { const x = pos[v * 3] - s[1] / s[0], y = pos[v * 3 + 1] - s[2] / s[0]; if (Math.hypot(x, y) > Math.hypot(s[3], s[4])) { s[3] = x; s[4] = y; } } }
+    // (pelvic: rooted low and hanging more than it stands out)
+    for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED) { const s = S.get(kOf(v)); gz[v] = ((s ? packHinge(s[1] / s[0], s[2] / s[0], -s[4] > Math.abs(s[3]) && Math.abs(s[1] / s[0]) < 0.05) : packHinge(pos[v * 3] * 0.6, pos[v * 3 + 1])) - 32768) / 32767 * 2; } }
   // a flipper's hinge: the middle of the ring where it meets the body (aG.z = +-x, aG.w = y), the same on both sides
   const R = [0, 0, 0];
   for (let i = 0; i < m.idx.length; i += 3) { const q = [m.idx[i], m.idx[i + 1], m.idx[i + 2]]; if (q.some((v) => part[v] === P.FLIPPER) && q.some((v) => part[v] !== P.FLIPPER)) for (const v of q) if (part[v] === P.FLIPPER) { R[0]++; R[1] += Math.abs(pos[v * 3]); R[2] += pos[v * 3 + 1]; } }
@@ -245,9 +269,18 @@ function parts(m, spec) {
     return d; };
   const D = new Float32Array(nv), max = {};
   for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED || part[v] === P.MEDIAN) { D[v] = near(v); max[part[v]] = Math.max(max[part[v]] || 0.02, D[v]); }
-  for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED || part[v] === P.MEDIAN) { gw[v] = clamp(D[v] / Math.max(0.06, max[part[v]]), 0, 1); gz[v] = part[v] === P.MEDIAN ? clamp(0.5 - pos[v * 3 + 2], 0, 1) : 0; }
+  for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED || part[v] === P.MEDIAN) { gw[v] = clamp(D[v] / Math.max(0.06, max[part[v]]), 0, 1); if (part[v] === P.MEDIAN) gz[v] = clamp(0.5 - pos[v * 3 + 2], 0, 1); }
   if (spec.sail) { const [z0, z1, y0, y1] = spec.sail; for (let v = 0; v < nv; v++) { const z = pos[v * 3 + 2], r = y0 + (y1 - y0) * (z - z0) / (z1 - z0); if (z > z0 && z < z1 && pos[v * 3 + 1] > r) { part[v] = P.MEDIAN; gz[v] = 1.5 + r; gw[v] = clamp((pos[v * 3 + 1] - r) / 0.2, 0, 1); } } }
   if (spec.glow) for (let v = 0; v < nv; v++) if (Math.hypot(pos[v * 3 + 2] - spec.glow[0], pos[v * 3 + 1] - spec.glow[1]) < spec.glow[2]) { part[v] = 5; gz[v] = 0; gw[v] = 2; }
+  if (spec.hind) { // hind flippers (seals with ears, turtles): aG.z = +-1 by side, aG.w = 0 at the root to 1 at the tip; the rest of the rear is body
+    const { x, z: [z1, z0], y } = spec.hind, at = [0, 0, 0];
+    for (let v = 0; v < nv; v++) {
+      const X = Math.abs(pos[v * 3]), Y = pos[v * 3 + 1], Z = pos[v * 3 + 2], on = Z < z0 && X > x && (!y || Y < y);
+      if (on) { part[v] = P.CAUDAL; gz[v] = Math.sign(pos[v * 3]); gw[v] = smooth(0, 1, clamp((z0 - Z) / (z0 - z1), 0, 1)) * smooth(0, 0.03, X - x); } // (eased in: no crease at the root)
+      else if (part[v] === P.CAUDAL) { part[v] = P.BODY; gz[v] = 0; gw[v] = 0; }
+    }
+  }
+  if (spec.fins) for (let v = 0; v < nv; v++) for (const f of spec.fins) { const r = f.reach(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); if (r > 0) { part[v] = f.part; gw[v] = clamp(r, 0, 1); gz[v] = f.gz ? f.gz(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]) : 0; } }
   const count = {}; for (const p of part) count[p] = (count[p] || 0) + 1;
   return { part, gz, gw, count, zc };
 }
@@ -374,7 +407,9 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
   if (spec.girth) for (let v = 0; v < m.pos.length; v += 3) { const g = typeof spec.girth === 'function' ? spec.girth(m.pos[v + 2]) : spec.girth; m.pos[v] *= g[0] ?? g; m.pos[v + 1] *= g[1] ?? g; }
   if (spec.pose) { pose(m, spec.pose); const c = measure(m), g = (fit[1] - fit[0]) / (c.max.z - c.min.z); for (let v = 0; v < m.pos.length; v += 3) { m.pos[v] *= g; m.pos[v + 1] *= g; m.pos[v + 2] = fit[1] + (m.pos[v + 2] - c.max.z) * g; } for (let v = 0; v < m.thick.length; v++) m.thick[v] *= g; }
   spec.warp?.(m);
+  if (spec.dorsal) backFin(m, spec.dorsal);
   m.g = parts(m, spec);
+  if (m.fin0) for (let v = m.fin0; v < m.pos.length / 3; v++) { m.g.part[v] = P.MEDIAN; m.g.gz[v] = m.finG[(v - m.fin0) * 2]; m.g.gw[v] = m.finG[(v - m.fin0) * 2 + 1]; }
   if (spec.limbs) limbs(m, spec.limbs);
   { // the skin, softened, for the vertex colours of the coarse levels
     let c = sharp(src.color).removeAlpha();

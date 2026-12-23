@@ -13,7 +13,7 @@ export default function pack(kit) {
         [0, 0.055, 0.07, 0.072, 0.082, 0.11, 0.155, 0.175, 0.155, 0.1, 0.05, 0.03, 0]),
       extra: { tusks: { t: 0.035, len: 0.2, r: 0.011 } }, face: { whisk: { n: 9, t: 0.02, v: -0.1, len: 0.05 } },
       col: C(0x8a6248, 0xa87c60, 0x5c3c2c, 0x7a5642, 0, 0xf2ead8), pat: [6, 6, 0.6], pat2: [0, 1, 0], sheen: 0.1, rough: 0.7,
-      mot: { amp: 0.05, beat: 0.7 }, beh: { ...POD, n: [2, 4], speed: [0.9, 1.6], zone: 'mid', dist: [8, 22] }, size: [2.8, 3.5], hl: true, interest: 0.95, hemi: 'N',
+      mot: { amp: 0.085, beat: 0.7 }, beh: { ...POD, n: [2, 4], speed: [0.9, 1.6], zone: 'mid', dist: [8, 22] }, size: [2.8, 3.5], hl: true, interest: 0.95, hemi: 'N',
     }),
     leatherback: merge(S.greenTurtle, {
       col: C(0x20262c, 0x8c8e90, 0xd8dcdc, 0x23292f, 0, 0x2a3036), pat: [3, 30, 0.22], pat2: [0, 1, 0], sheen: 0.12, rough: 0.6,

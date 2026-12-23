@@ -5,11 +5,16 @@
 //   flip: 'auto' finds them     spine: [[z, y], ..] an animal that sits up is laid straight along these points
 //   eye: relatives in their own colours get eyes of glass: true finds the painted ones, or [z, y, radius]
 //   sail: [z0, z1, y0, y1] a dorsal fin that folds down about the line between these points      glow: [z, y, r] a light organ
+//   hind: { x, y?, z: [tip, root] } the hind flippers of eared seals and turtles, beyond |x| = x (and under y)      dorsal: see seahorse
 //   limbs: arms and legs outside an ellipse about the body (convert.mjs limbs())
 //   pose: limbs turned into a swimming pose     girth: thinner (a number, [x, y] or a function of z)
+// hind flippers held out like legs, drawn together behind the body as in swimming (by: share of the width, back: longer)
+function trail(m, by, back) {
+  for (let v = 0; v < m.pos.length; v += 3) { const t = Math.min(1, Math.max(0, (-0.25 - m.pos[v + 2]) / 0.17)), k = t * t * (3 - 2 * t); m.pos[v] *= 1 - by * k; m.pos[v + 2] -= back * k; }
+}
 export const LIST = {
   greatwhite: { src: 'great-white-shark', girth: 0.95, type: 'fish', head: 0.3 },
-  greenturtle: { src: 'green-sea-turtle', type: 'turtle', flip: 'auto', head: 0.42, shell: true },
+  greenturtle: { src: 'green-sea-turtle', type: 'turtle', hind: { x: 0.08, y: -0.05, z: [-0.44, -0.27] }, flip: 'auto', head: 0.42, shell: true },
   manta: { src: 'giant-manta-ray', type: 'ray', span: 2.2, box: [-0.44, 0.56] },
   humpback: { src: 'humpback-whale', type: 'whale', box: [-0.476, 0.5], straightY: 3, flip: [{ x: 0.1, z: [-0.16, 0.35] }] },
   // sharks
@@ -37,19 +42,19 @@ export const LIST = {
   bottlenose: { src: 'bottlenose-dolphin', girth: 0.92, type: 'whale', straight: 3, straightY: 4, flip: 'auto' },
   commondolphin: { src: 'common-dolphin', girth: 0.78, type: 'whale', straight: 3, straightY: 4, flip: 'auto' },
   // turtles, sea cows
-  hawksbill: { src: 'hawksbill-sea-turtle', type: 'turtle', flip: 'auto', head: 0.42, shell: true },
-  loggerhead: { src: 'loggerhead-sea-turtle', type: 'turtle', flip: 'auto', head: 0.42, shell: true },
-  leatherback: { src: 'leatherback-sea-turtle', type: 'turtle', flip: 'auto', head: 0.42, shell: true },
+  hawksbill: { src: 'hawksbill-sea-turtle', type: 'turtle', hind: { x: 0.08, y: -0.05, z: [-0.44, -0.27] }, flip: 'auto', head: 0.42, shell: true },
+  loggerhead: { src: 'loggerhead-sea-turtle', type: 'turtle', hind: { x: 0.08, y: -0.05, z: [-0.44, -0.27] }, flip: 'auto', head: 0.42, shell: true },
+  leatherback: { src: 'leatherback-sea-turtle', type: 'turtle', hind: { x: 0.08, y: -0.05, z: [-0.44, -0.27] }, flip: 'auto', head: 0.42, shell: true },
   manatee: { src: 'manatee', girth: 0.8, type: 'whale', straightY: 3, flip: 'auto' },
   dugong: { src: 'dugong', girth: 0.82, type: 'whale', straightY: 3, flip: 'auto' },
   // rays
   stingray: { src: 'southern-stingray', type: 'ray', box: [-0.44, 0.5], warp: (m) => { for (let v = 1; v < m.pos.length; v += 3) if (m.pos[v] < 0) m.pos[v] *= 0.35; } },
   eagleray: { src: 'spotted-eagle-ray', type: 'ray', box: [-0.44, 0.5] },
   // seals
-  sealion: { src: 'sea-lion', type: 'turtle', spine: [[0.02, 0.1], [0.15, 0.18], [0.35, 0.22], [0.55, 0.3], [0.69, 0.46], [0.75, 0.62], [0.84, 0.78], [1, 0.8]], flip: 'auto', girth: 0.86,
-    pose: [{ x: 0.12, z: [-0.45, -0.22], at: [0.12, -0.05, -0.38], yaw: 72, soft: 0.06 }, { x: 0.13, z: [-0.14, 0.06], y: [-0.4, -0.1], at: [0.12, -0.13, -0.02], roll: 25, yaw: 25, soft: 0.05 }] },
-  furseal: { src: 'northern-fur-seal', type: 'turtle', spine: [[0.02, 0.12], [0.2, 0.2], [0.42, 0.23], [0.62, 0.3], [0.74, 0.44], [0.82, 0.58], [1, 0.6]], flip: 'auto', girth: 0.84,
-    pose: [{ x: 0.1, z: [-0.46, -0.22], at: [0.1, -0.05, -0.38], yaw: 72, soft: 0.06 }, { x: 0.13, z: [-0.05, 0.2], y: [-0.4, -0.1], at: [0.12, -0.13, 0.06], roll: 25, yaw: 25, soft: 0.05 }] },
+  sealion: { src: 'sea-lion', type: 'turtle', hind: { x: 0.06, z: [-0.44, -0.24] }, warp: (m) => trail(m, 0.42, 0.06), spine: [[0.02, 0.1], [0.15, 0.18], [0.35, 0.22], [0.55, 0.3], [0.69, 0.46], [0.75, 0.62], [0.84, 0.78], [1, 0.8]], flip: 'auto', girth: 0.86,
+    pose: [{ x: 0.12, z: [-0.45, -0.22], at: [0.12, -0.05, -0.38], yaw: 72, soft: 0.06 }, { x: 0.13, z: [-0.14, 0.06], y: [-0.4, -0.1], at: [0.12, -0.13, -0.02], roll: 25, yaw: 25, grow: 1.45, soft: 0.05 }] },
+  furseal: { src: 'northern-fur-seal', type: 'turtle', hind: { x: 0.035, z: [-0.44, -0.24] }, warp: (m) => trail(m, 0.3, 0), spine: [[0.02, 0.12], [0.2, 0.2], [0.42, 0.23], [0.62, 0.3], [0.74, 0.44], [0.82, 0.58], [1, 0.6]], flip: 'auto', girth: 0.84,
+    pose: [{ x: 0.1, z: [-0.46, -0.22], at: [0.1, -0.05, -0.38], yaw: 72, soft: 0.06 }, { x: 0.13, z: [-0.05, 0.2], y: [-0.4, -0.1], at: [0.12, -0.13, 0.06], roll: 25, yaw: 25, grow: 1.25, soft: 0.05 }] },
   harbourseal: { src: 'harbor-seal', type: 'fish', spine: [[0.02, 0.06], [0.15, 0.14], [0.4, 0.22], [0.62, 0.26], [0.78, 0.36], [0.98, 0.36]],
     spineX: [[0.07, 0.78], [0.02, 0.62], [0.07, 0.48], [0.2, 0.41], [0.6, 0.41], [1, 0.41]], girth: 0.86 },
   walrus: { src: 'walrus', type: 'fish', rigid: (z, y) => z > 0.895 && y < 0.6, head: 0.2, spine: [[0.0, 0.1], [0.12, 0.17], [0.3, 0.26], [0.48, 0.37], [0.64, 0.5], [0.76, 0.62], [0.88, 0.67], [1, 0.67]] },
@@ -86,5 +91,5 @@ export const LIST = {
   lobster: { src: 'spiny-lobster', type: 'static', floor: true, rot: [0, 180, 0], box: [-0.5, 0.9], limbs: { r: [0.15, 2], c: 0, body: (x, y, z) => z < -0.2, pairs: true, feelers: (x, z, len) => len > 0.6, min: 0.002 } },
   spidercrab: { src: 'japanese-spider-crab', type: 'static', floor: true, limbs: { r: [0.2, 0.2], c: 0, pairs: true } },
   horseshoe: { src: 'horseshoe-crab', type: 'static', floor: true, rot: [0, 180, 0], limbs: { r: [0.05, 0.05], c: 0.15, pairs: true, body: (x, y, z) => y > 0.1 || z < -0.03, min: 0.002 } },
-  seahorse: { src: 'yellow-seahorse', type: 'static', eye: [0.076, 0.208, 0.012], box: [-0.15, 0.2] },
+  seahorse: { src: 'yellow-seahorse', type: 'static', eye: [0.076, 0.208, 0.012], box: [-0.15, 0.2], dorsal: { y: [-0.05, -0.18], z: [-0.1, -0.08], h: 0.075 } },
 };
