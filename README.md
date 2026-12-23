@@ -97,7 +97,7 @@ The share link reproduces the world (seed and the zone you are in) without your 
 - **Macro moments.** Now and then the craft stops beside something small (a pair of nudibranchs, a mantis shrimp, a pygmy seahorse) and looks at it through a close-up lens.
 - **The sea reacts.** Worms snap into their tubes and garden eels sink into the sand as the craft passes, a sea lion comes to look into the lens, dolphins escort the craft, and at night the wake glows.
 - **Every animal is an individual.** Each has its own build and size; schools are of one age, pods have calves, and corals and rocks are regrown for every stretch of reef.
-- **Sourced facts.** On-screen facts added or corrected since November 2026 are listed with the source that was read in [docs/SOURCES.md](docs/SOURCES.md). Animals and zones added in December 2026 show names only until their sources have been read; the drafted facts wait in [docs/FACTS_PENDING.md](docs/FACTS_PENDING.md).
+- **Sourced facts.** On-screen facts added or corrected since November 2026 are listed with the source that was read in [docs/SOURCES.md](docs/SOURCES.md). A few drafts still wait for a source in [docs/FACTS_PENDING.md](docs/FACTS_PENDING.md).
 - **Surprises.** Rare encounters on persistent timers: waving scuba divers, a research submarine, an ROV, an ocean glider, and very rarely something enormous in the murk.
 - **Time and weather.** A 60-minute day with golden dusk and a moonlit night dive (lamps on, bioluminescence, coral spawning on some nights), plus crystal-clear, overcast, rain, plankton-bloom and surge weather.
 - **Biomes.** A seeded endless sequence of zones, each 450–1100 m long, with cross-fades of about 180 m. Each zone defines water optics, camera depth, terrain shape, props and encounter tables.

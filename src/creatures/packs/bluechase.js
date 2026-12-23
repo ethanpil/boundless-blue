@@ -51,17 +51,17 @@ export default function pack(kit) {
   const names = {
     bcSailfish: 'Indo-Pacific sailfish', bcMarlin: 'Blue marlin', bcMahi: 'Mahi-mahi (dorado)', bcFlying: 'Flying fish', bcSkipjack: 'Skipjack tuna',
   };
-  // NOT on screen yet (docs/FACTS_PENDING.md): the source pages could not be opened from the build environment.
-  const pendingFacts = {
-    bcSailfish: 'Sailfish hunt in groups, raising their sails to herd sardines into tight balls and taking turns to slash at them with their bills.',
-    bcMarlin: 'Blue marlin can light up the bars on their flanks when excited, and are among the fastest fish in the sea.',
-    bcMahi: 'Mahi-mahi change colour rapidly while hunting, flashing through blue, green and gold.',
-    bcFlying: 'Flying fish escape predators by leaping from the water and gliding on their enlarged pectoral fins.',
-    bcSkipjack: 'Skipjack tuna are among the most abundant tunas, schooling in large numbers in warm ocean waters.',
+  // (each read on its source page: docs/SOURCES.md)
+  const facts = {
+    bcSailfish: 'Sailfish tap and slash at schooling fish with their bills, and raise the sail only when they attack.',
+    bcMarlin: 'Blue marlin can change colour rapidly, thanks to light-reflecting cells in the skin.',
+    bcMahi: 'Mahi-mahi have golden sides with bright blues and greens. The colours fade when the fish dies.',
+    bcFlying: 'Flying fish escape predators by leaping from the water and gliding on their wing-like fins.',
+    bcSkipjack: 'Skipjack tuna travel near the surface of warm seas in shoals of up to 50,000 fish.',
   };
   const diel = { bcSailfish: 'day', bcMarlin: 'day', bcMahi: 'day', bcSkipjack: 'day' };
   return {
-    species, names, pendingFacts, diel,
+    species, names, facts, diel,
     turn: [['bcMarlin', [1.2, 0.6, 0.15, 0.5]], ['bcSkipjack', [1.4, 0.6, 0.15, 0.5]]],
   };
 }

@@ -17,10 +17,10 @@ export default function pack(kit) {
   return {
     species,
     names: { blGolden: 'Golden butterflyfish', blPyramid: 'Pyramid butterflyfish', blRaccoon: 'Raccoon butterflyfish', blBlacktip: 'Blacktip reef shark' },
-    pendingFacts: {
-      blGolden: 'Golden butterflyfish live only in the Red Sea and the Gulf of Aden, often resting under table corals by day.',
-      blPyramid: 'Pyramid butterflyfish feed on plankton in open water above the reef, in schools of hundreds.',
-      blBlacktip: 'Blacktip reef sharks live in water so shallow that their dorsal fins break the surface.',
+    facts: {
+      blGolden: 'Golden butterflyfish sometimes hover for a long time under the ledges of plate corals.',
+      blPyramid: 'Pyramid butterflyfish live in large schools and feed on plankton in open water.',
+      blBlacktip: 'Blacktip reef sharks are often seen swimming close to shore with the dorsal fin out of the water.',
     },
     diel: { blGolden: 'day', blPyramid: 'day', blRaccoon: 'day' },
     noGill: ['blBlacktip'],

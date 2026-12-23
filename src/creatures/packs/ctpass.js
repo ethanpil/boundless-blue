@@ -41,18 +41,18 @@ export default function pack(kit) {
     ctpAnthias: 'Sea goldie', ctpFusilier: 'Yellowback fusilier', ctpFusilierRun: 'Yellowback fusilier', ctpBarracuda: 'Chevron barracuda',
     giantTrevally: 'Giant trevally', ctpGreyReef: 'Grey reef shark', ctpSilverside: 'Silverside',
   };
-  // NOT on screen yet: written from memory, their source pages could not be opened from the build environment
-  // (docs/FACTS_PENDING.md). Move one to `facts` only after reading its page, and list it in docs/SOURCES.md.
-  const pendingFacts = {
-    ctpAnthias: 'Sea goldies live in harems: when the male dies, the largest female changes sex and takes his place.',
-    ctpFusilier: 'Fusiliers feed on plankton in mid water by day and shelter in the reef at night.',
-    ctpBarracuda: 'Chevron barracuda gather by day in large, slowly circling schools.',
-    giantTrevally: 'Giant trevally are the largest of the trevallies and hunt fish around reefs and channels, often in small groups.',
-    ctpGreyReef: 'Grey reef sharks often gather on the current-swept outer edges of reefs and channels.',
+  // (each read on its source page: docs/SOURCES.md)
+  const facts = {
+    ctpAnthias: 'A male sea goldie keeps a harem. When he dies, the largest female becomes the new male.',
+    ctpFusilier: 'Fusiliers feed on plankton and shelter in the reef at night.',
+    ctpFusilierRun: 'Fusiliers feed on plankton and shelter in the reef at night.',
+    ctpBarracuda: 'Chevron barracuda form large schools on coral reefs.',
+    giantTrevally: 'Giant trevally can weigh 80 kg. They hunt both alone and in schools.',
+    ctpGreyReef: 'By day, grey reef sharks often gather in groups near the drop-offs. In the evening they split up to hunt.',
   };
   const diel = { ctpAnthias: 'day', ctpFusilier: 'day', ctpFusilierRun: 'day', ctpBarracuda: 'day' };
   return {
-    species, names, pendingFacts, diel,
+    species, names, facts, diel,
     turn: [['ctpGreyReef', [1.5, 2.0, 0.3, 0.4]], ['giantTrevally', [1.6, 1.2, 0.2, 0.5]]],
     noGill: ['ctpGreyReef'],
   };

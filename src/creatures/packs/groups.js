@@ -151,26 +151,24 @@ export default function pack(kit) {
     },
     // Wordings follow the pages listed for this pack (to be entered in docs/SOURCES.md); blueStar and chipStar have
     // no fact because no source was read for them.
-    // NOT on screen yet: these facts were written from search results, and their source pages could not be opened
-    // from the build environment (docs/FACTS_PENDING.md lists the claimed sources). Once a page has been opened and
-    // read, move the entry to `facts` and list it in docs/SOURCES.md. The species hook ignores `pendingFacts`.
-    pendingFacts: {
-      ochreStar: 'In a 1966 experiment, removing ochre sea stars from a rocky shore let mussels crowd out other species. The term "keystone species" came from that work.',
-      ochreStarOrange: 'In a 1966 experiment, removing ochre sea stars from a rocky shore let mussels crowd out other species. The term "keystone species" came from that work.',
-      sunflowerStar: 'Sunflower sea stars grow to about a metre across. A wasting disease that began in 2013 killed about nine in ten of them.',
-      featherStar: 'Feather stars are relatives of sea stars. They catch drifting food with their feathery arms and cling on with small hooked legs called cirri.',
-      featherStarRed: 'Feather stars can crawl, and many can swim with their arms, but most stay put.',
-      featherStarBlack: 'Feather stars are relatives of sea stars. They catch drifting food with their feathery arms and cling on with small hooked legs called cirri.',
-      featherStarBanded: 'Feather stars can crawl, and many can swim with their arms, but most stay put.',
+    // (each read on its source page: docs/SOURCES.md)
+    facts: {
+      ochreStar: 'Experiments in the 1960s showed that losing only a few ochre sea stars changes the life of a whole shore.',
+      ochreStarOrange: 'Experiments in the 1960s showed that losing only a few ochre sea stars changes the life of a whole shore.',
+      sunflowerStar: 'Sunflower sea stars can span a metre. From 2013 a wasting disease and warmer water made their numbers crash.',
+      featherStar: 'Feather stars are relatives of sea stars. They gather drifting food with their feathery arms.',
+      featherStarBlack: 'Feather stars are relatives of sea stars. They gather drifting food with their feathery arms.',
+      featherStarRed: 'Feather stars crawl to new places on their arms, which can branch into as many as 200 tips.',
+      featherStarBanded: 'Feather stars crawl to new places on their arms, which can branch into as many as 200 tips.',
       bandedKrait: 'Banded sea kraits hunt in the sea but return to land to rest, digest their food and lay their eggs.',
-      oliveSeaSnake: 'Olive sea snakes give birth to live young at sea, and must come up to the surface to breathe.',
-      giantFrogfish: 'A frogfish sits still and twitches a lure on a rod-like spine. Its strike can take as little as 6 thousandths of a second.',
-      paintedFrogfish: 'When a frogfish strikes, its mouth opens to as much as 12 times its volume and sucks the prey in with the water.',
-      wartyFrogfish: 'A frogfish sits still and twitches a lure on a rod-like spine. Its strike can take as little as 6 thousandths of a second.',
-      nautilus: 'A nautilus has about 90 tentacles with no suckers. Its shell is divided into chambers, which it uses to adjust its buoyancy.',
-      bigfinSquid: 'The bigfin squid has eight arms and two tentacles that bend like elbows. It has been seen alive only a couple of dozen times.',
-      yetiCrab: 'The yeti crab was discovered in 2005 at hydrothermal vents south of Easter Island. The hairs on its arms are covered with bacteria.',
-      baskingShark: 'The basking shark is the second-largest fish, after the whale shark. It filters plankton from the water it swims through.',
+      oliveSeaSnake: 'An olive sea snake swims with its paddle-like tail and has to come up to the surface to breathe.',
+      giantFrogfish: 'A frogfish waits with a lure on a rod-like spine. Its strike can take as little as 6 thousandths of a second.',
+      wartyFrogfish: 'A frogfish waits with a lure on a rod-like spine. Its strike can take as little as 6 thousandths of a second.',
+      paintedFrogfish: 'When a frogfish strikes, its mouth swells to as much as 12 times its volume and pulls the prey in with the water.',
+      nautilus: 'A nautilus has about 90 tentacles, none with suckers. The chambers of its shell let it rise or sink at will.',
+      bigfinSquid: 'The bigfin squid holds its arms out like bent elbows. They are thought to reach 4 to 8 metres.',
+      yetiCrab: 'The yeti crab was discovered in 2005 at hot vents south of Easter Island. Bacteria live on its hairy claws.',
+      baskingShark: 'The basking shark is the second-largest fish, after the whale shark. It filters plankton from the water.',
     },
     diel: { baskingShark: 'day' },
     turn: [['baskingShark', [0.7, 0.5, 0.15, 0.25]], ['bandedKrait oliveSeaSnake', [3.0, 3.0, 0.5, 0.2]]],

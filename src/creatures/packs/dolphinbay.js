@@ -24,9 +24,9 @@ export default function pack(kit) {
       spinnerPod: merge(spinner, { det: 1, beh: { n: [10, 20], dist: [6, 20], routes: { along: 2, oncoming: 2, overtake: 2, cross: 1 } }, interest: 0.95 }),
     },
     names: { spinner: 'Spinner dolphin', spinnerPod: 'Spinner dolphins' },
-    pendingFacts: {
-      spinner: 'Spinner dolphins leap from the water and turn several times along their length before they fall back.',
-      spinnerPod: 'Spinner dolphins rest in shallow sandy bays by day and hunt offshore at night.',
+    facts: {
+      spinner: 'A spinner dolphin can turn two to seven times in a single leap.',
+      spinnerPod: 'Spinner dolphins rest in shallow coastal water in the morning and feed offshore at night.',
     },
     turn: [['spinner spinnerPod', [2.0, 1.4, 1.2, 0.7]]],
     noGill: ['spinner', 'spinnerPod'],

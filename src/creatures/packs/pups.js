@@ -28,10 +28,10 @@ export default function pack(kit) {
   return {
     species,
     names: { puPup: 'California sea lion pup', puMother: 'California sea lion', puGrunt: 'Yellow grunt', puSergeant: 'Panamic sergeant major', puBarber: 'Barberfish', puStar: 'Sea star' },
-    pendingFacts: {
-      puPup: 'Sea lion pups gather in groups to play, and carry sea stars, shells and seaweed about as toys.',
-      puMother: 'A mother sea lion finds her own pup in the crowd by its call and its smell.',
-      puBarber: 'Barberfish clean parasites off other fish, and off turtles and sharks.',
+    facts: {
+      puPup: 'Sea lion pups left ashore gather in nurseries to socialise and play.',
+      puMother: 'A mother sea lion back from the sea calls her pup, and the pup answers.',
+      puBarber: 'Barberfish wait at cleaning stations, where other fish come to have parasites removed.',
     },
     // ('sun': not at all after dark; mothers and pups spend the night ashore)
     diel: { puPup: 'sun', puMother: 'sun', puSergeant: 'day', puBarber: 'day', puStar: 'day' },

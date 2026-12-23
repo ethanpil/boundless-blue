@@ -64,25 +64,23 @@ export default function pack(kit) {
   species.srSardineRun = merge(species.srSardine, { det: -1, interest: 0.95, beh: { ...SCHOOL, n: [240, 380], speed: [0.9, 1.4], zone: 'mid', dist: [5, 14], routes: { along: 1, oncoming: 3, cross: 2 } } });
   const names = {
     srSardine: 'Southern African sardine', srSardineRun: 'Southern African sardine', srDolphin: 'Common dolphin', srCopper: 'Copper shark',
-    srDusky: 'Dusky shark', srFurSeal: 'Cape fur seal', srShad: 'Shad (elf)', srBrydes: "Bryde's whale", srGannet: 'Cape gannet',
+    srDusky: 'Dusky shark', srFurSeal: 'Cape fur seal', srShad: 'Elsewhere called bluefish, this fish is "shad" or "elf" in South Africa and "tailor" in Australia.',
   };
-  // NOT on screen yet: drafted from memory, their source pages could not be opened from the build environment
-  // (docs/FACTS_PENDING.md). Once a page has been opened and read, move the entry to a `facts` object returned below
-  // and list it in docs/SOURCES.md. The species hook ignores `pendingFacts`.
-  const SARD = 'Each winter, sardines move north along the coast of South Africa in shoals that can be kilometres long.';
-  const pendingFacts = {
-    srSardine: SARD, srSardineRun: SARD,
-    srDolphin: 'Common dolphins herd sardines into tight bait balls near the surface, where other predators join in.',
-    srCopper: 'Copper sharks, also called bronze whalers, follow the sardine run in large numbers.',
-    srDusky: 'Dusky sharks are among the large sharks that gather on the sardine shoals.',
-    srFurSeal: 'Cape fur seals feed on the sardine shoals close to the coast.',
-    srShad: 'Shad, known in South Africa as elf, chase the sardines along the coast.',
-    srBrydes: "Bryde's whales lunge through bait balls with their mouths wide open.",
-    srGannet: 'Cape gannets dive into the sea from the air and chase fish a few metres under the surface.',
+  // (each read on its source page: docs/SOURCES.md)
+  const facts = {
+    srSardine: 'From May to July, sardines move up the coast of South Africa in shoals often more than 7 km long.',
+    srSardineRun: 'From May to July, sardines move up the coast of South Africa in shoals often more than 7 km long.',
+    srDolphin: 'Common dolphins do most of the work of herding the sardines into bait balls. Other hunters then join in.',
+    srCopper: 'Every winter, schools of copper sharks follow the sardines from the Eastern Cape to KwaZulu-Natal.',
+    srDusky: 'Young dusky sharks live mainly on small fish such as sardines, and on squid. Older ones take larger fish.',
+    srFurSeal: 'Fish make up as much as 70% of the diet of the African fur seal.',
+    srShad: 'Elsewhere called bluefish, this fish is "shad" or "elf" in South Africa and "tailor" in Australia.',
+    srBrydes: 'Bryde\'s whales feed by lunging, by skimming the surface and sometimes with nets of bubbles.',
+    srGannet: 'Cape gannets plunge from a height and can hit the water at more than 80 km/h.',
   };
   const diel = { srGannet: 'sun', srDolphin: 'day', srFurSeal: 'day', srShad: 'day' };
   return {
-    species, names, pendingFacts, diel,
+    species, names, facts, diel,
     turn: [['srDolphin', [1.8, 1.3, 1.1, 0.6]], ['srFurSeal', [2.4, 2.2, 1.8, 0.8]], ['srCopper srDusky', [1.5, 2.0, 0.3, 0.4]],
       ['srBrydes', [0.6, 0.35, 0.35, 0.45]], ['srGannet', [2.2, 0.5, 0.4, 0.7]]],
     noGill: ['srDolphin', 'srFurSeal', 'srBrydes', 'srGannet'],

@@ -1,5 +1,5 @@
 // Southern Reef cast (zones/rockyreef.js): the temperate rocky reefs of southern Australia.
-// Plans 'seadragon' and 'giantcuttle' are in plans/rockyreef.js. Facts: parked (pendingFacts), no source recorded yet.
+// Plans 'seadragon' and 'giantcuttle' are in plans/rockyreef.js. 
 export default function pack(kit) {
   const { merge, fish, C, ST, SHARK, SHOAL, SCHOOL, SOLO, HOVER, S } = kit;
   const species = {
@@ -152,17 +152,15 @@ export default function pack(kit) {
       leatherjacket: 'Horseshoe leatherjacket', senatorWrasse: 'Senator wrasse', bullseye: 'Rough bullseye', rockLobster: 'Southern rock lobster',
       ausSeaLion: 'Australian sea lion', smoothRay: 'Smooth stingray', calamari: 'Southern calamari', maoriOcto: 'Maori octopus', pilchard: 'Australian sardine',
     },
-    // NOT on screen yet: these facts wait for a source check. No source page for them has been opened and read (the
-    // build environment could not reach any), and none is recorded yet. The species hook ignores `pendingFacts`.
-    pendingFacts: {
-      giantCuttle: 'Each winter, giant Australian cuttlefish gather in their tens of thousands to breed on reefs near Point Lowly, South Australia.',
-      giantCuttleMale: 'Small male giant cuttlefish can pass as females to slip past a big male guarding his mate.',
-      leafyDragon: 'The leafy seadragon lives only in southern Australian waters, and is South Australia\'s marine emblem.',
-      weedyDragon: 'Seadragons have no pouch: the male carries the eggs fixed to the underside of his tail.',
-      portJackson: 'A female Port Jackson shark wedges her spiral egg case into a rock crevice with her mouth.',
-      blueGroper: 'All western blue groper begin life as females; some later become males, turning from green to blue.',
-      oldWife: 'The old wife is the only species in its family.',
-      smoothRay: 'The smooth stingray is the largest of the Australian stingrays, growing to about 2 m across.',
+    // (each read on its source page: docs/SOURCES.md)
+    facts: {
+      giantCuttle: 'Hundreds of thousands of giant cuttlefish gather to breed on the reefs near Point Lowly, South Australia.',
+      giantCuttleMale: 'Small male giant cuttlefish copy the look of females to slip past the big male on guard.',
+      leafyDragon: 'The leafy seadragon lives only in southern Australian waters, and is the marine emblem of South Australia.',
+      weedyDragon: 'A male seadragon carries about 120 eggs on the underside of his tail.',
+      portJackson: 'Port Jackson sharks lay eggs in pairs. The young take 10 to 11 months to hatch.',
+      oldWife: 'The old wife is the only living species in its family.',
+      smoothRay: 'The smooth stingray is one of the largest stingrays in the world, growing to more than 2 m across.',
       ausSeaLion: 'The Australian sea lion is the only seal or sea lion found nowhere but Australia.',
     },
     diel: { oldWife: 'day', magpiePerch: 'day', zebraFish: 'day', seaSweep: 'day', boarfish: 'day', leatherjacket: 'day', senatorWrasse: 'day', blueGroper: 'day', harlequinFish: 'day' },

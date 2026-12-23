@@ -137,22 +137,13 @@ function* initGal(tier) {
   G.grit = [0, 1].map((i) => { const t = pebblePatch(8970 + i, { n: 16, r: 0.5, size: 0.05 + i * 0.02, flat: 0.5, col: [0.16, 0.15, 0.15], growth: 0.3, mode: 6.2 + i * 0.3 }); t.solid = false; return t; }); yield;
   return G;
 }
-// Facts shown on screen (FACT): none yet. The drafted ones below were written from search results, and their
-// source pages could not be opened from the build environment (docs/FACTS_PENDING.md lists the claimed sources).
-// Once a page has been opened and read, move the entry into FACT and list it in docs/SOURCES.md.
-const FACT = {};
-const PENDING_FACT = {
-  pencil: 'This pencil urchin lives around the Galápagos, Cocos and Clipperton; it was once counted as the same species as its mainland relative.',
-  green: null,
+// Facts shown on screen, each read on its source page (docs/SOURCES.md).
+const FACT = {
+  pencil: 'This pencil urchin was once thought to be the same species as a relative, until its genes were compared.',
   star: 'The chocolate chip star of the eastern Pacific is the only species in its genus.',
-  cushion: 'The Panamic cushion star lives on shallow rocky bottoms from the Gulf of California to northern Peru.',
-  cups: 'Orange cup corals carry no symbiotic algae, so they can grow on shaded rock and in caverns.',
-  barn: null,
-  turf: 'Sea urchins, fishes and marine iguanas are the important grazers of the shallow rocks here.',
-  lettuce: 'Sea lettuce is by far the most abundant seaweed of the shallow Galápagos shore, and grazers find it very palatable.',
-  fan: null, crust: null, arch: null, surge: null, rock: null,
+  cushion: 'The Panamic cushion star lives from the Gulf of California to northern Peru, and in Hawaii.',
+  cups: 'Orange cup corals have no algae living inside them, so they can grow in shade and even in complete darkness.',
 };
-export const GAL_FACTS = FACT, GAL_PENDING_FACTS = PENDING_FACT;
 
 // ---------------------------------------------------------------- the sites
 // Two zones are laid out by this module: the black lava of the Galapagos and the pale granite of the sea lions'

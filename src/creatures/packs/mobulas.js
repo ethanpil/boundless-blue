@@ -16,9 +16,8 @@ export default function pack(kit) {
     // the leapers and the somersaulting ones
     mobulaLeap: merge(S.devilRay, { det: 1, col, interest: 1.1, size: [0.5, 0.56], beh: { kind: 'solo', n: [1, 1], speed: [1.0, 1.5], zone: 'mid', dist: [4, 14] } }),
   };
-  const n = 'Pygmy devil ray', names = {}, pendingFacts = {};
+  const n = 'Pygmy devil ray', names = {}, facts = {};
   for (const k in species) names[k] = n;
-  pendingFacts.mobulaRun = 'Pygmy devil rays gather in schools that can number in the thousands.';
-  pendingFacts.mobulaLeap = 'Devil rays leap from the water and land flat with a loud slap; nobody knows for certain why.';
-  return { species, names, pendingFacts, turn: [['mobulaRun mobulaMill mobulaPair mobulaLeap', [1.5, 0.3, 0.1, 0.85]]], noGill: Object.keys(species) };
+  for (const k in species) facts[k] = 'Pygmy devil rays are known for their acrobatic leaps, made in schools of thousands.';
+  return { species, names, facts, turn: [['mobulaRun mobulaMill mobulaPair mobulaLeap', [1.5, 0.3, 0.1, 0.85]]], noGill: Object.keys(species) };
 }

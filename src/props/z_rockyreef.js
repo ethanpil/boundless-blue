@@ -29,13 +29,12 @@ const KEY = 'rockyreef';
 const Z = {};
 // (dark: the sway material adds the glow of thin blades against the sun)
 const STIPE = [0.16, 0.1, 0.035], BLADE = [0.27, 0.15, 0.028];
-// NOT on screen yet: these facts wait for a source check. No source page for them has been opened and read (the
-// build environment could not reach any), and none is recorded yet. Until then every label here passes no fact.
-export const PENDING_FACT = {
-  kelp: 'Golden kelp is the dominant seaweed of the Great Southern Reef, some 8,000 km of temperate reef around southern Australia.',
-  jewel: 'Jewel anemones multiply by splitting in two, so they are found packed together in close groups.',
-  tulip: 'A sea tulip is a stalked sea squirt; its bright colour comes from a sponge growing over it.',
-  ground: 'Giant Australian cuttlefish gather on rocky reef to breed in winter, and the males far outnumber the females.',
+// Facts shown on screen, each read on its source page (docs/SOURCES.md).
+const FACT = {
+  kelp: 'Golden kelp is the backbone of the Great Southern Reef, which spans the coast of southern Australia.',
+  jewel: 'A jewel anemone can multiply by tearing itself in half. Both halves heal and live on.',
+  tulip: 'The bright colour of a sea tulip comes from a sponge that covers its surface.',
+  ground: 'Where giant cuttlefish gather to breed in Spencer Gulf, there can be 11 males to each female.',
 };
 
 // ---------------------------------------------------------------- templates
@@ -93,7 +92,7 @@ export function* goldenKelp(seed, { tier = 'high', H = 0.9, far = false } = {}) 
   }
   b.band = 0.03;
   const t = b.build();
-  lab(t, 'Golden kelp', null);
+  lab(t, 'Golden kelp', FACT.kelp);
   t.solid = false; t.nbH = H; t.nbR = 0.3 * H;
   return t;
 }
@@ -115,7 +114,7 @@ function seaTulips(seed, { n = 5, H = 0.4, lo = false } = {}) {
   }
   const t = b.build();
   t.solid = false; t.nbR = 0.12 * Math.sqrt(n);
-  return lab(t, 'Sea tulips', null);
+  return lab(t, 'Sea tulips', FACT.tulip);
 }
 // Finger sponge: a clump of upright, blunt fingers, some forked (pore texture; the tint gives the colour)
 function fingerSponge(seed, { n = 5, H = 0.32, lo = false } = {}) {
@@ -253,7 +252,7 @@ function jewelDome(seed, { r = 0.14, h = 0.02, segs = 7 } = {}) {
   const t = b.build();
   setBase(t, base);
   t.solid = false; t.nbR = r;
-  return lab(t, 'Jewel anemones', null);
+  return lab(t, 'Jewel anemones', FACT.jewel);
 }
 // A cheap urchin for the lowest tier: a 20-triangle test and 12 spines (56 triangles; the size of shapes.urchin)
 function urchinLo(seed, body = [0.2, 0.05, 0.24]) {
@@ -572,7 +571,7 @@ function* layoutA(ctx) {
     // nearest to the route first: the low tier shows only two or three pairs
     sp2.sort((a, b) => Math.abs(a[0] - pc.x(a[2])) - Math.abs(b[0] - pc.x(b[2])));
     pois.push({ type: 'cuttle-ground', x: gx, y: y + 0.3, s: G.s, r: 2.5, data: { name: 'Cuttlefish ground', spots: sp2.slice(0, 7), side: G.side, R: G.R, cx: G.x } });
-    labels.push(['Cuttlefish ground', gx, y + 0.8, G.s, null]);
+    labels.push(['Cuttlefish ground', gx, y + 0.8, G.s, FACT.ground]);
   }
   return { batches: [st, kb], labels, pois };
 }

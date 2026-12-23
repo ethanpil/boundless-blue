@@ -25,7 +25,7 @@ import { rigOf, legAt, rowU, colT, rigShell } from '../zones/rigreef.js';
 
 const KEY = 'rigreef';
 const G = {};
-// names on screen (facts: none read for this zone; drafts in PENDING_FACT); the plumose and strawberry anemone
+// names on screen; sources of the facts: docs/SOURCES.md; the plumose and strawberry anemone
 // facts are the catalogue's own (props/nb2_life.js, props/kelp.js)
 const NAME = { leg: 'Platform leg', brace: 'Cross brace', cond: 'Conductor pipes', anode: 'Sacrificial anode', mound: 'Shell mound',
   metr: 'Plumose anemone', straw: 'Strawberry anemones', mussel: 'California mussels', scallop: 'Rock scallop', bat: 'Bat star',
@@ -33,14 +33,8 @@ const NAME = { leg: 'Platform leg', brace: 'Cross brace', cond: 'Conductor pipes
 const FACT = {
   metr: 'Plumose anemones clone themselves by tearing off bits of their base, carpeting wrecks and pilings.',
   straw: 'Strawberry anemones are not true anemones but corallimorphs, cloning themselves into bright carpets.',
+  anode: 'Blocks of zinc or aluminium corrode in place of the steel, and so protect the platform from rust.',
 };
-const PENDING_FACT = {
-  leg: 'Platforms off southern California stand in water from about 10 m to several hundred metres deep; their legs carry more fish per square metre than most natural reefs.',
-  mound: 'Mussels and other animals that fall from a platform build a mound of shells on the seabed below it.',
-  mussel: 'Mussels dominate the upper legs of the platforms, where the water is warm and full of plankton.',
-  anode: 'Blocks of zinc or aluminium bolted to the steel corrode in its place, protecting the platform from rust.',
-};
-export const RIG_PENDING_FACTS = PENDING_FACT;
 
 // ---------------------------------------------------------------- colours (linear)
 const C = {
@@ -277,7 +271,7 @@ function anode(seed) {
     const g = 0.55 + 0.12 * vn3(b.P[i * 3] * 4 + seed, b.P[i * 3 + 1] * 4, b.P[i * 3 + 2] * 4, seed);
     b.C[i * 3] = g; b.C[i * 3 + 1] = g * 0.98; b.C[i * 3 + 2] = g * 0.93; b.F[i * 2] = 0; b.F[i * 2 + 1] = 8;
   }
-  b.label = NAME.anode;
+  b.label = NAME.anode; b.fact = FACT.anode;
   const t = b.build(); t.solid = false; return t;
 }
 

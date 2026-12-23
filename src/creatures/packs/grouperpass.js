@@ -16,9 +16,9 @@ export default function pack(kit) {
         beh: { ...SHOAL, n: [24, 70], alt: [0.3, 1.6], spread: 5, speed: [0.25, 0.5] }, size: [0.14, 0.2] }),
     },
     names: { gpGrouper: 'Camouflage grouper', gpSnapper: 'Twinspot snapper', gpConvict: 'Convict tang' },
-    pendingFacts: {
-      gpGrouper: 'Camouflage groupers gather by the thousand in a few reef passes each year and spawn around the full moon.',
-      gpConvict: 'Convict tangs graze in crowds, which lets them swamp the fish that guard patches of algae.',
+    facts: {
+      gpGrouper: 'Camouflage groupers gather to spawn, and follow regular routes to reach the gathering.',
+      gpConvict: 'Convict tangs feed in large schools that overwhelm the damselfish guarding their patches of algae.',
     },
     diel: { gpSnapper: 'day', gpConvict: 'day' },
   };

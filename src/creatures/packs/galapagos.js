@@ -92,29 +92,26 @@ export default function pack(kit) {
     galHogfish: 'Mexican hogfish', galParrot: 'Bluechin parrotfish', galDamsel: 'Giant damselfish', galShark: 'Galapagos shark',
     galCowray: 'Golden cownose ray', galCrab: 'Sally Lightfoot crab',
   };
-  // NOT on screen yet: these facts were written from search results, and their source pages could not be opened
-  // from the build environment (docs/FACTS_PENDING.md lists the claimed sources). Once a page has been opened and
-  // read, move the entry to a `facts` object returned below and list it in docs/SOURCES.md. The species hook
-  // ignores `pendingFacts`.
-  const SALEMA = 'Black-striped salema live only around the Galápagos, where they gather in large schools by day.';
-  const pendingFacts = {
-    marineIguana: 'Marine iguanas are the only lizards known to forage in the sea; they live off the algae that grow there.',
-    iguanaSwim: 'A marine iguana\'s feeding dive usually lasts 5 to 10 minutes; afterwards it warms up again in the sun on the rocks.',
-    galPenguin: 'The Galápagos penguin is the most northerly penguin: its range lies on the equator.',
+  // (each read on its source page: docs/SOURCES.md)
+  const facts = {
+    marineIguana: 'Marine iguanas are the only living lizards that forage in the sea. They eat almost nothing but algae.',
+    iguanaSwim: 'After feeding in the cool sea, a marine iguana basks in the sun to warm up again.',
+    galPenguin: 'The Galápagos penguin is the only penguin found north of the equator.',
     galSeaLion: 'Galápagos sea lions feed mostly on sardines, and sometimes travel 10 to 15 km from the coast to hunt.',
-    galSalema: SALEMA, galSalemaRun: SALEMA,
-    galSurgeon: 'The razor surgeonfish was first described from the Galápagos, in 1846; it forms large schools on shallow reefs.',
-    galKingAngel: 'Adult king angelfish have been seen cleaning parasites off sharks.',
-    galHogfish: 'A Mexican hogfish starts life as a female and later becomes a male; large males grow a hump between the eyes.',
-    galShark: 'Galapagos sharks keep mostly to oceanic islands, where they are often the most abundant shark in shallow water.',
-    galCowray: 'Golden cownose rays are often found in schools.',
+    galSalema: 'Black-striped salema live only around the Galápagos, where they form dense schools in shallow water.',
+    galSalemaRun: 'Black-striped salema live only around the Galápagos, where they form dense schools in shallow water.',
+    galSurgeon: 'The razor surgeonfish was first described in 1846, from the Galápagos. It feeds on algae.',
+    galKingAngel: 'King angelfish act as cleaners for some other reef fishes.',
+    galHogfish: 'A Mexican hogfish starts life as a female and later becomes a male. Large males have a hump between the eyes.',
+    galShark: 'Galapagos sharks keep mostly to oceanic islands, where they are often the most abundant shark.',
+    galCowray: 'Golden cownose rays are often seen in schools, sometimes together with spotted eagle rays.',
     galCrab: 'Sally Lightfoot crabs have been seen picking ticks off marine iguanas.',
   };
   // ('sun': not at all after dark; iguanas spend the night ashore and penguins hunt by sight)
   const diel = { marineIguana: 'sun', iguanaSwim: 'sun', galPenguin: 'sun', galSeaLion: 'sun', galSalema: 'day', galSalemaRun: 'day', galSurgeon: 'day',
     galKingAngel: 'day', galHogfish: 'day', galParrot: 'day', galDamsel: 'day' };
   return {
-    species, names, pendingFacts, diel,
+    species, names, facts, diel,
     families: { galapagos: ['Wrasse', 'Damselfish', 'Grunt', 'Hawkfish', 'Blenny', 'Snapper', 'Chub', 'Goby'] },
     turn: [['galSeaLion', [2.4, 2.2, 1.8, 0.8]], ['galPenguin', [2.2, 0.6, 0.5, 0.7]], ['galShark', [1.5, 2.0, 0.3, 0.4]],
       ['galCowray', [1.2, 0.3, 0.1, 0.75]], ['iguanaSwim', [2.0, 2.2, 0.3, 0.2]]],

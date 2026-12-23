@@ -154,6 +154,99 @@ depicted but not stated: the colour of fresh blubber, how a carcass is opened, a
 Depicted but not stated as fact, because no source we read confirms them: the brooding octopuses' inverted pose, the
 basalt pillow rock of the garden, and how long a sperm-whale rest lasts. Devil-ray leaping is not shown.
 
+## New zones and animals (checked 2026-12-23)
+
+Drafts reworded to what the page says. Those a page did not bear out are still in `FACTS_PENDING.md`.
+
+| Where it appears | Fact text | Source | URL |
+|---|---|---|---|
+| Animal groups: `ochreStar`, `ochreStarOrange` | Experiments in the 1960s showed that losing only a few ochre sea stars changes the life of a whole shore. | Wikipedia, "Pisaster ochraceus" | https://en.wikipedia.org/wiki/Pisaster_ochraceus |
+| Animal groups: `sunflowerStar` | Sunflower sea stars can span a metre. From 2013 a wasting disease and warmer water made their numbers crash. | Wikipedia, "Sunflower sea star" | https://en.wikipedia.org/wiki/Sunflower_sea_star |
+| Animal groups: `featherStar`, `featherStarBlack` | Feather stars are relatives of sea stars. They gather drifting food with their feathery arms. | Wikipedia, "Crinoid" | https://en.wikipedia.org/wiki/Crinoid |
+| Animal groups: `featherStarRed`, `featherStarBanded` | Feather stars crawl to new places on their arms, which can branch into as many as 200 tips. | Wikipedia, "Crinoid" | https://en.wikipedia.org/wiki/Crinoid |
+| Animal groups: `bandedKrait` | Banded sea kraits hunt in the sea but return to land to rest, digest their food and lay their eggs. | Wikipedia, "Yellow-lipped sea krait" | https://en.wikipedia.org/wiki/Yellow-lipped_sea_krait |
+| Animal groups: `oliveSeaSnake` | An olive sea snake swims with its paddle-like tail and has to come up to the surface to breathe. | Wikipedia, "Aipysurus laevis" | https://en.wikipedia.org/wiki/Aipysurus_laevis |
+| Animal groups: `giantFrogfish`, `wartyFrogfish` | A frogfish waits with a lure on a rod-like spine. Its strike can take as little as 6 thousandths of a second. | Wikipedia, "Frogfish" | https://en.wikipedia.org/wiki/Frogfish |
+| Animal groups: `paintedFrogfish` | When a frogfish strikes, its mouth swells to as much as 12 times its volume and pulls the prey in with the water. | Wikipedia, "Frogfish" | https://en.wikipedia.org/wiki/Frogfish |
+| Animal groups: `nautilus` | A nautilus has about 90 tentacles, none with suckers. The chambers of its shell let it rise or sink at will. | Wikipedia, "Chambered nautilus" | https://en.wikipedia.org/wiki/Chambered_nautilus |
+| Animal groups: `bigfinSquid` | The bigfin squid holds its arms out like bent elbows. They are thought to reach 4 to 8 metres. | Wikipedia, "Bigfin squid" | https://en.wikipedia.org/wiki/Bigfin_squid |
+| Animal groups: `yetiCrab` | The yeti crab was discovered in 2005 at hot vents south of Easter Island. Bacteria live on its hairy claws. | Wikipedia, "Kiwa hirsuta" | https://en.wikipedia.org/wiki/Kiwa_hirsuta |
+| Animal groups: `baskingShark` | The basking shark is the second-largest fish, after the whale shark. It filters plankton from the water. | Wikipedia, "Basking shark" | https://en.wikipedia.org/wiki/Basking_shark |
+| Animal events: `thresher` | Pelagic threshers stun small fish with whip-like strikes of the tail, and can catch more than one at a time. | Wikipedia, "Pelagic thresher" | https://en.wikipedia.org/wiki/Pelagic_thresher |
+| Animal events: `reefSharkWall` | The south pass of Fakarava atoll is home to a single school of about 700 grey reef sharks. | Wikipedia, "Fakarava" | https://en.wikipedia.org/wiki/Fakarava |
+| Animal events: `mantaLamp` | At night, lights draw in plankton, and manta rays come to feed on it. | Wikipedia, "Manta ray night dive" | https://en.wikipedia.org/wiki/Manta_ray_night_dive |
+| Galápagos: `marineIguana` | Marine iguanas are the only living lizards that forage in the sea. They eat almost nothing but algae. | Wikipedia, "Marine iguana" | https://en.wikipedia.org/wiki/Marine_iguana |
+| Galápagos: `iguanaSwim` | After feeding in the cool sea, a marine iguana basks in the sun to warm up again. | Wikipedia, "Marine iguana" | https://en.wikipedia.org/wiki/Marine_iguana |
+| Galápagos: `galPenguin` | The Galápagos penguin is the only penguin found north of the equator. | Wikipedia, "Galapagos penguin" | https://en.wikipedia.org/wiki/Galapagos_penguin |
+| Galápagos: `galSeaLion` | Galápagos sea lions feed mostly on sardines, and sometimes travel 10 to 15 km from the coast to hunt. | Wikipedia, "Galápagos sea lion" | https://en.wikipedia.org/wiki/Galápagos_sea_lion |
+| Galápagos: `galSalema`, `galSalemaRun` | Black-striped salema live only around the Galápagos, where they form dense schools in shallow water. | Wikipedia, "Brachygenys jessiae" | https://en.wikipedia.org/wiki/Brachygenys_jessiae |
+| Galápagos: `galSurgeon` | The razor surgeonfish was first described in 1846, from the Galápagos. It feeds on algae. | Wikipedia, "Prionurus laticlavius" | https://en.wikipedia.org/wiki/Prionurus_laticlavius |
+| Galápagos: `galKingAngel` | King angelfish act as cleaners for some other reef fishes. | Wikipedia, "Holacanthus passer" | https://en.wikipedia.org/wiki/Holacanthus_passer |
+| Galápagos: `galHogfish` | A Mexican hogfish starts life as a female and later becomes a male. Large males have a hump between the eyes. | Wikipedia, "Mexican hogfish" | https://en.wikipedia.org/wiki/Mexican_hogfish |
+| Galápagos: `galShark` | Galapagos sharks keep mostly to oceanic islands, where they are often the most abundant shark. | Wikipedia, "Galapagos shark" | https://en.wikipedia.org/wiki/Galapagos_shark |
+| Galápagos: `galCowray` | Golden cownose rays are often seen in schools, sometimes together with spotted eagle rays. | Wikipedia, "Golden cownose ray" | https://en.wikipedia.org/wiki/Golden_cownose_ray |
+| Galápagos: `galCrab` | Sally Lightfoot crabs have been seen picking ticks off marine iguanas. | Wikipedia, "Grapsus grapsus" | https://en.wikipedia.org/wiki/Grapsus_grapsus |
+| Southern Reef: `giantCuttle` | Hundreds of thousands of giant cuttlefish gather to breed on the reefs near Point Lowly, South Australia. | Wikipedia, "Giant cuttlefish" | https://en.wikipedia.org/wiki/Giant_cuttlefish |
+| Southern Reef: `giantCuttleMale` | Small male giant cuttlefish copy the look of females to slip past the big male on guard. | Wikipedia, "Giant cuttlefish" | https://en.wikipedia.org/wiki/Giant_cuttlefish |
+| Southern Reef: `leafyDragon` | The leafy seadragon lives only in southern Australian waters, and is the marine emblem of South Australia. | Wikipedia, "Leafy seadragon" | https://en.wikipedia.org/wiki/Leafy_seadragon |
+| Southern Reef: `weedyDragon` | A male seadragon carries about 120 eggs on the underside of his tail. | Wikipedia, "Common seadragon" | https://en.wikipedia.org/wiki/Common_seadragon |
+| Southern Reef: `portJackson` | Port Jackson sharks lay eggs in pairs. The young take 10 to 11 months to hatch. | Wikipedia, "Port Jackson shark" | https://en.wikipedia.org/wiki/Port_Jackson_shark |
+| Southern Reef: `oldWife` | The old wife is the only living species in its family. | Wikipedia, "Old wife" | https://en.wikipedia.org/wiki/Old_wife |
+| Southern Reef: `smoothRay` | The smooth stingray is one of the largest stingrays in the world, growing to more than 2 m across. | Wikipedia, "Short-tail stingray" | https://en.wikipedia.org/wiki/Short-tail_stingray |
+| Southern Reef: `ausSeaLion` | The Australian sea lion is the only seal or sea lion found nowhere but Australia. | Wikipedia, "Australian sea lion" | https://en.wikipedia.org/wiki/Australian_sea_lion |
+| Blue Chase: `bcSailfish` | Sailfish tap and slash at schooling fish with their bills, and raise the sail only when they attack. | Wikipedia, "Sailfish" | https://en.wikipedia.org/wiki/Sailfish |
+| Blue Chase: `bcMarlin` | Blue marlin can change colour rapidly, thanks to light-reflecting cells in the skin. | Wikipedia, "Atlantic blue marlin" | https://en.wikipedia.org/wiki/Atlantic_blue_marlin |
+| Blue Chase: `bcMahi` | Mahi-mahi have golden sides with bright blues and greens. The colours fade when the fish dies. | Wikipedia, "Mahi-mahi" | https://en.wikipedia.org/wiki/Mahi-mahi |
+| Blue Chase: `bcFlying` | Flying fish escape predators by leaping from the water and gliding on their wing-like fins. | Wikipedia, "Flying fish" | https://en.wikipedia.org/wiki/Flying_fish |
+| Blue Chase: `bcSkipjack` | Skipjack tuna travel near the surface of warm seas in shoals of up to 50,000 fish. | Wikipedia, "Skipjack tuna" | https://en.wikipedia.org/wiki/Skipjack_tuna |
+| Rig Reef: `cormorant` | Under water a cormorant pushes itself along with its feet, which have webbing between all four toes. | Wikipedia, "Cormorant" | https://en.wikipedia.org/wiki/Cormorant |
+| Rig Reef: `jackMackerel`, `jackRun` | Pacific jack mackerel travel in large schools, as far as 600 miles offshore. | Wikipedia, "Pacific jack mackerel" | https://en.wikipedia.org/wiki/Pacific_jack_mackerel |
+| Rig Reef: `vermilionRockfish` | Vermilion rockfish live around rocky reefs from 6 to 250 m down and give birth to live young. | Wikipedia, "Sebastes miniatus" | https://en.wikipedia.org/wiki/Sebastes_miniatus |
+| Rig Reef: `copperRockfish` | Copper rockfish live on steep, rocky ground, from about 10 m down to 183 m. | Wikipedia, "Copper rockfish" | https://en.wikipedia.org/wiki/Copper_rockfish |
+| Rig Reef: `bocaccio` | Young bocaccio shelter in numbers around the oil platforms of southern California. | Wikipedia, "Bocaccio rockfish" | https://en.wikipedia.org/wiki/Bocaccio_rockfish |
+| Rig Reef: `halfmoon` | Halfmoons eat mostly kelp and other seaweeds, but also small animals such as crustaceans. | Wikipedia, "Halfmoon (fish)" | https://en.wikipedia.org/wiki/Halfmoon_(fish) |
+| Rig Reef: `rockCrab` | Red rock crabs crush barnacles with their large, black-tipped claws. | Wikipedia, "Cancer productus" | https://en.wikipedia.org/wiki/Cancer_productus |
+| Sardine Run: `srSardine`, `srSardineRun` | From May to July, sardines move up the coast of South Africa in shoals often more than 7 km long. | Wikipedia, "Sardine run" | https://en.wikipedia.org/wiki/Sardine_run |
+| Sardine Run: `srDolphin` | Common dolphins do most of the work of herding the sardines into bait balls. Other hunters then join in. | Wikipedia, "Sardine run" | https://en.wikipedia.org/wiki/Sardine_run |
+| Sardine Run: `srCopper` | Every winter, schools of copper sharks follow the sardines from the Eastern Cape to KwaZulu-Natal. | Wikipedia, "Copper shark" | https://en.wikipedia.org/wiki/Copper_shark |
+| Sardine Run: `srDusky` | Young dusky sharks live mainly on small fish such as sardines, and on squid. Older ones take larger fish. | Wikipedia, "Dusky shark" | https://en.wikipedia.org/wiki/Dusky_shark |
+| Sardine Run: `srFurSeal` | Fish make up as much as 70% of the diet of the African fur seal. | Wikipedia, "Brown fur seal" | https://en.wikipedia.org/wiki/Brown_fur_seal |
+| Sardine Run: `srShad` | Elsewhere called bluefish, this fish is "shad" or "elf" in South Africa and "tailor" in Australia. | Wikipedia, "Bluefish" | https://en.wikipedia.org/wiki/Bluefish |
+| Sardine Run: `srBrydes` | Bryde's whales feed by lunging, by skimming the surface and sometimes with nets of bubbles. | Wikipedia, "Bryde's whale" | https://en.wikipedia.org/wiki/Bryde's_whale |
+| Sardine Run: `srGannet` | Cape gannets plunge from a height and can hit the water at more than 80 km/h. | Wikipedia, "Cape gannet" | https://en.wikipedia.org/wiki/Cape_gannet |
+| Squid Run: `srSwarmA`, `srSwarmB`, `srSwarmC`, `srSwarmD`, `srSquidBall`, `srSquidRun` | Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds. | Wikipedia, "Doryteuthis opalescens" | https://en.wikipedia.org/wiki/Doryteuthis_opalescens |
+| Squid Run: `srSquidSpawn` | A female market squid packs hundreds of eggs into a sheath and anchors it in the sand. | Wikipedia, "Doryteuthis opalescens" | https://en.wikipedia.org/wiki/Doryteuthis_opalescens |
+| Squid Run: `srAngelShark` | Pacific angel sharks lie buried in sand and ambush passing fish and squid. | Wikipedia, "Pacific angelshark" | https://en.wikipedia.org/wiki/Pacific_angelshark |
+| Squid Run: `srHornShark` | Horn sharks rest by day and hunt at night. Each dorsal fin has a stout spine in front. | Wikipedia, "Horn shark" | https://en.wikipedia.org/wiki/Horn_shark |
+| Squid Run: `srBatRay` | Bat rays dig in the sand for clams and other animals. Small fish often follow to pick up what they uncover. | Wikipedia, "Bat ray" | https://en.wikipedia.org/wiki/Bat_ray |
+| Coral Triangle Pass: `ctpAnthias` | A male sea goldie keeps a harem. When he dies, the largest female becomes the new male. | Wikipedia, "Sea goldie" | https://en.wikipedia.org/wiki/Sea_goldie |
+| Coral Triangle Pass: `ctpFusilier`, `ctpFusilierRun` | Fusiliers feed on plankton and shelter in the reef at night. | Wikipedia, "Lutjaninae" | https://en.wikipedia.org/wiki/Lutjaninae |
+| Coral Triangle Pass: `ctpBarracuda` | Chevron barracuda form large schools on coral reefs. | Wikipedia, "Blackfin barracuda" | https://en.wikipedia.org/wiki/Blackfin_barracuda |
+| Coral Triangle Pass: `giantTrevally` | Giant trevally can weigh 80 kg. They hunt both alone and in schools. | Wikipedia, "Giant trevally" | https://en.wikipedia.org/wiki/Giant_trevally |
+| Coral Triangle Pass: `ctpGreyReef` | By day, grey reef sharks often gather in groups near the drop-offs. In the evening they split up to hunt. | Wikipedia, "Grey reef shark" | https://en.wikipedia.org/wiki/Grey_reef_shark |
+| Dolphin Playground: `spinner` | A spinner dolphin can turn two to seven times in a single leap. | Wikipedia, "Spinner dolphin" | https://en.wikipedia.org/wiki/Spinner_dolphin |
+| Dolphin Playground: `spinnerPod` | Spinner dolphins rest in shallow coastal water in the morning and feed offshore at night. | Wikipedia, "Spinner dolphin" | https://en.wikipedia.org/wiki/Spinner_dolphin |
+| Mobula Party: `mobula…` (all) | Pygmy devil rays are known for their acrobatic leaps, made in schools of thousands. | Wikipedia, "Mobula munkiana" | https://en.wikipedia.org/wiki/Mobula_munkiana |
+| Parrotfish Parade: `bumphead`, `bumpheadHerd` | Male bumphead parrotfish ram each other head to head. No other parrotfish grows larger. | Wikipedia, "Green humphead parrotfish" | https://en.wikipedia.org/wiki/Green_humphead_parrotfish |
+| Parrotfish Parade: `ppConvict` | Convict tangs feed in large schools that overwhelm the damselfish guarding their patches of algae. | Wikipedia, "Acanthurus triostegus" | https://en.wikipedia.org/wiki/Acanthurus_triostegus |
+| Butterflyfish Lagoon: `blGolden` | Golden butterflyfish sometimes hover for a long time under the ledges of plate corals. | Wikipedia, "Bluecheek butterflyfish" | https://en.wikipedia.org/wiki/Bluecheek_butterflyfish |
+| Butterflyfish Lagoon: `blPyramid` | Pyramid butterflyfish live in large schools and feed on plankton in open water. | Wikipedia, "Pyramid butterflyfish" | https://en.wikipedia.org/wiki/Pyramid_butterflyfish |
+| Butterflyfish Lagoon: `blBlacktip` | Blacktip reef sharks are often seen swimming close to shore with the dorsal fin out of the water. | Wikipedia, "Blacktip reef shark" | https://en.wikipedia.org/wiki/Blacktip_reef_shark |
+| Sea Lion Nursery: `puPup` | Sea lion pups left ashore gather in nurseries to socialise and play. | Wikipedia, "California sea lion" | https://en.wikipedia.org/wiki/California_sea_lion |
+| Sea Lion Nursery: `puMother` | A mother sea lion back from the sea calls her pup, and the pup answers. | Wikipedia, "California sea lion" | https://en.wikipedia.org/wiki/California_sea_lion |
+| Sea Lion Nursery: `puBarber` | Barberfish wait at cleaning stations, where other fish come to have parasites removed. | Wikipedia, "Johnrandallia" | https://en.wikipedia.org/wiki/Johnrandallia |
+| Grouper Gathering: `gpGrouper` | Camouflage groupers gather to spawn, and follow regular routes to reach the gathering. | Wikipedia, "Camouflage grouper" | https://en.wikipedia.org/wiki/Camouflage_grouper |
+| Grouper Gathering: `gpConvict` | Convict tangs feed in large schools that overwhelm the damselfish guarding their patches of algae. | Wikipedia, "Acanthurus triostegus" | https://en.wikipedia.org/wiki/Acanthurus_triostegus |
+| Galápagos: `pencil` | This pencil urchin was once thought to be the same species as a relative, until its genes were compared. | Wikipedia, "Eucidaris galapagensis" | https://en.wikipedia.org/wiki/Eucidaris_galapagensis |
+| Galápagos: `star` | The chocolate chip star of the eastern Pacific is the only species in its genus. | Wikipedia, "Nidorellia" | https://en.wikipedia.org/wiki/Nidorellia |
+| Galápagos: `cushion` | The Panamic cushion star lives from the Gulf of California to northern Peru, and in Hawaii. | Wikipedia, "Pentaceraster cumingi" | https://en.wikipedia.org/wiki/Pentaceraster_cumingi |
+| Galápagos: `cups` | Orange cup corals have no algae living inside them, so they can grow in shade and even in complete darkness. | Wikipedia, "Orange cup coral" | https://en.wikipedia.org/wiki/Orange_cup_coral |
+| Southern Reef: `kelp` | Golden kelp is the backbone of the Great Southern Reef, which spans the coast of southern Australia. | Wikipedia, "Ecklonia radiata" | https://en.wikipedia.org/wiki/Ecklonia_radiata |
+| Southern Reef: `jewel` | A jewel anemone can multiply by tearing itself in half. Both halves heal and live on. | Wikipedia, "Corynactis viridis" | https://en.wikipedia.org/wiki/Corynactis_viridis |
+| Southern Reef: `tulip` | The bright colour of a sea tulip comes from a sponge that covers its surface. | Wikipedia, "Pyura spinifera" | https://en.wikipedia.org/wiki/Pyura_spinifera |
+| Southern Reef: `ground` | Where giant cuttlefish gather to breed in Spencer Gulf, there can be 11 males to each female. | Wikipedia, "Giant cuttlefish" | https://en.wikipedia.org/wiki/Giant_cuttlefish |
+| Rig Reef: `anode` | Blocks of zinc or aluminium corrode in place of the steel, and so protect the platform from rust. | Wikipedia, "Galvanic anode" | https://en.wikipedia.org/wiki/Galvanic_anode |
+
 ## Sounds
 
 Every page below was opened and read (WebFetch, or the PDF downloaded and read as text). "Matched" is what the

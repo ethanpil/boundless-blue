@@ -64,21 +64,20 @@ export default function pack(kit) {
     vermilionRockfish: 'Vermilion rockfish', copperRockfish: 'Copper rockfish', bocaccio: 'Bocaccio', halfmoon: 'Halfmoon', blacksmithCloud: 'Blacksmith',
   };
   const facts = FACTS && FACTS.blacksmith ? { blacksmithCloud: FACTS.blacksmith } : {}; // (the catalogue animal's own sourced fact)
-  // NOT on screen yet: drafted from memory and search results whose pages could not be opened from the build
-  // environment (docs/FACTS_PENDING.md). The species hook ignores `pendingFacts`.
-  const JACK = 'Jack mackerel school round platforms and reefs off California and can live for more than 30 years.';
-  const pendingFacts = {
-    cormorant: 'Cormorants chase fish underwater by kicking with both webbed feet together, their wings held against the body.',
-    jackMackerel: JACK, jackRun: JACK,
-    vermilionRockfish: 'Vermilion rockfish live among rocks and platform legs from about 50 to 150 m, the young ones shallower.',
-    copperRockfish: 'Copper rockfish hold close to rocks and seldom move far from home.',
-    bocaccio: 'Young bocaccio settle in large numbers on the legs of oil platforms off southern California.',
-    halfmoon: 'Halfmoons are chubs that eat both seaweed and small animals.',
-    rockCrab: 'Red rock crabs crack open snails and barnacles with their black-tipped claws.',
-  };
+  // (each read on its source page: docs/SOURCES.md)
+  Object.assign(facts, {
+    cormorant: 'Under water a cormorant pushes itself along with its feet, which have webbing between all four toes.',
+    jackMackerel: 'Pacific jack mackerel travel in large schools, as far as 600 miles offshore.',
+    jackRun: 'Pacific jack mackerel travel in large schools, as far as 600 miles offshore.',
+    vermilionRockfish: 'Vermilion rockfish live around rocky reefs from 6 to 250 m down and give birth to live young.',
+    copperRockfish: 'Copper rockfish live on steep, rocky ground, from about 10 m down to 183 m.',
+    bocaccio: 'Young bocaccio shelter in numbers around the oil platforms of southern California.',
+    halfmoon: 'Halfmoons eat mostly kelp and other seaweeds, but also small animals such as crustaceans.',
+    rockCrab: 'Red rock crabs crush barnacles with their large, black-tipped claws.',
+  });
   const diel = { cormorant: 'sun', rigSeaLion: 'day', jackMackerel: 'day', jackRun: 'day', halfmoon: 'day', blacksmithCloud: 'day' };
   return {
-    species, names, facts, pendingFacts, diel,
+    species, names, facts, diel,
     families: { rigreef: ['Rockfish', 'Surfperch', 'Wrasse', 'Damselfish', 'Sculpin', 'Goby', 'Blenny'] },
     turn: [['rigSeaLion', [2.4, 2.2, 1.8, 0.8]], ['cormorant', [2.4, 1.2, 0.6, 0.6]]],
     noGill: ['rigSeaLion', 'cormorant'],

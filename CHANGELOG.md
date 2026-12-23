@@ -2,6 +2,25 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-23] Living light, sharper views, livelier depths
+
+### Added
+- Staged visits in the quiet zones: sleeper and Greenland sharks beside the lens, tarpon and sweepers in the cave, redfish and rabbit fish over the cold-water coral, wreckfish and eels at Lost City, squid, anglerfish and lanternfish in the abyss, leopard sharks in the tide pools.
+- More resident animals in those zones: the longest empty stretch fell from 28 s to 8 s over the cold-water coral and from 22 s to 9 s on the deep plain.
+- 86 facts about the animals and objects of the December zones, each checked against its source.
+- A picture card for shared links.
+
+### Changed
+- Animals are lit by the water around them and by daylight reflected off the seabed; grey skins stay grey.
+- Reefs have more branching, table and plate corals and warmer colour; distant coral heads are round, not faceted.
+- Ruins read as dressed stone blocks.
+- Wide views are sharp to the horizon. The background softens only in close-ups.
+- Medium quality does less work per pixel and draws distant animals and props more simply.
+- White chimneys close to the lamps no longer burn out.
+
+### Notes
+- Speeds were measured under software rendering, not on a real GPU.
+
 ## [2026-12-22] Closer, clearer, for every device
 
 ### Added

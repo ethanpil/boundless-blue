@@ -41,6 +41,11 @@ export default function pack(kit) {
     },
     names: { thresher: 'Pelagic thresher shark', reefSharkWall: 'Grey reef shark', herring: 'Pacific herring', mantaLamp: 'Reef manta ray' },
     facts: {}, // (none yet: an on-screen fact needs a source page that was opened and read)
+    facts: {
+      thresher: 'Pelagic threshers stun small fish with whip-like strikes of the tail, and can catch more than one at a time.',
+      reefSharkWall: 'The south pass of Fakarava atoll is home to a single school of about 700 grey reef sharks.',
+      mantaLamp: 'At night, lights draw in plankton, and manta rays come to feed on it.',
+    },
     diel: { reefSharkWall: 'day' },
     turn: [
       ['thresher', [1.6, 2.0, 1.2, 0.4]],

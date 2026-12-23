@@ -73,18 +73,21 @@ export default function pack(kit) {
     srSwarmA: SQN, srSwarmB: SQN, srSwarmC: SQN, srSwarmD: SQN, srSquidBall: SQN, srSquidRun: SQN, srSquidSpawn: SQN,
     srSeaLion: 'California sea lion', srBlueShark: 'Blue shark', srBatRay: 'Bat ray', srAngelShark: 'Pacific angel shark', srHornShark: 'Horn shark',
   };
-  // NOT on screen yet: drafted from search results; the source pages could not be opened from the build environment
-  // (docs/FACTS_PENDING.md). Move an entry to `facts` only after reading its page, and list it in docs/SOURCES.md.
-  const SQF = 'Market squid gather in huge numbers to spawn over sandy bottoms, and most die soon after spawning.';
-  const pendingFacts = {
-    srSwarmA: SQF, srSwarmB: SQF, srSwarmC: SQF, srSwarmD: SQF, srSquidBall: SQF, srSquidRun: SQF,
-    srSquidSpawn: 'A female market squid attaches finger-like capsules, each holding a couple of hundred eggs, to the sand.',
+  // (each read on its source page: docs/SOURCES.md)
+  const facts = {
+    srSwarmA: 'Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds.',
+    srSwarmB: 'Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds.',
+    srSwarmC: 'Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds.',
+    srSwarmD: 'Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds.',
+    srSquidBall: 'Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds.',
+    srSquidRun: 'Market squid lay their eggs on sandy bottoms, usually 10 to 50 m down, in masses that can grow into wide beds.',
+    srSquidSpawn: 'A female market squid packs hundreds of eggs into a sheath and anchors it in the sand.',
     srAngelShark: 'Pacific angel sharks lie buried in sand and ambush passing fish and squid.',
-    srHornShark: 'Horn sharks are nocturnal and have a sharp spine in front of each dorsal fin.',
-    srBatRay: 'Bat rays feed on the bottom, digging out clams and other animals from the sand.',
+    srHornShark: 'Horn sharks rest by day and hunt at night. Each dorsal fin has a stout spine in front.',
+    srBatRay: 'Bat rays dig in the sand for clams and other animals. Small fish often follow to pick up what they uncover.',
   };
   return {
-    species, names, pendingFacts,
+    species, names, facts,
     turn: [['srSeaLion', [2.4, 2.2, 1.8, 0.8]], ['srBlueShark srHornShark', [1.5, 2.0, 0.3, 0.4]], ['srBatRay', [1.2, 0.3, 0.1, 0.75]], ['srAngelShark', [1.2, 0.6, 0.1, 0.3]]],
     noGill: ['srSeaLion', 'srBlueShark', 'srAngelShark', 'srHornShark', 'srBatRay'],
   };

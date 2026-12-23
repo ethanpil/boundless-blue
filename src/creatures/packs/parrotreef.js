@@ -26,9 +26,10 @@ export default function pack(kit) {
   return {
     species,
     names: { bumphead: 'Bumphead parrotfish', bumpheadHerd: 'Bumphead parrotfish', ppPowder: 'Powder blue tang', ppConvict: 'Convict tang', ppParrot: 'Parrotfish' },
-    pendingFacts: {
-      bumphead: 'Male bumphead parrotfish ram each other head-on, and the crack can be heard underwater.',
-      ppConvict: 'Convict tangs graze in swarms that overwhelm the damselfish guarding their patches of algae.',
+    facts: {
+      bumphead: 'Male bumphead parrotfish ram each other head to head. No other parrotfish grows larger.',
+      bumpheadHerd: 'Male bumphead parrotfish ram each other head to head. No other parrotfish grows larger.',
+      ppConvict: 'Convict tangs feed in large schools that overwhelm the damselfish guarding their patches of algae.',
     },
     diel: { bumphead: 'day', bumpheadHerd: 'day', ppPowder: 'day', ppConvict: 'day', ppParrot: 'day' },
     turn: [['bumphead bumpheadHerd', [1.8, 0.7, 0.4, 0.4]]],
