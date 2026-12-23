@@ -52,6 +52,7 @@ export const LIST = {
     pose: [{ x: 0.1, z: [-0.46, -0.22], at: [0.1, -0.05, -0.38], yaw: 72, soft: 0.06 }, { x: 0.13, z: [-0.05, 0.2], y: [-0.4, -0.1], at: [0.12, -0.13, 0.06], roll: 25, yaw: 25, soft: 0.05 }] },
   harbourseal: { src: 'harbor-seal', type: 'fish', spine: [[0.02, 0.06], [0.15, 0.14], [0.4, 0.22], [0.62, 0.26], [0.78, 0.36], [0.98, 0.36]],
     spineX: [[0.07, 0.78], [0.02, 0.62], [0.07, 0.48], [0.2, 0.41], [0.6, 0.41], [1, 0.41]], girth: 0.86 },
+  walrus: { src: 'walrus', type: 'fish', rigid: (z, y) => z > 0.895 && y < 0.6, head: 0.2, spine: [[0.0, 0.1], [0.12, 0.17], [0.3, 0.26], [0.48, 0.37], [0.64, 0.5], [0.76, 0.62], [0.88, 0.67], [1, 0.67]] },
   // reef fish
   bluetang: { src: 'blue-tang-fish', type: 'fish', eye: [0.343, 0.086, 0.026], head: 0.3 },
   moorish: { src: 'moorish-idol', type: 'fish', eye: [0.34, 0.02, 0.02], head: 0.3 },
@@ -84,5 +85,6 @@ export const LIST = {
   nautilus: { src: 'chambered-nautilus', type: 'static', rot: [0, 180, 0], limbs: { r: [0.001, 0.001], rest: 10, body: (x, y, z) => !(z < -0.19 && y < -0.01 && y > -0.36) } },
   lobster: { src: 'spiny-lobster', type: 'static', floor: true, rot: [0, 180, 0], box: [-0.5, 0.9], limbs: { r: [0.15, 2], c: 0, body: (x, y, z) => z < -0.2, pairs: true, feelers: (x, z, len) => len > 0.6, min: 0.002 } },
   spidercrab: { src: 'japanese-spider-crab', type: 'static', floor: true, limbs: { r: [0.2, 0.2], c: 0, pairs: true } },
+  horseshoe: { src: 'horseshoe-crab', type: 'static', floor: true, rot: [0, 180, 0], limbs: { r: [0.05, 0.05], c: 0.15, pairs: true, body: (x, y, z) => y > 0.1 || z < -0.03, min: 0.002 } },
   seahorse: { src: 'yellow-seahorse', type: 'static', eye: [0.076, 0.208, 0.012], box: [-0.15, 0.2] },
 };

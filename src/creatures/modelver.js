@@ -29,6 +29,7 @@ export const VER = {
   "harbourseal": '5913d4b7',
   "hawksbill": '24549f42',
   "herring": 'c870d9f5',
+  "horseshoe": '9a889099',
   "humpback": '830fe36f',
   "leatherback": 'f8fe313c',
   "lemonshark": '8f41e64b',
@@ -63,6 +64,7 @@ export const VER = {
   "tiger": 'a072f739',
   "triggerfish": 'f02ec34d',
   "vampiresquid": '4d2a49a3',
+  "walrus": 'c4ab3987',
   "whaleshark": '1448bf88',
   "yellowfin": '309fcb3c',
 };

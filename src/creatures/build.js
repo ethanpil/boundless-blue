@@ -577,6 +577,31 @@ function extras(gb, sp, prof, det) {
     for (let i = 0; i <= nr; i++) { const f = i / nr; pts.push([x0 * (1 - f * 0.3), y0 + (X.bill.rise ?? 0) * f * f, 0.5 - 0.02 + L * f]); rad.push(i === nr ? 0 : r * (X.bill.blunt ? 1 - 0.45 * f : sp ? 1 - 0.75 * f : Math.pow(1 - f, 0.8))); }
     tube(gb, pts, rad, sp ? 5 : sides, () => [X.bill.part ?? PART.TOOTH, 0, 0, 0], 1, sp ? -0.55 : 0);
   }
+  if (X.fringe) { // a wobbegong's beard: branched skin flaps all round the edge of the head
+    const F = X.fringe, rng = mulberry32(53), n = det.nL > 20 ? F.n : Math.ceil(F.n * 0.5);
+    for (let i = 0; i < n; i++) {
+      const s = i & 1 ? 1 : -1, t = F.t0 + (F.t1 - F.t0) * ((i >> 1) + rng() * 0.7) / (n / 2), l = F.len * (0.6 + 0.6 * rng()), fw = 1 - (t - F.t0) / (F.t1 - F.t0); prof(t, o);
+      const p = [s * o.wid * 0.93, o.yc - o.bot * 0.1, 0.5 - t], q = [p[0] + s * l * 0.6, p[1] - l * 0.12, p[2] + l * 0.7 * fw];
+      tube(gb, [p, q], [0.006, 0.004], 3, () => [PART.MEDIAN, 0.3, 0.5, 0.2]);
+      for (const b of [0.5, -0.4]) tube(gb, [q, [q[0] + s * l * 0.4 * (1 - b * 0.4), q[1] - l * 0.06, q[2] + l * b * 0.8]], [0.004, 0], 3, () => [PART.MEDIAN, 0.3, 0.8, 0.5]);
+    }
+  }
+  if (X.tailLight) { // the glowing organ at the tip of a gulper eel's whip tail
+    sphere(gb, 0, 0, 0.5 - prof.tLast, X.tailLight.r, 3, 5, PART.GLOW, [0, 0, -1], [1, 1, 2.2]);
+  }
+  if (X.saw) { // a sawfish's rostrum: a flat blade out of the snout, teeth along both edges
+    const W = X.saw, n = det.nL > 20 ? 8 : 4, q = det.nL > 20 ? W.n : W.n >> 1, y = W.y ?? 0, z0 = 0.5 - 0.015, w = (f) => W.w * (1 - 0.42 * f);
+    const pts = [], rad = [];
+    for (let i = 0; i <= n; i++) { const f = i / n; pts.push([0, y, z0 + W.len * f]); rad.push(i === n ? W.w * 0.3 : w(f)); }
+    pts.push([0, y, z0 + W.len * 1.02]); rad.push(0);
+    const from = gb.P.length / 3;
+    tube(gb, pts, rad, 6, () => [PART.BODY, 0.7, 0, 0]);
+    for (let v = from; v < gb.P.length / 3; v++) gb.P[v * 3 + 1] = y + (gb.P[v * 3 + 1] - y) * 0.2;
+    for (let i = 0; i < q; i++) for (const s of [1, -1]) {
+      const f = 0.1 + 0.87 * (i + 0.5) / q, z = z0 + W.len * f, b = w(f) * 0.8;
+      tube(gb, [[s * b, y, z], [s * (b + W.tooth * (1 - 0.35 * f)), y, z + W.tooth * 0.12]], [W.tooth * 0.16, 0], 3, () => [PART.TOOTH, 0, 0, 0]);
+    }
+  }
   if (X.gape) { // an open mouth (whale sharks ram-feeding): a dark oval filling the blunt front of the head
     const G = X.gape; prof(G.t, o);
     sphere(gb, 0, o.yc - o.bot * 0.12, 0.5 - G.t + G.d * 0.45, 1, Math.max(4, det.eLat), Math.max(8, det.eLon), PART.BEAK, [0, 0, 1], [o.wid * G.w, (o.top + o.bot) * 0.5 * G.h, G.d], 0);

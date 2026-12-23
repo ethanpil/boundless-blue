@@ -19,3 +19,7 @@ node convert.mjs <folder with the GLBs> [name ...]
   skin's colour at their vertices instead of using the pictures.
 - It writes `src/creatures/modelver.js` (a hash per model, used in the addresses).
 - Which animal uses which model: `src/creatures/modellist.js`. The loader: `src/creatures/models.js`.
+- Options in `list.mjs` beyond the obvious: `spine` (an animal modelled sitting up is laid straight; `rigid` keeps tusks with the head),
+  `pose` (flippers turned to a swimming pose), `eye` (a glass eye for species with their own colours, `[z, y, r]`), `sail` (a folding
+  dorsal fin), `glow` (a light organ), `limbs` (arms and legs told apart and numbered for the walking and curling motion), `girth`.
+- `<name>-hi.*` files are the finest level, loaded on the high and ultra levels only.

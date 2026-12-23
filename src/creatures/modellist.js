@@ -35,6 +35,9 @@ export const USE = {
   southernRay: 'stingray', smoothRay: own('stingray'), bluespotRay: own('stingray'),
   eagleRay: own('eagleray'), galCowray: own('eagleray'), batRay: own('eagleray', { scale: [1.55, 1.1, 0.95] }), srBatRay: own('eagleray', { scale: [1.55, 1.1, 0.95] }),
   devilRay: own('manta'), mobulaRun: own('manta'), mobulaMill: own('manta'), mobulaPair: own('manta'), mobulaLeap: own('manta'),
+  // newcomers (packs/newcomers.js)
+  walrus: { m: 'walrus', step: 0, tint: 0xffdcc0 }, leatherback: 'leatherback', minke: 'minke', grayWhale: { m: 'graywhale', tint: 0xffffff }, rightWhale: 'rightwhale', mako: 'mako', goblinShark: { m: 'goblin', tint: 0xffd0c4 }, swordfish: 'swordfish',
+  blueRinged: { m: 'octopus', step: 0 }, giantPacificOcto: own('octopus', { step: 0 }), mimicOctopus: own('octopus', { step: 0 }), horseshoeCrab: { m: 'horseshoe', step: 0 }, japaneseSpiderCrab: { m: 'spidercrab', step: 0 },
   // reef fish
   bluetang: 'bluetang', powderTang: own('bluetang'), ppPowder: own('bluetang'), ppConvict: own('bluetang'), gpConvict: own('bluetang'), yellowtang: own('bluetang'), galSurgeon: own('bluetang'),
   moorish: 'moorish', bannerfish: own('moorish'),

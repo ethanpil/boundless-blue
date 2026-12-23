@@ -10,3 +10,4 @@ import './groups.js';
 import './events.js';
 import './macro.js';
 import './sardinerun.js';
+import './newcomers.js';

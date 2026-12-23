@@ -803,6 +803,9 @@ vec2 qb = vec2(-vLoc.z + abs(vLoc.x) * qf, vLoc.y - abs(vLoc.x) * clamp(0.5 + 0.
 bool crWr = crMode == 0.0 || crMode == 1.0 || crMode == 3.0;
 vec2 m1 = crPat(vPat.x, (crWr && vPat.x > 30.5) ? qb : q, crT, vN, vPat.y, vPat.z, sd, crPart);
 vec2 m2 = crPat(vPat.w, (crWr && vPat.w > 30.5) ? qb : q, crT, vN, vPat2.x, vPat2.y, sd + 3.1, crPart);
+#ifdef CR_MODEL
+if (crMode == 6.0 && crPart == 6.0 && vPat.x == 1.0) m1.x = smoothstep(0.35, 0.65, 0.5 + 0.5 * cos(vGv.w * vPat.y * 12.0)); // (a mimic octopus: rings round each arm)
+#endif
 m1 *= vPat.x == 40.0 ? 1.0 : vVar.w; m2 *= mix(1.0, vVar.w, 0.6); // individual pattern intensity
 bool crFin = (crPart > 0.5 && crPart < 3.5) || (crPart > 6.5 && crPart < 7.5);
 float crRough = fract(vPat2.w);

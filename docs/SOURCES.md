@@ -68,6 +68,36 @@ Rules for new facts: one sentence, at most 140 characters, plain language. Prefe
 | rainbowRunner | Rainbow runners can top a metre long and often cruise far offshore beside floating logs and debris. | FishBase, Elagatis bipinnulata | https://www.fishbase.se/summary/Elagatis-bipinnulata.html |
 | glowSquid | Firefly squid carry bright light organs on their arm tips and hundreds of tiny ones along the underside. | Wikipedia, Firefly squid (photophores: 800-1000 ventral, three large at each fourth-arm tip) | https://en.wikipedia.org/wiki/Firefly_squid |
 
+### Newcomers (`packs/newcomers.js`, read 2026-12-23)
+
+| Species | Fact text | Source | URL |
+|---|---|---|---|
+| walrus | A walrus's tusks are overgrown canine teeth. They can grow to 90 cm and break through 20 cm of ice. | Animal Diversity Web, Odobenus rosmarus | https://animaldiversity.org/accounts/Odobenus_rosmarus/ |
+| leatherback | The leatherback is the largest living turtle. It lives mainly on jellyfish and salps. | Animal Diversity Web, Dermochelys coriacea | https://animaldiversity.org/accounts/Dermochelys_coriacea/ |
+| minke | Minkes are among the smallest of the rorqual whales, growing to about 10 m. | Animal Diversity Web, Balaenoptera acutorostrata ("the smallest of the finback whales, growing to a maximum of 10.2 meters") | https://animaldiversity.org/accounts/Balaenoptera_acutorostrata/ |
+| grayWhale | Gray whales travel between feeding and breeding grounds every year, cruising at only 5 to 8 km/h. | Wikipedia, Gray whale | https://en.wikipedia.org/wiki/Gray_whale |
+| rightWhale | Right whales swim slowly near the surface. Whaling drove them close to extinction early in the 20th century. | Animal Diversity Web, Eubalaena glacialis | https://animaldiversity.org/accounts/Eubalaena_glacialis/ |
+| mako | The shortfin mako is probably the fastest of all sharks. | FishBase, Isurus oxyrinchus | https://www.fishbase.se/summary/Isurus-oxyrinchus.html |
+| goblinShark | A goblin shark can shoot its jaws forward from its head to snap up small animals. | FishBase, Mitsukurina owstoni | https://www.fishbase.se/summary/Mitsukurina-owstoni.html |
+| sixgill | Sixgill sharks stay deep by day and rise toward the surface at night to feed. | FishBase, Hexanchus griseus | https://www.fishbase.se/summary/Hexanchus-griseus.html |
+| sawfish | Largetooth sawfish enter estuaries and rivers. In the Amazon they have been found 750 km upstream. | FishBase, Pristis pristis | https://www.fishbase.se/summary/Pristis-pristis.html |
+| swordfish | A swordfish kills its prey with its long, flat bill. It has no pelvic fins. | FishBase, Xiphias gladius | https://www.fishbase.se/summary/Xiphias-gladius.html |
+| ribbonEel | Ribbon eels start out black. Males turn blue with a yellow fin, and later change sex into yellow females. | FishBase, Rhinomuraena quaesita | https://www.fishbase.se/summary/Rhinomuraena-quaesita.html |
+| wolfEel | A male and a female wolf eel may stay together for life. | FishBase, Anarrhichthys ocellatus | https://www.fishbase.se/summary/Anarrhichthys-ocellatus.html |
+| stonefish | A stonefish carries 12 to 14 stout spines on its back, each with a large venom sac at its base. | FishBase, Synanceia verrucosa | https://www.fishbase.se/summary/Synanceia-verrucosa.html |
+| coelacanth | Coelacanths rest in caves by day, up to 14 together, and drift out at night to look for food. | FishBase, Latimeria chalumnae | https://www.fishbase.se/summary/Latimeria-chalumnae.html |
+| gulperEel | A gulper eel has a huge, stretchy mouth and a glowing organ at the tip of its tail. | FishBase, Eurypharynx pelecanoides | https://www.fishbase.se/summary/Eurypharynx-pelecanoides.html |
+| blueRinged | The blue rings are thought to be a warning: the saliva of this small octopus carries a deadly poison. | Animal Diversity Web, Hapalochlaena lunulata | https://animaldiversity.org/accounts/Hapalochlaena_lunulata/ |
+| giantPacificOcto | Most giant Pacific octopuses reach about 60 kg, and they live only 4 to 5 years. | Animal Diversity Web, Enteroctopus dofleini | https://animaldiversity.org/accounts/Enteroctopus_dofleini/ |
+| mimicOctopus | The mimic octopus can pose as other animals: a lionfish, a sea snake or a flatfish. | Wikipedia, Mimic octopus | https://en.wikipedia.org/wiki/Mimic_octopus |
+| flamboyantCuttle | The flamboyant cuttlefish cannot swim for long. It mostly walks along the bottom. | Animal Diversity Web, Metasepia pfefferi | https://animaldiversity.org/accounts/Metasepia_pfefferi/ |
+| horseshoeCrab | The horseshoe crab is a living relic: most of its relatives died out millions of years ago. | Animal Diversity Web, Limulus polyphemus | https://animaldiversity.org/accounts/Limulus_polyphemus/ |
+| japaneseSpiderCrab | The largest living arthropod: its outstretched claws can span nearly 4 m. | Animal Diversity Web, Macrocheira kaempferi | https://animaldiversity.org/accounts/Macrocheira_kaempferi/ |
+| manOWar | A man o' war is a colony living as one animal. Its tentacles can hang 30 m below the surface. | Wikipedia, Portuguese man o' war | https://en.wikipedia.org/wiki/Portuguese_man_o%27_war |
+
+No source was read for the wobbegong, the mandarinfish and the basket star, so they show a name only. The coelacanth is
+placed on the Wall at night although it lives far deeper: no text on screen says how deep.
+
 ## New zones
 
 ### Lost City (`lostcity`)
@@ -371,6 +401,7 @@ Animals from [mint.gg](https://mint.gg/free-3d-ocean-animal-models), licensed CC
 - `harbourseal`: https://mint.gg/free-3d-models/harbor-seal
 - `hawksbill`: https://mint.gg/free-3d-models/hawksbill-sea-turtle
 - `herring`: https://mint.gg/free-3d-models/atlantic-herring
+- `horseshoe`: https://mint.gg/free-3d-models/horseshoe-crab
 - `humpback`: https://mint.gg/free-3d-models/humpback-whale
 - `leatherback`: https://mint.gg/free-3d-models/leatherback-sea-turtle
 - `lemonshark`: https://mint.gg/free-3d-models/lemon-shark
@@ -405,5 +436,6 @@ Animals from [mint.gg](https://mint.gg/free-3d-ocean-animal-models), licensed CC
 - `tiger`: https://mint.gg/free-3d-models/tiger-shark
 - `triggerfish`: https://mint.gg/free-3d-models/titan-triggerfish
 - `vampiresquid`: https://mint.gg/free-3d-models/vampire-squid
+- `walrus`: https://mint.gg/free-3d-models/walrus
 - `whaleshark`: https://mint.gg/free-3d-models/whale-shark
 - `yellowfin`: https://mint.gg/free-3d-models/yellowfin-tuna

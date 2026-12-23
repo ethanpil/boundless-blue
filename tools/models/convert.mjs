@@ -92,7 +92,7 @@ function straighten(m, deg, axis, thick) {
 }
 // The same for an animal that sits up: `pts` ([z, y] in lengths of the file's box, tail first) is its spine, which is laid straight
 // along z. axis 0: a spine seen from above ([z, x], x from the box's left side).
-function unbend(m, pts, axis) {
+function unbend(m, pts, axis, rigid) { // rigid(z, a): what goes with the head as it is (a walrus's tusks hang nearer the chest)
   const { pos, nor } = m, b = measure(m), lo = b.min.toArray(), L = b.max.z - b.min.z, K = 160;
   const cv = new THREE.CatmullRomCurve3(pts.map(([z, a]) => new THREE.Vector3(z, a, 0)), false, 'centripetal'), C = [], T = [], S = [0];
   for (let i = 0; i <= K; i++) { C.push(cv.getPoint(i / K)); T.push(cv.getTangent(i / K)); if (i) S.push(S[i - 1] + C[i].distanceTo(C[i - 1])); }
@@ -101,7 +101,7 @@ function unbend(m, pts, axis) {
     const z = (pos[v * 3 + 2] - lo[2]) / L, a = (pos[v * 3 + axis] - lo[axis]) / L; let d0 = 1e9, w = 0, f = 0;
     for (const c of C) d0 = Math.min(d0, (c.x - z) ** 2 + (c.y - a) ** 2);
     for (let i = 0; i <= K; i++) { const e = Math.exp(-((C[i].x - z) ** 2 + (C[i].y - a) ** 2 - d0) / 0.004); w += e; f += e * i; } // (a soft nearest point: no folds inside a bend)
-    f /= w;
+    f = rigid?.(z, a) ? K * 0.93 : f / w;
     let tx = at(T, f, 'x'), ty = at(T, f, 'y'); const l = Math.hypot(tx, ty); tx /= l; ty /= l;
     const dz = z - at(C, f, 'x'), da = a - at(C, f, 'y'), i = Math.min(K - 1, Math.floor(f)), s = S[i] + (S[i + 1] - S[i]) * (f - i);
     pos[v * 3 + 2] = (s + dz * tx + da * ty) * L; pos[v * 3 + axis] = (da * tx - dz * ty) * L;
@@ -361,7 +361,7 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
   const src = readGLB(path.join(srcDir, spec.src + '.glb')), m = { ...src };
   if (spec.rot) { const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...spec.rot.map((d) => d * Math.PI / 180))), v = new THREE.Vector3(); for (const a of [m.pos, m.nor]) for (let i = 0; i < a.length; i += 3) v.fromArray(a, i).applyMatrix4(e).toArray(a, i); }
   measure(m); m.thick = thickness(m); m.tMed = m.thick.slice().sort()[m.thick.length >> 1];
-  if (spec.spine) unbend(m, spec.spine, 1);
+  if (spec.spine) unbend(m, spec.spine, 1, spec.rigid);
   if (spec.spineX) unbend(m, spec.spineX, 0);
   if (spec.straight) straighten(m, spec.straight, 0, m.thick);
   if (spec.straightY) straighten(m, spec.straightY, 1, m.thick);
