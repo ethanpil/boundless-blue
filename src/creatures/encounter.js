@@ -341,7 +341,7 @@ export class Encounter {
     this.ACC = new Float32Array(n);          // time coasted since the last full steering step (agent LOD)
     // personal space (see sep.js): capsule centre / axis / half length / radius / mass, accumulated push
     this.SC = new Float32Array(n * 3); this.SA = new Float32Array(n * 3); this.SH = new Float32Array(n);
-    this.SR = new Float32Array(n); this.SM = new Float32Array(n); this.SD = new Float32Array(n * 3); this.NV = new Float32Array(n * 3); this.SU = new Float32Array(n); this.SP = new Float32Array(n); // (NV: the turn others ask of it, SU: how far it was pushed this frame, SP: how deep in another body, sep.js)
+    this.SR = new Float32Array(n); this.SM = new Float32Array(n); this.SD = new Float32Array(n * 3); this.NV = new Float32Array(n * 3); this.SU = new Float32Array(n); this.SP = new Float32Array(n); this.RST = new Float32Array(n * 3); this.nRst = 0; // (NV: the turn others ask of it, SU: how far it was pushed this frame, SP: how deep in another body, sep.js)
     this.SF = new Uint8Array(n); this.SV = null; // on-floor flags, array view used by the pair loop
     this.SB = new Uint8Array(n); this.nBlk = 0;  // blocked this frame: a hard constraint undid its separation push (sep.js)
     this.SO = new Uint16Array(n); for (let i = 0; i < n; i++) this.SO[i] = i; // agents sorted along x (sweep and prune)
@@ -1752,7 +1752,7 @@ export class Encounter {
       }
       if (coastOK) {
         const ax = P[i3] - cx, ay = P[i3 + 1] - cy, az2 = P[i3 + 2] - cz, d2 = ax * ax + ay * ay + az2 * az2;
-        const k = d2 < nearR2 || this.STL[i] > 0.05 || d2 < 400 && kind !== 'mill' && Math.abs(this.BEND[i]) > 0.12 ? 1 : // (turning (a ring is one steady bend): every frame, or it jerks round)
+        const k = d2 < nearR2 || this.STL[i] > 0.05 || d2 < 400 && Math.abs(this.BEND[i]) > 0.12 && (kind !== 'mill' || h2(this.Cvx, this.Cvz) > 0.3 * this.speed) ? 1 : // (turning (a ring that stays is one steady bend): every frame, or it jerks round)
           SZ[i] * SZ[i] * 2500 < d2 ? 3 : 2;
         if (k > 1 && (i + fc) % k !== 0) {
           const vx = V[i3], vy = V[i3 + 1], vz = V[i3 + 2], ox = P[i3], oy = P[i3 + 1], oz = P[i3 + 2];
@@ -2109,7 +2109,7 @@ export class Encounter {
       // (the yaw radius is horizontal: rising or sinking on the spot is no way on for a turn)
       // (blocked by a rock or ice it may scull round slowly on its fins: with no way on and no pivot it stayed wedged)
       const hsp = Math.min(spd, h2(this.V[i3], this.V[i3 + 2]) + 0.05), OA = this.OA, blk = OA[i3] !== 0 || OA[i3 + 1] !== 0 || OA[i3 + 2] !== 0;
-      const wn = this.wn * rs, wMax = Math.min(this.turnRate * (1 + this.STL[i]), this.kap * hsp / sz + (blk ? this.w0 + 0.15 : this.w0) * rs), pMax = Math.min(this.turnRate, this.kap * spd / sz + 0.12 * rs) * 1.2 + 0.05; // (pitch: it levels out on its fins when slow)
+      const wn = this.wn * rs, wMax = Math.min(this.turnRate * (1 + this.STL[i]), this.kap * (this.kind === 'mill' ? Math.max(hsp, 0.7 * this.speed) : hsp) / sz + (blk ? this.w0 + 0.15 : this.w0) * rs), pMax = Math.min(this.turnRate, this.kap * spd / sz + 0.12 * rs) * 1.2 + 0.05; // (pitch: it levels out on its fins when slow)
       const mp = Math.min(this.maxPitch, 1);
       let yr = this.YR[i], pr = this.PR[i], thD = this.kind === 'hover' ? th : 0, dpsi = 0;
       if (spd > 0.04) {
@@ -2933,10 +2933,12 @@ export class Encounter {
     P[i3] += dx * k; P[i3 + 1] += d > 1e-4 ? dy * k : mv; P[i3 + 2] += dz * k;
     return mv;
   }
-  _applySep(c) {
+  // (first: this frame's first round. A group resolved every few frames gets each frame's share of the push; the rest waits in RST)
+  _applySep(c, first = false) {
     const n = this.n, D = this.SD, P = this.P, V = this.V, sh = this.sys.shape, az = this.anchorZ, k = this.kind;
     const M = this.mesh.instanceMatrix.array, cx = c.x, cy = c.y, cz = c.z - az, MV = this.SMV;
-    let cnt = 0;
+    const dt1 = this.sys.sep.dt, kf = Math.round(this.sepDt / dt1);
+    let cnt = 0, rst = 0;
     if (this.HOLD !== null && this.HOLD[13] > 0) { D[0] = 0; D[1] = 0; D[2] = 0; } // --- whalefall --- (a posed shark stays on the flesh: _holdPose)
     if (this.HOLD !== null && this.HOLD.length > 29) for (let i = 1; i < n; i++) if (this.HOLD[i * 15 + 13] > 0) { D[i * 3] = 0; D[i * 3 + 1] = 0; D[i * 3 + 2] = 0; } // (a whole posed group)
     for (let i = 0; i < n; i++) {
@@ -2946,7 +2948,14 @@ export class Encounter {
       let dl = h3(dx, dy, dz);
       if (k !== 'octo' && k !== 'walk' && k !== 'bed' && !(k === 'rest' && this.MODE[i] === 0)) {
         // a swimmer is moved gently while only its elbow room is taken (it turns away, sep.js), quickly where bodies overlap
-        const pen = Math.min(3, this.SP[i]), left = Math.sqrt(this.SZ[i]) * (Math.min(0.25 + 7 * pen * pen, 2.2) + Math.max(0, pen - 0.45) * 6) * this.sepDt - this.SU[i];
+        const pen = Math.min(3, this.SP[i]), left = Math.sqrt(this.SZ[i]) * (Math.min(0.25 + 7 * pen * pen, 2.2) + Math.max(0, pen - 0.45) * 6) * dt1 - this.SU[i];
+        if (first && (kf > 1 || this.nRst > 0)) {
+          const R = this.RST; let f = 0;
+          if (this.sepDue) f = Math.min(Math.max(0, dl - left), left * (kf - 1)) / dl;
+          else { const rl = h3(R[i3], R[i3 + 1], R[i3 + 2]); f = rl > left ? (rl - left) / rl : 0; }
+          if (this.sepDue) { R[i3] = dx * f; R[i3 + 1] = dy * f; R[i3 + 2] = dz * f; } else { R[i3] *= f; R[i3 + 1] *= f; R[i3 + 2] *= f; }
+          if (f > 0) rst++;
+        }
         if (left < 1e-5) { D[i3] = 0; D[i3 + 1] = 0; D[i3 + 2] = 0; continue; }
         if (dl > left) { const f = left / dl; dx *= f; dy *= f; dz *= f; dl = left; }
         this.SU[i] += dl;
@@ -2976,8 +2985,8 @@ export class Encounter {
         // all of it, so escorting dolphins stalled beside the lens and a manta hung still among the reef fish)
         if (vn < 0 && (dl > 0.02 || !this.smooth || k === 'mill')) {
           // a big swimmer slows down instead (dropping the part into the neighbour left its way on sideways: it crabbed)
-          if (this.smooth && k !== 'mill') { const f = Math.max(1 - 3 * this.sepDt, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
-          else { const b = vn * Math.min(1, this.sepDt * 8) / dl; V[i3] -= dx * b; V[i3 + 1] -= dy * b; V[i3 + 2] -= dz * b; } // (eased: it turns off, it does not bounce)
+          if (this.smooth && k !== 'mill') { const f = Math.max(1 - 3 * dt1, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
+          else { const b = vn * Math.min(1, dt1 * 8) / dl; V[i3] -= dx * b; V[i3 + 1] -= dy * b; V[i3 + 2] -= dz * b; } // (eased: it turns off, it does not bounce)
         }
         this._slotShift(i, dx, dy, dz);
         const ex = P[i3] - cx, ey = P[i3 + 1] - cy, ez = P[i3 + 2] - cz, ed = h3(ex, ey, ez), hr = this.hardR + this.SZ[i] * 0.2;
@@ -3017,7 +3026,7 @@ export class Encounter {
       }
       cnt++;
     }
-    this.nMoved = cnt;
+    this.nMoved = cnt; if (first) this.nRst = rst;
     if (cnt) { this.sepMoved = true; if (this.visible) this.mesh.instanceMatrix.needsUpdate = true; else this._mUp = true; }
     return cnt;
   }

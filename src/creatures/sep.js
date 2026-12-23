@@ -94,6 +94,8 @@ const marginOf = (k) => (k >= 5 ? 0.06 : k >= 3 ? 0.04 : k >= 2 ? 0.02 : 0);
 const periodOf = (k) => (k - 0.5) / 60;
 const marginFor = (e, k, dt) => (k < 3 ? marginOf(k) : Math.min(0.15, Math.max(marginOf(k), (e.speed * 3 + 0.03) * Math.max(periodOf(k), dt))));
 
+const steers = (v, i) => v.S && !(v.pose && i === 0);
+
 export class Separation {
   constructor(sys) {
     this.sys = sys; this.frame = 0; this.margin = 0; this.dt = 1 / 60; this.kc = 0;
@@ -106,9 +108,9 @@ export class Separation {
   _fill(e) {
     const sh = e.entry.shape, n = e.n, P = e.P, F = e.F, SZ = e.SZ, C = e.SC, A = e.SA, H = e.SH, R = e.SR, M = e.SM, FL = e.SF, O = e.SO;
     // a small fixed view of the arrays: the pair loops never touch the (large) encounter object
-    const v = e.SV || (e.SV = { C, A, H, R, Z: SZ, M, FL, D: e.SD, N: e.NV, V: e.V, K: e.SP, O, S: false, hit: 0, ext: 0, x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 });
+    const v = e.SV || (e.SV = { C, A, H, R, Z: SZ, M, FL, D: e.SD, N: e.NV, V: e.V, K: e.SP, O, S: false, pose: false, hit: 0, ext: 0, x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 });
     v.hit = 0;
-    v.S = STEERS.has(e.kind) && !(e.HOLD !== null && e.HOLD[13] > 0 && (e.n === 1 || e.HOLD.length > 29)); // (a posed animal does not steer)
+    v.pose = e.HOLD !== null && e.HOLD[13] > 0; v.S = STEERS.has(e.kind) && !(v.pose && (e.n === 1 || e.HOLD.length > 29)); // (a posed animal does not steer: the whole group, or member 0: steers())
     const up = e.kind === 'colony' || (sh.ya && (e.sp.plan === 'seahorse' || e.sp.plan === 'cassiopea' || e.sp.plan === 'octopus'));
     const stat = STATIC.has(e.kind), floorKinds = e.kind === 'walk' || e.kind === 'bed' || e.kind === 'rest' || e.kind === 'octo';
     let ext = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -177,8 +179,8 @@ export class Separation {
     else { SB[j3] += ux * ov * wj; SB[j3 + 1] += uy * ov * wj; SB[j3 + 2] += uz * ov * wj; }
     if (this.kc > 0) { // (and a turn away: it closes the rest of the gap by swimming)
       const w = Math.min(ov * 5, 1.2 * Math.sqrt(zi < zj ? zj : zi)) * this.kc, NA = a.N, NB = b.N;
-      if (a.S) { NA[i3] -= ux * w * wi; NA[i3 + 1] -= uy * w * wi * 0.6; NA[i3 + 2] -= uz * w * wi; }
-      if (b.S) { NB[j3] += ux * w * wj; NB[j3 + 1] += uy * w * wj * 0.6; NB[j3 + 2] += uz * w * wj; }
+      if (steers(a, i)) { NA[i3] -= ux * w * wi; NA[i3 + 1] -= uy * w * wi * 0.6; NA[i3 + 2] -= uz * w * wi; }
+      if (steers(b, j)) { NB[j3] += ux * w * wj; NB[j3 + 1] += uy * w * wj * 0.6; NB[j3 + 2] += uz * w * wj; }
     }
     a.hit = 1; b.hit = 1;
   }
@@ -188,8 +190,8 @@ export class Separation {
   _ahead(a, b, k) {
     const va = a.SV, vb = b.SV, dz = b.anchorZ - a.anchorZ, OA = va.O, OB = vb.O, CA = va.C, CB = vb.C, VA = va.V, VB = vb.V, na = a.n, nb = b.n, same = a === b;
     const T0 = 0.8 + 0.5 * Math.sqrt(Math.max(a.baseSize, b.baseSize)), clos = Math.min(8, 2 * (a.speed + b.speed)) * T0, reach = va.ext + vb.ext + clos;
-    // (two big schools: a few of the first one's members each time, in turn, with a stronger wish; and only those near the other's box)
-    const m = same ? 1 : Math.ceil(na * nb / 6000), nc = same ? a.nCalf * 2 : 0; k = Math.min(0.9, k * m);
+    // (two big schools: a half or a third of the first one's members each time, in turn, with a stronger wish; and only those near the other's box)
+    const m = same ? 1 : Math.min(3, Math.ceil(na * nb / 6000)), nc = same ? a.nCalf * 2 : 0; k = Math.min(0.9, k * m);
     let start = 0;
     for (let p = m > 1 ? (this.frame / 3 | 0) % m : 0; p < na; p += m) {
       const i = OA[p], i3 = i * 3, x = CA[i3];
@@ -217,7 +219,7 @@ export class Separation {
     if (d >= need) return;
     const mi = a.M[i], mj = b.M[j]; if (mi === 0 && mj === 0) return;
     // the lighter one gives way; for one that cannot steer (a jelly, a posed or resting animal) the other does, unless it is a speck to it
-    const w = mi === 0 ? 0 : mj === 0 ? 1 : mj / (mi + mj), wi = !a.S || mi === 0 ? 0 : b.S ? w : Math.max(w, Math.min(1, 3 * zj / zi)), wj = !b.S || mj === 0 ? 0 : a.S ? 1 - w : Math.max(1 - w, Math.min(1, 3 * zi / zj));
+    const sa = steers(a, i), sb = steers(b, j), w = mi === 0 ? 0 : mj === 0 ? 1 : mj / (mi + mj), wi = !sa || mi === 0 ? 0 : sb ? w : Math.max(w, Math.min(1, 3 * zj / zi)), wj = !sb || mj === 0 ? 0 : sa ? 1 - w : Math.max(1 - w, Math.min(1, 3 * zi / zj));
     const VA = a.V, VB = b.V, si = Math.hypot(VA[i3], VA[i3 + 1], VA[i3 + 2]), sj = Math.hypot(VB[j3], VB[j3 + 1], VB[j3 + 2]), s = (need - d) / need * k * 2.4;
     if (wi > 0.02) this._turn(a, i3, -ux, -uy, -uz, ax, ay, az, s * Math.min(1, 2 * wi) * Math.max(si, 0.5 * sj, 0.12));
     if (wj > 0.02) this._turn(b, j3, ux, uy, uz, bx, by, bz, s * Math.min(1, 2 * wj) * Math.max(sj, 0.5 * si, 0.12));
@@ -317,7 +319,11 @@ export class Separation {
       na++;
     }
     act.length = na;
-    for (const e of act) { e.SU.fill(0); e.SP.fill(0); if (STEERS.has(e.kind)) { const N = e.NV; for (let i = 0; i < e.n * 3; i++) N[i] = Math.abs(N[i]) > 1e-4 ? N[i] * keep : 0; } }
+    for (const e of act) {
+      e.SU.fill(0);
+      if (e.sepDue) { e.SP.fill(0); if (e.nRst || e.sepDt > 1.5 * dt) { e.RST.fill(0); e.nRst = 0; } }
+      else if (e.nRst) { const D = e.SD, R = e.RST; for (let i = 0; i < e.n * 3; i++) D[i] += R[i]; e.SV.hit = 2; } // (what the last pass left over: Encounter._applySep)
+      if (STEERS.has(e.kind)) { const N = e.NV; for (let i = 0; i < e.n * 3; i++) N[i] = Math.abs(N[i]) > 1e-4 ? N[i] * keep : 0; } }
     { // (each pair of groups every third frame, in turn: three frames' share)
       const k3 = 1 - Math.exp(-Math.min(dt * 3, 0.3) / 0.15);
       for (let p = 0; p < act.length; p++) {
@@ -351,13 +357,13 @@ export class Separation {
     for (const e of act) if (e.sepDue) e.sepT = e.age;
     this.kc = 0;
     let pushes = 0;
-    for (const e of act) if (e.SV.hit) pushes += e._applySep(c);
+    for (const e of act) if (e.SV.hit) pushes += e._applySep(c, true);
     // a second relaxation round inside the groups that moved (pushes from several neighbours partly cancel), and
     // between pairs of them: mixed-species companions share one formation, and the hard constraints re-applied after
     // a push (terrain, rocks, camera) moved members back into the other group's fish with no cross-group re-check
     const again = this._again || (this._again = []);
     let ng = 0;
-    for (const e of act) if (e.SV.hit && !STATIC.has(e.kind)) { this._fill(e); e.sepMoved = false; if (ng < again.length) again[ng] = e; else again.push(e); ng++; } // pushed by a neighbour group too
+    for (const e of act) if (e.SV.hit === 1 && !STATIC.has(e.kind)) { this._fill(e); e.sepMoved = false; if (ng < again.length) again[ng] = e; else again.push(e); ng++; } // pushed by a neighbour group too
     again.length = ng;
     // (three rounds: an animal found wedged after one round holds still in the next, see Encounter._applySep)
     for (let round = 0; round < 3 && again.length; round++) {
