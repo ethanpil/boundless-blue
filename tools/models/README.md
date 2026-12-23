@@ -23,3 +23,22 @@ node convert.mjs <folder with the GLBs> [name ...]
   `pose` (flippers turned to a swimming pose), `eye` (a glass eye for species with their own colours, `[z, y, r]`), `sail` (a folding
   dorsal fin), `glow` (a light organ), `limbs` (arms and legs told apart and numbered for the walking and curling motion), `girth`.
 - `<name>-hi.*` files are the finest level, loaded on the high and ultra levels only.
+
+## Scanned corals, rocks and wreck pieces (`scans/`)
+
+These need Python with `bpy` (Blender as a module), `numpy` and `PIL`. Their results are committed too (`models/scans/`).
+
+```bash
+python -I scans/bake.py <name> <folder with the GLBs> <output folder>
+```
+
+```bash
+python -I scans/bake_tex.py <name> <folder with the models> <output folder>
+```
+
+- `bake.py`: museum corals (recipes in `recipes.py`). Cuts the scan free of its block, turns it upright, builds a colony from copies
+  of a branch, wraps it in a closed skin at four levels and keeps the fine shape in one picture (slope, and how open a place is
+  to the light). `fat` thickens thin sheets, which otherwise fold through themselves.
+- `bake_tex.py`: textured models (recipes in `recipes_tex.py`); these keep their colour. `loose` drops parts that hang on nothing.
+- `pack.py` writes `models/scans/` and `src/props/scanver.js`; `rocks.py` writes `src/props/rockscans.js`.
+- Drawn by `src/props/scans.js`. Smithsonian downloads: one at a time, and stop at the first refusal.

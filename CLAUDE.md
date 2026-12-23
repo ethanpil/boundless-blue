@@ -332,6 +332,24 @@ Static site on GitHub Pages, served from `main` (root). The live page runs the b
 - Use a species only where it lives: a zone variant with its own key and name (`northernKrill`, `rabbitfish`) costs nothing. After changing tables or names run `node --import ./audit/register.mjs animals.mjs` in `tools/`.
 - **Link card:** `thumbs/share.jpg` (1200 x 630) and the `og:` tags in index.html, with absolute addresses.
 
+## Real models, scanned corals and new animals (2026-12-23, second release)
+- **Animal models** (`creatures/models.js`, `modellist.js`; files in `models/`, made by `tools/models/convert.mjs`): `Models.pick(sp)` returns a copy of the species with its model once that is loaded, else the body of build.js. Nothing waits for a file, so build.js bodies must keep working (`?models=0`).
+  - A model's vertices carry the same parts as build.js (`aG`), so the swimming code is shared. In the vertex shader `#ifdef CR_MODEL` marks what differs. A new motion must be tried on both.
+  - `own: true` in modellist.js: relatives share a shape and keep the species' own colours. Otherwise the painted skin is used.
+  - At most `CAP` models per tier stay in memory (24 on low). The finest level is a file of its own (`-hi.bin`) that low and medium never load.
+- **Scans** (`props/scans.js`, files in `models/scans/`, made by `tools/models/scans/`): a template names its stand-in with `t.scan` (or `t.parts` + `t.bare`). `scanSplit()` in fine.js's path takes those placements out of the merge and `ScanField` draws them as instanced copies.
+  - The built template still gives the seat, the obstacle, the label and the audit. A scan is fitted into its box and is never more than 12% taller.
+  - What is not loaded when a chunk is built is drawn as before, for good. `?scans=0` or `?models=0` turns scans off.
+  - Things placed on a scanned coral rest on the scan's own surface (`core.seatHook`). An item with `raw = true` keeps the built shape: use it where something is fixed to that shape by hand (worm bommies, squat lobsters).
+  - Code that reads prop meshes to find what stands where (the far field's footprints, the macro check) has to ask `scans` as well: these corals are not in the chunk's meshes.
+  - Corals bring only shape: colours stay in the reef's palettes. Ship, cannon, chest, cask, anchor, clam and tube sponge keep their own pictures (`GAIN` bleaches the dark ones).
+  - Boulders take their outline from `rockscans.js`.
+- **New animals** (`packs/newcomers.js`, `plans/newcomers.js`): 25 species with their tables. Facts are in docs/SOURCES.md.
+- **The mimic octopus** (`mimic: true` in `VISITS`): `Encounter.MIM` = [pose, x, lift, global z, yaw] poses member 0. The pose goes to the shader in the jet value (`aAnim.z` >= 2: 2 x disguise + how far it is into it; 1 flatfish, 2 lionfish, 3 sea snake).
+- **Camera requests** have two more fields: `low` (0-1) lets the craft sink to about 1 m over the sand, eased by the camera, and `pmin` is the steepest look down. A scene that uses `low` checks the obstacles under the route first.
+- Stages hold back while resting sperm whales, devil rays or the hammerhead school are near (`RARE` in stage.js): a visit in `pelagic` or `sandflat` would take the camera from them.
+- `decalDisc` lifts wide discs over the ripples of the seabed by at most 10 cm.
+
 ## Debugging
 - `__ocean.advance(seconds)` steps the simulation without rAF (the preview pane throttles rAF). `__ocean.bench(w, h, n)` measures GPU ms per frame at a fixed size. Benchmarks are unreliable while other tabs render the app.
 - `window.__ocean` exposes the scene, camera, terrain, shape, seq, creatures, post and U.

@@ -439,3 +439,57 @@ Animals from [mint.gg](https://mint.gg/free-3d-ocean-animal-models), licensed CC
 - `walrus`: https://mint.gg/free-3d-models/walrus
 - `whaleshark`: https://mint.gg/free-3d-models/whale-shark
 - `yellowfin`: https://mint.gg/free-3d-models/yellowfin-tuna
+
+## Scanned corals, rocks and wreck pieces (`models/scans/`)
+Prepared by `tools/models/scans/` (see `tools/models/README.md`). Corals keep only their shape: the colours come from the reef's own palettes.
+
+Corals: 3D scans of specimens in the Smithsonian's National Museum of Natural History, [Smithsonian Open Access](https://www.si.edu/openaccess), CC0. Downloaded 2026-12-23 through the Smithsonian 3D API; the record's identifier is given.
+
+| Model | Specimen | Record |
+|---|---|---|
+| `poci` | *Pocillopora meandrina* | `3d_package:16d816f9-4b38-45f5-8add-151182f9a5c4` |
+| `cory`, `table` | *Acropora secale* | `3d_package:cb2e1f4d-8eaa-454b-b61d-cc78b6b64b7b` |
+| `stag` | *Acropora valenciennesi* | `3d_package:ce579ce4-d647-47dc-a111-ccc931760d0b` |
+| `antler` | *Pocillopora modumanensis* | `3d_package:38616787-c49f-4457-807f-54e5f6b85cb7` |
+| `digit` | *Acropora digitifera* | `3d_package:bfcdeb60-2d75-4a04-8d16-52f216b33351` |
+| `finger` | *Porites andrewsi* | `3d_package:be997b55-dd01-484f-9cdf-ed70082e9685` |
+| `knobs` | *Porites compressa divaricans* | `3d_package:1848ae7e-c61f-471b-9139-aac3444c7558` |
+| `cactus` | *Pavona cactus* | `3d_package:1b481481-8f5d-492e-8b52-23a6fe2d9cd9` |
+| `cactus2` | *Pavona cactus* | `3d_package:89f71c2d-b6a7-46e9-8a7a-c698c7d8bdb4` |
+| `column` | *Pavona maldivensis* | `3d_package:611ef50c-d920-4b45-a27f-92dd8acb140c` |
+| `turb` | *Turbinaria heronensis* | `3d_package:109a033f-aabd-4583-a6a2-07110d85f571` |
+| `plate` | *Agaricia lamarcki* | `3d_package:ec2c0385-05c2-4591-9550-6e7a810b5d9f` |
+| `ruffle` | *Leptoseris gardineri* | `3d_package:d8e61d2a-b986-4482-9733-fc1d5a6380b9` |
+| `brain` | *Prionastraea spectabilis* | `3d_package:d5bea90f-8442-4f59-815e-88c63671c7c9` |
+| `dome` | *Astreopora profunda* | `3d_package:b2e9867a-f070-4b38-8887-d8f6a8cb69e2` |
+| `lumps` | *Porites evermanni* | `3d_package:ec5c2bde-4069-4150-a85b-91bdd4851a8d` |
+| `honey` | *Coeloseris mayeri* | `3d_package:c0c19280-636e-4b1f-b525-4b1c535f87b1` |
+| `pillar` | *Goniopora columna* | `3d_package:d85d7078-a2fd-4872-8a81-9d87ba2045cc` |
+| `fungia` | *Fungia papillosa* | `3d_package:f109bba4-1915-4e77-bab7-ba14f482ce95` |
+| `madre` | *Madrepora oculata* | `3d_package:cd418018-fc56-46da-a8c6-a4534c84ce05` |
+| `enallo` | *Enallopsammia profunda* | `3d_package:de6751ba-51ca-4157-8b6b-490640ebb18d` |
+| `cup` | *Desmophyllum dianthus* | `3d_package:bd86b7a5-e167-449d-904a-03e951b5fd29` |
+| `tuba` | *Tubastraea faulkneri* | `3d_package:b17c4e25-47e4-4b91-aa49-68da115cad43` |
+
+Pieces from mint.gg, CC0 1.0: `cannon` https://mint.gg/free-3d-models/old-iron-cannon, `anchor` https://mint.gg/free-3d-models/ship-anchor, `clam` https://mint.gg/free-3d-models/giant-clam, `tube` https://mint.gg/free-3d-models/tube-sponge.
+
+From [Poly Haven](https://polyhaven.com/models), CC0. The rocks lend their outline to the boulders (`src/props/rockscans.js`).
+
+| Use | Asset | Authors |
+|---|---|---|
+| `ship`, `stern`, `bow` | [Dutch Ship Large 02](https://polyhaven.com/a/dutch_ship_large_02) | James Ray Cock, Rico Cilliers, Nicolò Zubbini |
+| `chest` | [Treasure Chest](https://polyhaven.com/a/treasure_chest) | Rico Cilliers |
+| `cask` | [Wine Barrel 01](https://polyhaven.com/a/wine_barrel_01) | James Ray Cock |
+| boulders | [Boulder 01](https://polyhaven.com/a/boulder_01) | Rico Cilliers |
+| boulders | [Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02) | Greg Zaal, Rico Cilliers |
+| boulders | [Namaqualand Boulder 03](https://polyhaven.com/a/namaqualand_boulder_03) | Jenelle van Heerden, Dario Barresi |
+| boulders | [Namaqualand Boulder 04](https://polyhaven.com/a/namaqualand_boulder_04) | Jenelle van Heerden |
+| boulders | [Namaqualand Boulder 05](https://polyhaven.com/a/namaqualand_boulder_05) | Jenelle van Heerden, Dario Barresi |
+| boulders | [Namaqualand Boulder 06](https://polyhaven.com/a/namaqualand_boulder_06) | Greg Zaal, Jenelle van Heerden |
+| boulders | [Rock 07](https://polyhaven.com/a/rock_07) | Jenelle van Heerden |
+| boulders | [Rock 09](https://polyhaven.com/a/rock_09) | Jenelle van Heerden |
+| boulders | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen |
+| boulders | [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen |
+| boulders | [Moon Rock 02](https://polyhaven.com/a/moon_rock_02) | Rico Cilliers, Greg Zaal, Jenelle van Heerden |
+| boulders | [Moon Rock 04](https://polyhaven.com/a/moon_rock_04) | Greg Zaal, Rico Cilliers, Jenelle van Heerden |
+| boulders | [Stone 01](https://polyhaven.com/a/stone_01) | Dario Barresi, Rico Cilliers |

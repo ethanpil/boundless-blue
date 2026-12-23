@@ -86,7 +86,7 @@ const VISITS = {
   } },
   sandflat: { first: [5, 9], gap: [20, 36], day: true, acts: {
     mimic: { mimic: true, note: 'A mimic octopus: flatfish, lionfish, sea snake' },
-    sandrays: { key: 'eagleRay', room: 1, n: [3, 3, 4, 5], from: 'behind', D: [4.6, 8], R: 2.6, RY: 0.5, y: 0.3, w: 0, T: 16, v: 2, note: 'Eagle rays in formation' },
+    sandrays: { key: 'eagleRay', room: 1, n: [3, 3, 4, 5], from: 'behind', D: [5, 8.5], R: 3.5, RY: 0.9, y: 0.3, w: 0, T: 16, v: 2, note: 'Eagle rays in formation' },
     sandturtle: { key: 'greenTurtle', n: [1, 1, 2, 2], from: 'side', D: [1.9, 2.4], R: 1.4, RY: 0.4, y: -0.1, w: 0, side: 2.3, T: 22, v: 1, note: 'A green turtle over the sand' },
   } },
   pelagic: { first: [8, 14], gap: [26, 46], day: true, acts: {

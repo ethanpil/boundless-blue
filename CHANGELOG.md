@@ -2,6 +2,27 @@
 
 All notable changes to Boundless Blue. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-23] Real animals, real corals
+
+### Added
+- Real 3D models for the animals: more than 60 modelled bodies with painted skins, moved by the same swimming code as before. Relatives share a body and keep their own colours.
+- 25 new animals: walrus, leatherback turtle, minke, gray and right whale, mako, goblin and sixgill shark, wobbegong, sawfish, swordfish, mandarinfish, ribbon eel, wolf eel, stonefish, coelacanth, gulper eel, blue-ringed, giant Pacific and mimic octopus, flamboyant cuttlefish, horseshoe crab, Japanese spider crab, basket star and Portuguese man o' war.
+- Corals scanned from museum specimens on the reefs, the walls and the cold-water coral; boulders shaped after scanned rocks.
+- A wooden merchant ship among the wrecks, with real cannon, anchors, casks and chests.
+- A mimic octopus that turns into a flatfish, a lionfish and a sea snake in front of the lens (Sand Flats and the bubble reef).
+- Visits by walruses, a leatherback, makos, a sawfish, sixgill sharks and gulper eels.
+
+### Changed
+- On the lowest quality level the reef draws about a third fewer triangles and its shapes take about a third of the memory.
+- Tours wait for a running scene before they start their own event.
+
+### Fixed
+- Pale stains on uneven sand no longer break up into angular patches.
+
+### Notes
+- Models are loaded zone by zone. Until a model is there, or if it cannot be loaded, the older shape is shown.
+- All models are CC0 and listed in `docs/SOURCES.md`. Speeds were measured under software rendering, not on a real GPU.
+
 ## [2026-12-23] Living light, sharper views, livelier depths
 
 ### Added

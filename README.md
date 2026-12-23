@@ -4,7 +4,7 @@ Live: https://ethanpil.github.io/boundless-blue/
 
 An endless, procedurally generated underwater journey that runs in the browser. The camera keeps gliding forward through a world that never repeats, past coral reefs, kelp forests, cenote caves, shipwrecks, sunken cities, hydrothermal vents, polar ice and more. Sea life comes and goes along the way. It's meant to be left running for hours.
 
-Built with [three.js](https://threejs.org/). Every mesh and creature is generated in code; rock, sand, coral, steel and wood surfaces use small CC0 texture scans (`textures/`).
+Built with [three.js](https://threejs.org/). The world is generated in code. Many animals, corals and wreck pieces are CC0 3D models and museum scans (`models/`), and rock, sand, coral, steel and wood surfaces use small CC0 texture scans (`textures/`). They are listed in [docs/SOURCES.md](docs/SOURCES.md).
 
 ## Run it
 
@@ -84,6 +84,8 @@ The share link reproduces the world (seed and the zone you are in) without your 
 | `far=0` | no distant schools beside the route (`far=torus\|ribbon\|ball` forces a shape) |
 | `bench=1` | speed test: times six zones on this device (also under More > Performance details) |
 | `taa=0` | no temporal smoothing (medium and up) |
+| `models=0` | the shapes made in code instead of the 3D models and scans |
+| `scans=0` | the same, for corals, rocks and wreck pieces only |
 | `sharpen=0` | no sharpening when the picture is rendered below screen resolution |
 | `osort=0\|1\|2` | draw order of solid objects: three.js default / front to back / front to back with the seabed last (default 2) |
 | `fine=0\|1` | finer shapes of rocks, coral heads and rig steel near the route: `0` off, `1` on in every tier (default: high and ultra only) |
@@ -130,5 +132,6 @@ src/post.js         light shafts, bloom, composite
 src/props/          per-biome procedural props and set-pieces
 src/creatures/      procedural species, swimming shaders, behaviours, encounter director
                     (packs/ species packs, plans/ body plans, scenes/ staged events, macro moments and reactions)
+models/             animals, corals, rocks and wreck pieces (made by tools/models/)
 thumbs/             zone pictures for the zone picker (rendered by tools/thumbs.cjs)
 ```
