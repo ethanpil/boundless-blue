@@ -148,6 +148,33 @@ function seams(m) {
   m.atPos = m.pos[0]; return (m.at = at);
 }
 // Pieces of the skin that hang together: comps(m, mask)[v] = one number per piece of the vertices in the mask, -1 outside.
+// Arms and legs: every piece of the skin outside the ellipse r = [x, z] about [0, c] and not `body(x, y, z)`. aG.z: a number of
+// its own (rings: 0..7 round the body; pairs: +-1.. from the front back, by side, feelers from 10), aG.w: 0 at the body to 1
+// at the tip, measured along the limb.
+function limbs(m, { r, c = 0, body, pairs, feelers, still, split, min = 0.02 }) {
+  const { pos, g } = m, nv = pos.length / 3, at = seams(m), X = (v) => pos[v * 3], Y = (v) => pos[v * 3 + 1], Z = (v) => pos[v * 3 + 2];
+  const out = (v, f) => Math.hypot(X(v) / r[0], (Z(v) - c) / r[1]) > f && !body?.(X(v), Y(v), Z(v)), id = comps(m, Array.from({ length: nv }, (_, v) => (out(v, split || 1) ? 1 : 0)));
+  if (split) { // arms joined by a web: told apart farther out, then each point between belongs to the arm in its direction
+    const A = new Map(); for (let v = 0; v < nv; v++) if (id[v] >= 0) { const a = A.get(id[v]) || A.set(id[v], [0, 0, 0]).get(id[v]); a[0] += X(v); a[1] += Z(v) - c; a[2]++; }
+    const B = [...A].filter(([, a]) => a[2] > nv * min).map(([k, a]) => [k, Math.atan2(a[0], a[1])]);
+    for (let v = 0; v < nv; v++) if (id[v] < 0 && out(v, 1)) { const t = Math.atan2(X(v), Z(v) - c); let b = 9; for (const [k, a] of B) { const d = Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t))); if (d < b) { b = d; id[v] = k; } } }
+  }
+  const N = Array.from({ length: nv }, () => null), link = (a, b) => { (N[a] ||= []).push(b); };
+  for (let i = 0; i < m.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = at[m.idx[i + k]], b = at[m.idx[i + (k + 1) % 3]]; link(a, b); link(b, a); }
+  const L = new Map(); for (let v = 0; v < nv; v++) if (id[v] >= 0) { const l = L.get(id[v]) || L.set(id[v], { v: [], x: 0, z: 0 }).get(id[v]); l.v.push(v); l.x += X(v); l.z += Z(v); }
+  const all = [...L.entries()].filter(([, l]) => l.v.length > nv * min), D = new Float32Array(nv).fill(1e9);
+  for (const [k, l] of all) {
+    let q = [...new Set(l.v.map((v) => at[v]))].filter((v) => N[v]?.some((w) => id[w] !== k)); l.root = q.length; for (const v of q) D[v] = 0;
+    if (!q.length) { const v = l.v.reduce((a, b) => (Math.hypot(X(a), Z(a) - c) < Math.hypot(X(b), Z(b) - c) ? a : b)); D[at[v]] = 0; q = [at[v]]; } // (a shell of its own, such as a leg pushed into the body)
+    while (q.length) { const n = new Set(); for (const v of q) for (const w of N[v] || []) if (id[w] === k) { const d = D[v] + Math.hypot(X(v) - X(w), Y(v) - Y(w), Z(v) - Z(w)); if (d < D[w] - 1e-6) { D[w] = d; n.add(w); } } q = [...n]; }
+    l.max = 0; for (const v of l.v) if (D[at[v]] < 1e8) l.max = Math.max(l.max, D[at[v]]);
+    l.x /= l.v.length; l.z = l.z / l.v.length - c; l.a = Math.atan2(l.x, l.z);
+  }
+  const S = all.map(([, l]) => l).sort((a, b) => a.a - b.a); S.forEach((l, i) => { l.id = i; });
+  if (pairs) for (const sd of [-1, 1]) S.filter((l) => l.x * sd > 0).sort((a, b) => b.z - a.z).forEach((l, i) => { l.id = sd * (i + 1); if (feelers?.(l.x, l.z + c, l.max)) l.id = 10 + (sd > 0 ? 0.5 : 0) + i * 0.1; });
+  for (const l of S) { if (still?.(l.x, l.z + c)) continue; for (const v of l.v) { g.part[v] = P.ARM; g.gz[v] = l.id; g.gw[v] = clamp(D[at[v]] / l.max, 0, 1); } }
+  console.log('  limbs', S.map((l) => `${l.id}: ${l.x.toFixed(2)},${(l.z + c).toFixed(2)} len ${l.max.toFixed(2)}`).join(' | '));
+}
 function comps(m, mask) {
   const nv = mask.length, at = seams(m), up = Int32Array.from(at, (_, v) => v);
   const root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; };
@@ -181,7 +208,7 @@ function parts(m, spec) {
     const c = C.get(id) || C.set(id, { id, n: 0, back: 0, x: 0, z: 0, lo: [9, 9, 9], hi: [-9, -9, -9], box: mask[v] === 2 }).get(id);
     c.n++; if (zc !== undefined && pos[v * 3 + 2] < zc) c.back++; c.x += pos[v * 3]; c.z += pos[v * 3 + 2]; for (let k = 0; k < 3; k++) { c.lo[k] = Math.min(c.lo[k], pos[v * 3 + k]); c.hi[k] = Math.max(c.hi[k], pos[v * 3 + k]); }
   }
-  for (const c of C.values()) { c.x /= c.n; c.z /= c.n; c.size = Math.hypot(...c.lo.map((l, k) => c.hi[k] - l)); c.p = c.back > c.n * 0.2 ? P.CAUDAL : c.size < (spec.small ?? 0.045) ? P.BODY : Math.abs(c.x) > 0.012 ? P.PAIRED : P.MEDIAN; }
+  for (const c of C.values()) { c.x /= c.n; c.z /= c.n; c.size = Math.hypot(...c.lo.map((l, k) => c.hi[k] - l)); c.p = spec.type !== 'fish' && c.back > c.n * 0.2 ? P.CAUDAL : c.size < (spec.small ?? 0.045) ? P.BODY : Math.abs(c.x) > 0.012 ? P.PAIRED : P.MEDIAN; }
   if (spec.flip) for (const sd of [-1, 1]) {
     let best = null; for (const c of C.values()) if (c.x * sd > 0.012 && c.p !== P.CAUDAL && c.z > Math.max(-0.2, zc + 0.05) && (spec.flip === 'auto' || c.box) && (!best || c.size > best.size)) best = c;
     if (best) best.p = P.FLIPPER; else console.log('  no flipper on side', sd);
@@ -217,6 +244,8 @@ function parts(m, spec) {
   const D = new Float32Array(nv), max = {};
   for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED || part[v] === P.MEDIAN) { D[v] = near(v); max[part[v]] = Math.max(max[part[v]] || 0.02, D[v]); }
   for (let v = 0; v < nv; v++) if (part[v] === P.PAIRED || part[v] === P.MEDIAN) { gw[v] = clamp(D[v] / Math.max(0.06, max[part[v]]), 0, 1); gz[v] = part[v] === P.MEDIAN ? clamp(0.5 - pos[v * 3 + 2], 0, 1) : 0; }
+  if (spec.sail) { const [z0, z1, y0, y1] = spec.sail; for (let v = 0; v < nv; v++) { const z = pos[v * 3 + 2], r = y0 + (y1 - y0) * (z - z0) / (z1 - z0); if (z > z0 && z < z1 && pos[v * 3 + 1] > r) { part[v] = P.MEDIAN; gz[v] = 1.5 + r; gw[v] = clamp((pos[v * 3 + 1] - r) / 0.2, 0, 1); } } }
+  if (spec.glow) for (let v = 0; v < nv; v++) if (Math.hypot(pos[v * 3 + 2] - spec.glow[0], pos[v * 3 + 1] - spec.glow[1]) < spec.glow[2]) { part[v] = 5; gz[v] = 0; gw[v] = 2; }
   const count = {}; for (const p of part) count[p] = (count[p] || 0) + 1;
   return { part, gz, gw, count, zc };
 }
@@ -340,10 +369,11 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
   const cx = spec.straight || spec.asym ? (mid.x0 + mid.x1) / 2 : (b.min.x + b.max.x) / 2, cy = spec.floor ? b.min.y : (mid.y0 + mid.y1) / 2, kz = spec.stretch || 1;
   for (let v = 0; v < m.pos.length; v += 3) { m.pos[v] = (m.pos[v] - cx) * k; m.pos[v + 1] = (m.pos[v + 1] - cy) * k + (spec.lift || 0); m.pos[v + 2] = fit[1] + (m.pos[v + 2] - b.max.z) * k * kz; }
   for (let v = 0; v < m.thick.length; v++) m.thick[v] *= k;
-  if (spec.girth) for (let v = 0; v < m.pos.length; v += 3) { const g = typeof spec.girth === 'number' ? spec.girth : spec.girth(m.pos[v + 2]); m.pos[v] *= g; m.pos[v + 1] *= g; }
+  if (spec.girth) for (let v = 0; v < m.pos.length; v += 3) { const g = typeof spec.girth === 'function' ? spec.girth(m.pos[v + 2]) : spec.girth; m.pos[v] *= g[0] ?? g; m.pos[v + 1] *= g[1] ?? g; }
   if (spec.pose) { pose(m, spec.pose); const c = measure(m), g = (fit[1] - fit[0]) / (c.max.z - c.min.z); for (let v = 0; v < m.pos.length; v += 3) { m.pos[v] *= g; m.pos[v + 1] *= g; m.pos[v + 2] = fit[1] + (m.pos[v + 2] - c.max.z) * g; } for (let v = 0; v < m.thick.length; v++) m.thick[v] *= g; }
   spec.warp?.(m);
   m.g = parts(m, spec);
+  if (spec.limbs) limbs(m, spec.limbs);
   { // the skin, softened, for the vertex colours of the coarse levels
     let c = sharp(src.color).removeAlpha();
     if (spec.level) c = c.linear(spec.level[0], spec.level[1] || 0);
@@ -352,11 +382,30 @@ export async function convert(name, spec, srcDir, { tex = true } = {}) {
   }
   const T = spec.tris || [7000, 2600, 950, 380, 130, 60], levels = T.map((t) => level(m, t, spec.w));
   const nb = measure(m), meta = { name, det: spec.det ?? (T[1] > 1800 ? 2 : T[1] > 700 ? 1 : 0), src: spec.src, box: [...nb.min.toArray(), ...nb.max.toArray()].map((x) => +x.toFixed(3)) };
+  if (spec.eye) meta.eye = eye(m, spec.eye);
   if (process.env.DBG) { const c = slices(m.pos, (v) => m.g.part[v] === 0); console.log('half width at z:', [0.45, 0.35, 0.25, 0.15, 0.05, -0.05, -0.15, -0.25, -0.35].map((z) => { const b = c.at(z); return z + ' ' + Math.max(-b.x0, b.x1).toFixed(2); }).join('  ')); }
   const bin = pack(levels.slice(1), meta), hi = pack(levels.slice(0, 1), { name }); // (the finest level is for high and ultra only: a file of its own)
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(OUT + name + '.bin', bin); fs.writeFileSync(OUT + name + '-hi.bin', hi);
   const kb = tex ? await textures(src, name, spec, OUT) : '';
   console.log(name.padEnd(18), 'tris', levels.map((l) => l.I.length / 3 + (l.col ? 'c' : '')).join('/'), 'bin', Math.round(bin.length / 1024) + '+' + Math.round(hi.length / 1024) + ' KB', kb, 'box', meta.box.join(' '), 'parts', JSON.stringify(m.g.count), 'tail', m.g.zc?.toFixed(2));
+}
+// Where the skin's painted eye is: a dark round spot in a lighter ring on the side of the head ([z, y]: near there; true: anywhere on
+// the head). For relatives in their own colours, which get eyes of glass there (models.js eyes()).
+function eye(m, at) {
+  const nv = m.pos.length / 3, R = at[2] || 0.022, L = new Float32Array(nv), H = [];
+  for (let v = 0; v < nv; v++) { const x = Math.min(255, Math.floor(m.uv[v * 2] % 1 * 256)), y = Math.min(255, Math.floor(m.uv[v * 2 + 1] % 1 * 256)), i = (y * 256 + x) * 3; L[v] = (m.skin[i] * 0.3 + m.skin[i + 1] * 0.55 + m.skin[i + 2] * 0.15) / 255; if (m.pos[v * 3 + 2] > 0 && m.g.part[v] === P.BODY && m.pos[v * 3] > 0) H.push(v); }
+  let best = null;
+  for (const v of H) {
+    const p = [0, 1, 2].map((k) => m.pos[v * 3 + k]);
+    if (Array.isArray(at)) { const d = Math.hypot(p[2] - at[0], p[1] - at[1]); if (m.nor[v * 3] > 0.3 && (!best || d < best.d)) best = { d, s: 0, v, p: [p[0], at[1], at[0]] }; continue; }
+    if (p[2] < 0.15 || p[2] > 0.42 || m.nor[v * 3] < 0.6) continue;
+    let a = 0, na = 0, b = 0, nb = 0; for (const w of H) { const d = Math.hypot(m.pos[w * 3] - p[0], m.pos[w * 3 + 1] - p[1], m.pos[w * 3 + 2] - p[2]); if (d < R * 0.8) { a += L[w]; na++; } else if (d > R * 1.2 && d < R * 2.4) { b += L[w]; nb++; } }
+    if (!na || nb < 4) continue;
+    const s = b / nb - a / na; if (!best || s > best.s) best = { s, v, p };
+  }
+  const n = [0, 0, 0]; for (const w of H) if (Math.hypot(...best.p.map((c, k) => m.pos[w * 3 + k] - c)) < R * 1.6) for (let k = 0; k < 3; k++) n[k] += m.nor[w * 3 + k];
+  const l = Math.hypot(...n); console.log('  eye', best.p.map((x) => x.toFixed(3)).join(' '), 'contrast', best.s.toFixed(2));
+  return [...best.p, ...n.map((x) => x / l), R].map((x) => +x.toFixed(4));
 }
 // The version of every model (a hash of its files), which the site puts in their addresses.
 function versions() {

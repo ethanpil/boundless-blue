@@ -6,6 +6,7 @@
 //     step: 1        so many detail levels coarser (default: from the species' `det`)
 //     pat, pat2, col with own: markings and colours that differ from the drawn body's
 //     scale: [x, y, z]  other proportions     morphs: tints of single animals [{ p: share, col: { d } }] of a painted skin
+//     sail: a lower folding dorsal fin
 //     sheen, rough   instead of the species' values }
 const own = (m, o) => ({ m, own: true, ...o });
 export const USE = {
@@ -34,4 +35,22 @@ export const USE = {
   southernRay: 'stingray', smoothRay: own('stingray'), bluespotRay: own('stingray'),
   eagleRay: own('eagleray'), galCowray: own('eagleray'), batRay: own('eagleray', { scale: [1.55, 1.1, 0.95] }), srBatRay: own('eagleray', { scale: [1.55, 1.1, 0.95] }),
   devilRay: own('manta'), mobulaRun: own('manta'), mobulaMill: own('manta'), mobulaPair: own('manta'), mobulaLeap: own('manta'),
+  // reef fish
+  bluetang: 'bluetang', powderTang: own('bluetang'), ppPowder: own('bluetang'), ppConvict: own('bluetang'), gpConvict: own('bluetang'), yellowtang: own('bluetang'), galSurgeon: own('bluetang'),
+  moorish: 'moorish', bannerfish: own('moorish'),
+  butterfly: own('butterfly'), copperband: own('butterfly'), blGolden: own('butterfly'), blPyramid: own('butterfly'), blRaccoon: own('butterfly'),
+  parrotfish: own('parrotfish'), galParrot: own('parrotfish'), ppParrot: own('parrotfish'),
+  snapper: own('snapper'), gpSnapper: own('snapper'), juvSnapper: own('snapper'), redfish: own('snapper'), grunt: own('snapper'), puGrunt: own('snapper'), vermilionRockfish: own('snapper'), sweetlips: own('snapper'),
+  goliath: own('grouper'), potatoGrouper: own('grouper'), gpGrouper: own('grouper'), coralGrouper: own('grouper'), giantSeaBass: own('grouper'), wreckfish: own('grouper'),
+  picasso: own('triggerfish'), clownTrigger: own('triggerfish'), boxfish: own('boxfish'), lionfish: own('lionfish'),
+  // open water
+  barracuda: own('barracuda'), ctpBarracuda: own('barracuda'), juvBarracuda: own('barracuda'),
+  sardine: own('sardine'), pilchard: own('sardine'), srSardine: own('sardine'), srSardineRun: own('sardine'), herring: own('herring'), srShad: own('herring'), tarpon: own('herring'), jackMackerel: own('mackerel'),
+  arcticCod: own('cod'), arcticCodIce: own('cod'), toothfish: own('cod'),
+  yellowfin: own('yellowfin'), bluefin: own('bluefin'), bcSkipjack: own('bluefin'), mahi: own('mahi'), bcMahi: own('mahi'),
+  flyingFish: own('flyingfish'), bcFlying: own('flyingfish'), anglerfish: own('anglerfish'),
+  sailfish: own('sailfish'), bcSailfish: own('sailfish'), bcMarlin: own('sailfish', { scale: [1.5, 1.3, 1], sail: 0.62 }),
+  // octopus and squid, crabs, others
+  octopus: own('octopus', { step: 0 }), broodOctopus: own('octopus'), maoriOcto: own('octopus', { step: 0 }), vampireSquid: { m: 'vampiresquid', step: 0 }, nautilus: { m: 'nautilus', step: 0 },
+  spinyLobster: { m: 'lobster', step: 0 }, rockLobster: { m: 'lobster', step: 0 }, seepSpiderCrab: own('spidercrab'), seahorse: own('seahorse'),
 };

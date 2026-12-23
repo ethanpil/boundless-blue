@@ -109,15 +109,19 @@ void crDeform(inout vec3 p, inout vec3 n) {
   bool isArm = part > 5.5 && part < 6.5;
   // --- bluechase --- a folding dorsal fin (aG.y = 1.5 + its root height, build.js), turned about the root back along
   // the body as the excitement drops (up: 1 raised .. 0 folded into the groove); the fin's sweep is 0.25 as built
-#ifndef CR_MODEL
-  if (isMedian && aG.y > 1.25) {
+  // (a model's: aG.z = 1.5 + the root's height)
+#ifdef CR_MODEL
+  float foR = aG.z - 1.5; bool foI = isMedian && aG.z > 1.25;
+#else
+  float foR = aG.y - 1.5; bool foI = isMedian && aG.y > 1.25;
+#endif
+  if (foI) {
     float k = floor(aAnim.y * 0.0625), fo = k > 0.5 ? 1.0 - (k - 1.0) / 14.0 : 0.0;
     float th = fo * 1.38, cs = cos(th), sn = sin(th), sc = 1.0 - 0.3 * fo;
-    float dy = p.y - (aG.y - 1.5), dz = -0.25 * dy;
+    float dy = p.y - foR, dz = -0.25 * dy;
     p.y += (dy * cs + dz * sn) * sc - dy; p.z += (dz * cs - dy * sn) * sc - dz;
     n.yz = vec2(n.y * cs + n.z * sn, n.z * cs - n.y * sn);
   }
-#endif
   if (mode < 0.5) {
     // lateral travelling wave (fish, sharks, eels, phocid seals)
     float env = c0 + (1.0 - c0) * tt * tt;
@@ -241,12 +245,21 @@ void crDeform(inout vec3 p, inout vec3 n) {
       // a slow wave travelling out to the tip on top of a resting curl of its own per arm and individual (straight
       // radial arms read as a toy)
       float cu = sin(ph * 0.25 + aG.z * 2.3 + aVar.x * 19.0 - d * 4.0) + 0.6 * sin(aG.z * 3.7 + aVar.x * 41.0);
+#ifdef CR_MODEL
+      cu *= 0.45; // (a modelled arm has its own resting curl)
+#endif
       p.xz += vec2(-dir.y, dir.x) * cu * (d * 0.05 + d * d * 0.3) * (1.0 - J);
       float r = length(p.xz);
       vec2 rd = p.xz / max(r, 1e-4);
       p.xz = rd * mix(r, 0.035 + d * 0.07 + 0.02 * sin(ph * 1.6 - d * 7.0 + aG.z), J);
       p.y = mix(p.y, 0.04 - d * 0.95, J);
     } else {
+#ifdef CR_MODEL
+      { // the mantle, carried behind the head at rest, swings round to lead in a jet
+        float w = smoothstep(0.1, 0.3, length(p.yz - vec2(0.12, 0.1))) * J * 1.15, cs = cos(w), sn = sin(w); vec2 q = p.yz - vec2(0.15, 0.05);
+        p.yz = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) + vec2(0.15, 0.05); n.yz = vec2(n.y * cs - n.z * sn, n.y * sn + n.z * cs);
+      }
+#endif
       // fixed frequencies, blended amplitudes (scaling ph by J swept the phase wildly whenever J changed); the jet
       // contraction (x2.2) is in step with the thrust pulse in encounter.js _octo
       p *= 1.0 + (0.035 * sin(ph * 0.8) * (1.0 - J) + 0.09 * sin(ph * 2.2) * J) * smoothstep(0.1, 0.45, p.y);
@@ -594,7 +607,7 @@ vLoc = position; vGv = aG; vCol = aCol; vCol2 = aCol2; vPat = aPat; vPat2 = aPat
 { // models carry uv where the height on the body is otherwise, and that height where a fin has its reach
   if (aG.y < -0.5) { float c = -aG.y - 1.0, r = floor(c / 65536.0), g = floor((c - r * 65536.0) / 256.0); vSkM = vec4(vec3(r, g, c - r * 65536.0 - g * 256.0) / 255.0, 1.0); vUvM = vec2(0.0); }
   else { float ub = floor(aG.y / 4096.0); vUvM = vec2(ub, aG.y - ub * 4096.0) / 4095.0; vSkM = vec4(0.0); }
-  vGv = aG.x < 0.5 ? vec4(aG.x, aG.w, aG.z, 0.0) : vec4(aG.x, 0.0, aG.zw);
+  vGv = aG.x < 0.5 ? vec4(aG.x, aG.w, aG.z, 0.0) : vec4(aG.x, abs(aG.x - 4.0) < 0.5 ? vSkM.z : 0.0, aG.zw); // (an eye: its colour carries the place on the ball)
 }
 #endif
 `;
