@@ -183,12 +183,15 @@ float pBumpK = 0.1;   // relief strength (m per unit of pH): strong enough that 
 float pHs = 0.0;          // the smooth part of the relief: the only height bumped by screen derivatives (they are taken
                           // per 2 x 2 pixel block, so anything near pixel size shades in squares)
 float pMode = vFx.y;
+// Dressed stone (ruins): keys 10.05-10.95 are the rock keys 6.05-6.95 with a mason's surface: even faces, a calm
+// grain, thin growth. The rock's own contrast hid the blocks and their joints like camouflage.
+float pDress = step(9.5, pMode); pMode -= 4.0 * pDress;
 float pLod = log2(max(pFw, 1e-4) * 256.0);   // mip level of a 1 m tile whose texel matches the pixel footprint
 // Value breakup at two scales (12-50 cm and 3-12 cm). The noise channels cluster near 0.5, so they are stretched
 // before use, or the surface stays a smooth flat colour (that read as plastic). Hue drifts only a little: a strong
 // low-frequency hue drift (it was +-16 % red) slid each rock through green, violet and gold like an oil film.
 float pV = clamp((pA.g * 0.55 + pB.r * 0.45 - 0.5) * 2.3 + 0.5, 0.0, 1.0);
-diffuseColor.rgb *= 0.64 + 0.72 * pV;
+diffuseColor.rgb *= vFx.y > 9.5 ? 0.86 + 0.28 * pV : 0.64 + 0.72 * pV;
 pCaK = 0.6 + 0.8 * pV;   // caustics broken up by the same grain (LIGHT_PATCH, UW_CA_K)
 diffuseColor.rgb *= 1.0 + (pA.rgb - 0.5) * vec3(0.11, 0.08, 0.1);   // natural hue mottling
 // Where it stands: slow fields over the seabed (64 m tile, features of 2-15 m) shift value and hue and, below,
@@ -201,8 +204,8 @@ vec4 pL = vec4(0.5);
 #endif
 {
   float pL = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-  float pD = smoothstep(10.0, 38.0, length(vWPos - cameraPosition));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(pL), pD * 0.4);        // distant colour washes out
+  float pD = smoothstep(14.0, 45.0, length(vWPos - cameraPosition));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(pL), pD * 0.2);        // distant colour washes out (the water does the rest)
 }
 `;
 
@@ -216,7 +219,7 @@ const COLOR_STATIC = COLOR_COMMON + /* glsl */`
   if (pMode < 0.2) { sL = SF_CORAL; sP = 1.0; sK = 1.1; sG = 1.0; }                      // generic hard props
   else if (pMode < 0.5) { sL = SF_WOOD; sK = 1.7; sG = 1.8; }                            // timber (mode 0.3)
   else if (pMode < 1.5) { sL = SF_STONE; sP = 1.0; sK = 0.8; sG = 0.9; sN = 0.45; }                 // brain coral: grain on the ridges
-  else if (pMode < 2.5) { sL = SF_CORAL; sP = 1.0; sK = 1.0; sG = 1.2; sN = 0.5; }       // massive coral, sponge
+  else if (pMode < 2.5) { sL = SF_CORAL; sP = 1.0; sK = 1.0; sG = 1.2; sN = 0.25; }      // massive coral, sponge
   else if (pMode < 3.5) { sL = SF_BASALT; sP = 1.0; }                                    // hot mineral
   else if (pMode < 4.5) { sL = SF_RUST; sG = 2.5; sN = 0.0; }                            // rusty steel
   else if (pMode > 5.5 && pMode < 6.97) {                                                // rock and dressed stone
@@ -224,6 +227,7 @@ const COLOR_STATIC = COLOR_COMMON + /* glsl */`
     sL = rk < 0.2 ? SF_CRAG : rk < 0.3 ? SF_LIME : rk < 0.6 ? SF_STONE : rk < 0.75 ? SF_PIT : rk < 0.88 ? SF_BASALT : SF_CRAG;
     sG = sL == SF_LIME || sL == SF_STONE ? 2.8 : 1.6;
     sK = 1.8; sN = 0.7;
+    if (pDress > 0.5) { sL = rk < 0.5 ? SF_LIME : SF_STONE; sG = 1.3; sK = 0.7; sN = 0.35; }
   } else if (pMode > 7.5 && pMode < 8.5) { sL = SF_CORAL; sP = 1.0; sK = 0.8; sG = 0.8; sN = 0.0; }
   else if (pMode > 8.5) { sL = SF_CORAL; sP = 1.0; sK = 0.6; sG = 0.6; }
   if (sL >= 0.0) {
@@ -363,13 +367,13 @@ if (pMode > 0.5 && pMode < 1.5) {
   vec3 mw = vec3(fract(rk * 3.1), fract(rk * 5.7), fract(rk * 7.3)) + 0.1;
   float n = dot(r1.rgb, mw) / (mw.x + mw.y + mw.z);
   n = clamp((n - 0.5) * 2.2 + 0.5, 0.0, 1.0); // noise clusters near 0.5: stretch it so rock texture reads
-  diffuseColor.rgb *= 0.62 + 0.76 * n;
+  diffuseColor.rgb *= mix(0.62 + 0.76 * n, 1.25 + 0.3 * n, pDress);
   float sp = step(0.7, pB.b) * step(fract(rk * 11.0), 0.45);           // granite speckle
-  diffuseColor.rgb *= 1.0 + sp * 0.35 - step(pB.a, 0.18) * 0.2;
+  diffuseColor.rgb *= 1.0 + (sp * 0.35 - step(pB.a, 0.18) * 0.2) * (1.0 - 0.7 * pDress);
   // strata: bedding that steps in and out (softer beds weather back), on about half the rock types; the bands
   // ease out once they are a few pixels apart
   float bandF = 5.0 + rk * 12.0;
-  float strata = step(0.55, fract(rk * 2.3)) * (1.0 - smoothstep(0.3, 0.9, pFw * bandF));
+  float strata = (1.0 - pDress) * step(0.55, fract(rk * 2.3)) * (1.0 - smoothstep(0.3, 0.9, pFw * bandF));
   float band = sin(vWPos.y * bandF + r1.r * 5.0);
   diffuseColor.rgb *= 1.0 - strata * 0.16 * band;
   float crack = pFw < 0.07 ? smoothstep(0.9, 0.975, pTri(vWPos + vec3(rk * 3.0), pW, 2.0).a) * (1.0 - smoothstep(0.02, 0.07, pFw)) : 0.0;
@@ -382,7 +386,7 @@ if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)
   // (how much, and which growth leads, also follows the place: heavier in some stretches, bare in others; green
   // turf here, coralline pink or ochre sponge there)
   float g = vFx.x * (0.55 + 0.9 * pL.g) * smoothstep(-0.15, 0.6, pN.y + (pA.b - 0.5) * 0.9) * smoothstep(0.4, 0.62, pA.a * 0.75 + pB.b * 0.45);
-  g = clamp(g, 0.0, 1.0);
+  g = clamp(g, 0.0, 1.0) * (1.0 - 0.45 * pDress);
   vec3 gc = mix(vec3(0.17, 0.25, 0.08), vec3(0.6, 0.3, 0.42), smoothstep(0.5, 0.72, pB.a + (pL.b - 0.5) * 0.3));
   gc = mix(gc, vec3(0.78, 0.55, 0.2), smoothstep(0.66, 0.82, pA.b + (pL.a - 0.5) * 0.24) * 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, gc * (0.6 + 0.7 * pB.r), g);
@@ -395,8 +399,9 @@ if (pMode < 2.5 || (pMode > 3.5 && pMode < 4.5) || (pMode > 5.5 && pMode < 6.97)
     float crust = smoothstep(0.635, 0.66, cz) * (0.35 + 0.65 * clamp(vFx.x * 1.6, 0.0, 1.0));
     float ck = fract(pL.g * 1.7 + fract(pMode) * 3.0 + pA.g * 0.6);
     vec3 cc = ck < 0.3 ? vec3(0.56, 0.3, 0.42) : ck < 0.55 ? vec3(0.6, 0.6, 0.54) : ck < 0.8 ? vec3(0.62, 0.4, 0.15) : vec3(0.36, 0.1, 0.08);
+    crust *= 1.0 - 0.6 * pDress;
     diffuseColor.rgb = mix(diffuseColor.rgb, cc * (0.78 + 0.44 * pB.g), crust * 0.85);
-    diffuseColor.rgb *= 1.0 - 0.22 * (smoothstep(0.62, 0.64, cz) - smoothstep(0.645, 0.675, cz));
+    diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - 0.7 * pDress) * (smoothstep(0.62, 0.64, cz) - smoothstep(0.645, 0.675, cz));
     pH += crust * 0.25;
   }
   // weathering shared by every hard prop: settled sediment on up-facing faces, darker wet crevices.

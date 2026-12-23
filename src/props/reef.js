@@ -73,7 +73,7 @@ function pillarCoral(seed) {
 // one plate (top, underside, rim) at height y, tilted. The top carries fine radial ridges (the branchlets of
 // a table Acropora) and a raised, paler growing rim tipped violet-blue; the underside is lighter than a
 // shadow (light gets under a table). curl > 0 rolls the rim up into a cup or scroll (Turbinaria whorls).
-const RIM = [0.78, 0.8, 1.25];
+const RIM = [1.0, 0.92, 1.12]; // a paler, faintly lilac growing rim (a blue one greyed the whole table under water)
 // shape (optional): ex (oval: x reach over z reach), th (underside thickness), nA / nW / nD (a broken or dead sector:
 // centre angle, half width, how much of the reach is gone), wob (rim waviness)
 function plate(b, seed, Rmax, y0, dish, tx, tz, ox = 0, oz = 0, curl = 0, shape = null) {
@@ -419,10 +419,10 @@ const HEADP = RL([[1.0, 0.6, 0.2], [1.05, 0.8, 0.44], [0.84, 0.46, 0.22], [0.88,
 
 // growth-form mixes per knoll family (a reef community leans on one)
 const FAMS = {
-  mixed: { dome: 1.8, brain: 1.0, bush: 2.0, cup: 0.8, digits: 1.0, branch: 2.0, table: 1.0 },
-  branchy: { bush: 3, digits: 2, branch: 4, dome: 0.8, table: 0.6, cup: 0.3, brain: 0.3 },
+  mixed: { dome: 0.8, brain: 0.6, bush: 2.2, cup: 1.4, digits: 1.2, branch: 3.2, table: 2.0 },
+  branchy: { bush: 3, digits: 2, branch: 5, dome: 0.3, table: 1.0, cup: 0.5, brain: 0.2 },
   massive: { dome: 3.5, brain: 2.5, bush: 0.8, branch: 0.8, digits: 0.5, cup: 0.4 },
-  plating: { cup: 2.5, table: 2.5, bush: 1.2, dome: 1.2, branch: 1, brain: 0.5, digits: 0.5 },
+  plating: { cup: 3, table: 3.5, bush: 1.2, dome: 0.5, branch: 1.5, brain: 0.3, digits: 0.6 },
 };
 const FORM_NAME = {
   dome: ['Massive Porites coral', 'Massive Porites corals grow about a centimetre a year: a head this size can be centuries old.'],
@@ -469,15 +469,16 @@ function knoll(sd, fam, lo = false) {
   // section is wider than the mound is thick, so it sinks until its top meets the pad's top: the mound
   // tapers to its edges, which stay inside the lowered circle.
   const obs = padT.capsules(1, 1, 6).list.map((o) => { const c = o.slice(), y = Math.min(c[1], padT.maxY + 0.03 - c[6]); c[1] = c[4] = y; return c; });
-  const forms = Object.entries(mix).map(([k, w]) => ({ k, w: lo && !(k === 'dome' || k === 'brain' || k === 'bush') ? 0 : w }));
-  const n = lo ? 2 : 5 + (rng() < 0.5 ? 1 : 0), placed = [];
+  const forms = Object.entries(mix).map(([k, w]) => ({ k, w: !lo ? w : k === 'cup' || k === 'digits' ? 0 : k === 'dome' || k === 'brain' ? w * 0.4 : w }));
+  const n = lo ? 3 : 5 + (rng() < 0.5 ? 1 : 0), placed = [];
   let main = null, mainR = 0;
   for (let k = 0, tries = 0; k < n && tries < 40; tries++) {
-    const r = (k === 0 ? 0.6 + rng() * 0.25 : k < 3 ? 0.36 + rng() * 0.3 : 0.24 + rng() * 0.2) * (lo ? 1.3 : 1);
+    const r = (k === 0 ? 0.6 + rng() * 0.25 : k < 3 ? 0.36 + rng() * 0.3 : 0.24 + rng() * 0.2) * (lo ? 1.1 : 1);
     const a = rng() * TAU, q = k === 0 ? rng() * 0.3 : 0.25 + rng() * 0.5, x = Math.cos(a) * Rx * q, z = Math.sin(a) * Rz * q;
     if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < (p[2] + r) * 0.62)) continue; // colonies abut, not merge
     placed.push([x, z, r]); k++;
-    const f = pickW(rng, forms).k, t = top(x, z), det = lo || f === 'bush' ? 1 : r > 0.62 ? 2 : 1, c = new Builder();
+    const f = pickW(rng, forms).k, t = top(x, z), det = f === 'bush' ? 1 : r > (lo ? 0.5 : 0.62) ? 2 : 1, // (a big dome of 80 triangles came out as a pyramid)
+      c = new Builder();
     if (f === 'dome') domeInto(c, rng, x, z, r, t + r * (0.55 + rng() * 0.45), det, pickC(rng, PORITES), 2, 0.1 + rng() * 0.12, 1.2 + rng() * 1.2);
     else if (f === 'brain') domeInto(c, rng, x, z, r, t + r * (0.5 + rng() * 0.3), det, pickC(rng, BRAINP), 0.62 + rng() * 0.76, 0.04);
     else if (f === 'bush') bushInto(c, rng, x, z, r * 1.1, t + r * (0.45 + rng() * 0.35), det, pickC(rng, ACRO), pickC(rng, ACRO_TIP));
@@ -760,10 +761,10 @@ export function specs() {
   REEF.table.topple = 0.06; REEF.fan.across = true;
   for (const k in REEF) REEF[k].k = k;
   REEF.topList = [
-    { w: 1.2, k: 'elkhorn' }, { w: 1.2, k: 'finger' }, { w: 0.7, k: 'pillar' }, { w: 1.4, k: 'plateC' }, { w: 1, k: 'lettuce' }, { w: 0.9, k: 'vase' },
-    { w: 3, k: 'stag' }, { w: 2.6, k: 'table' }, { w: 1.4, k: 'brain' }, { w: 2.4, k: 'fan', sway: true },
+    { w: 2.2, k: 'elkhorn' }, { w: 1.8, k: 'finger' }, { w: 0.9, k: 'pillar' }, { w: 2.4, k: 'plateC' }, { w: 1.4, k: 'lettuce' }, { w: 0.9, k: 'vase' },
+    { w: 4.6, k: 'stag' }, { w: 3.8, k: 'table' }, { w: 0.8, k: 'brain' }, { w: 2.4, k: 'fan', sway: true },
     { w: 2.4, k: 'soft', sway: true }, { w: 0.9, k: 'leather', sway: true }, { w: 1.4, k: 'tubeSp' }, { w: 1.1, k: 'barrel' },
-    { w: 0.9, k: 'anem', sway: true }, { w: 0.9, k: 'whip', sway: true }, { w: 0.6, k: 'boulder' },
+    { w: 0.9, k: 'anem', sway: true }, { w: 0.9, k: 'whip', sway: true }, { w: 0.3, k: 'boulder' },
   ];
   Object.assign(REEF, {
     rubble: { tpl: T.rubble, scale: [0.8, 1.6], follow: 1, sink: 0.02, tint: tintFrom([[1, 0.95, 0.88], [0.9, 0.85, 0.82], [0.95, 0.8, 0.85]], 0.1) },
@@ -784,7 +785,7 @@ export function specs() {
 const COMMUNITIES = [
   { name: 'staghorn thicket', w: { stag: 5, elkhorn: 2 }, rows: 1.1, tint: [1.0, 1.0, 1.0], kn: { branchy: 3, mixed: 1 } },
   { name: 'table-coral terraces', w: { table: 5, plateC: 3 }, rows: 1.0, tint: [1.04, 1.0, 0.95], kn: { plating: 2, mixed: 2 } },
-  { name: 'massive boulder reef', w: { brain: 3, boulder: 4, pillar: 1.5 }, mound: 1.3, rows: 0.9, tint: [1.05, 0.98, 0.9], kn: { massive: 3, mixed: 1 } },
+  { name: 'massive boulder reef', w: { brain: 4, boulder: 4, pillar: 2, finger: 2, plateC: 1.5 }, mound: 1.2, rows: 0.9, tint: [1.05, 0.98, 0.9], kn: { massive: 2, mixed: 2 } },
   { name: 'sponge garden', w: { tubeSp: 4, barrel: 3, vase: 3 }, rows: 1.0, tint: [0.95, 0.98, 1.06], kn: { mixed: 2, massive: 1 } },
   { name: 'partly bleached reef', bleach: 0.45, rows: 0.95, tint: [1.0, 1.0, 1.0], kn: { mixed: 2, branchy: 1 } },
   { name: 'gorgonian fan forest', w: { fan: 5, whip: 3, soft: 2 }, rows: 1.05, tint: [1.0, 0.95, 1.05], kn: { mixed: 2, plating: 1 } },
@@ -820,7 +821,7 @@ function listFor(comm) {
 const PATCHES = [
   { name: 'thicket', w: { stag: 5, elkhorn: 1.5, finger: 1.5, table: 0.6 }, kn: { branchy: 4 } },
   { name: 'tables', w: { table: 5, plateC: 2.5, lettuce: 1.2 }, kn: { plating: 4 } },
-  { name: 'bommies', w: { brain: 2.5, boulder: 1.5, pillar: 1.5, anem: 1.5 }, kn: { massive: 4 }, rows: 1.6 },
+  { name: 'bommies', w: { brain: 2.5, boulder: 1.5, pillar: 1.5, anem: 1.5, stag: 1, table: 1 }, kn: { massive: 2, mixed: 2 }, rows: 1.6 },
   { name: 'fans', w: { fan: 5, whip: 3, soft: 2.5, barrel: 1.5, tubeSp: 1.5 }, kn: { mixed: 2, plating: 1 } },
   { name: 'garden', w: { soft: 4, leather: 2, anem: 2, tubeSp: 2, vase: 1.5 }, kn: { mixed: 2, massive: 1 } },
 ];
@@ -1053,7 +1054,7 @@ export function layoutReefKind(Z, ctx) {
         const sc = putFloor(ctx, fs, frame, { ...spec, tint: (r) => commTint(spec, comm, r) }, x, s, rng, band.k);
         if (!sc || !band.col) continue;
         // a colony or two on the knoll (more near the path)
-        for (let k = 0, n = Math.round((band.col - 0.5 + rng()) * ck); k < n; k++) {
+        for (let k = 0, n = Math.round((band.col + (tk > 1 ? 0.5 : -0.5) + rng()) * ck); k < n; k++) {
           const e = pickW(rng, listAt(Z, ctx, comm, s)), a = rng() * TAU, rr = sc * 2.2 * Math.sqrt(rng()), small = SMALL.has(e.k);
           // colonies grow out of the lumpy framework: they may set into it (embed) rather than balance on a crest
           putFloor(ctx, fs, e.sway ? (small ? near.sw : mid.sw) : small ? near.st : mid.st, { ...R[e.k], tint: (r) => commTint(R[e.k], comm, r), occ: 0.55, layer: 1, embed: true }, x + Math.cos(a) * rr, s + Math.sin(a) * rr, rng, band.k * 0.9);

@@ -426,7 +426,7 @@ const LIGHT_PATCH = /* glsl */`
     float fd = length(vViewPosition);
     vec3 fL = normalize(vec3(0.0, 0.4, 0.0) + vViewPosition);
     float fn = max(dot(normal, fL), 0.0) * 0.75 + 0.25;
-    vec3 fI = vec3(1.0, 0.95, 0.88) * uFill * fn * exp(-uSigma * fd * 1.6) / (1.0 + 0.1 * fd * fd);
+    vec3 fI = vec3(1.0, 0.95, 0.88) * uFill * fn * exp(-uSigma * fd * 1.6) / (1.0 + 0.06 * fd * fd);
     reflectedLight.directDiffuse += fI * BRDF_Lambert(material.diffuseColor);
   }
 }

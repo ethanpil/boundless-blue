@@ -557,7 +557,7 @@ export class Batch {
         fx[fo + i] = F[i] * fa;
         const m = F[i + 1];
         // rock/stone texture keys (6.x) and brain-groove keys (0.6..1.4) shift per instance
-        fx[fo + i + 1] = ko && m > 5.5 && m < 6.99 ? 6.05 + ((m - 6.05 + ko) % 0.9) : ko && m > 0.55 && m < 1.45 ? 0.6 + ((m - 0.6 + ko * 0.8) % 0.8) : m;
+        fx[fo + i + 1] = ko && m > 9.5 ? 10.05 + ((m - 10.05 + ko) % 0.9) : ko && m > 5.5 && m < 6.99 ? 6.05 + ((m - 6.05 + ko) % 0.9) : ko && m > 0.55 && m < 1.45 ? 0.6 + ((m - 0.6 + ko * 0.8) % 0.8) : m;
       }
       const I = t.idx;
       for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo;

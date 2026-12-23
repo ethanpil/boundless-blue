@@ -774,7 +774,7 @@ export class Post {
     this.frame++;
     // the near-field fill light: a soft white video light in daylight; off when the ROV lamps take over
     const day = Math.min(1.2, U.uSunScatter.value) * (1 - U.uNight.value);
-    U.uFill.value = this.params.fill ?? 0.9 * day * (1 - Math.min(1, U.uLamp.value * 1.6));
+    U.uFill.value = this.params.fill ?? 1.3 * day * (1 - Math.min(1, U.uLamp.value * 1.6));
     if (this.tq) this._pollTimer(gl);
     const timing = this.tq && this._qCount < this._q.length;
     if (timing) gl.beginQuery(this.tq.TIME_ELAPSED_EXT, this._q[(this._qHead + this._qCount) % this._q.length]);

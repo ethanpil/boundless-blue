@@ -48,7 +48,7 @@ export const COL_STYLE_KEYS = Object.keys(COL_STYLES);
 function column(seed, style = 'doric', { H = 6, broken = 0, capital = true, base = true, lite = false } = {}) {
   const st = COL_STYLES[style], b = new Builder(), rng = mulberry32(seed);
   const R = 0.36 * st.slim * (0.85 + rng() * 0.35);
-  const top = broken ? H * broken : H, key = 6.05 + rng() * 0.9;
+  const top = broken ? H * broken : H, key = 10.05 + rng() * 0.9;
   const scol = st.col || STONE, f = [GROW, key];
   const paintStone = (c) => (v, a, x, y, z, o) => {
     const k = 0.85 + 0.2 * vn3(x * 3, y * 3, z * 3, seed); o[3] = c[0] * k; o[4] = c[1] * k; o[5] = c[2] * k; o[6] = GROW; o[7] = key;

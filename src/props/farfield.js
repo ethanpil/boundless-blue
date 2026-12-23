@@ -26,7 +26,7 @@ import { ZONES } from '../zones/index.js';
 // tried in a shuffled order, so a capped chunk thins evenly instead of losing its last rows); a recipe's capK
 // scales it for zones whose hero props are light
 const TIER = { low: 0.7, medium: 0.85, high: 1, ultra: 1.15 };
-const CAP = { low: 9000, medium: 18000, high: 30000, ultra: 38000 };
+const CAP = { low: 9000, medium: 18000, high: 36000, ultra: 46000 };
 const SURF = 0.4; // tops stay this far under the surface
 
 // ---------- low-poly template builders (all bases end at y <= 0 with the buried faces culled) ----------
@@ -148,6 +148,8 @@ const many = (n, f, o = 0) => Array.from({ length: n }, (_, i) => f(1000 + o + i
 // a template with a coarser twin (icosahedron detail 0) used beyond LO_D m, where a dome is a few pixels across
 const LO_D = 55, FAR_D = 45, FAR_SHARE = 0.3; // (and beyond FAR_D: a recipe's far kinds, FAR_SHARE of the cap kept for them)
 const withLo = (t, lo) => { t.lo = lo; return t; };
+// a finer twin (detail 2) from medium up within HI_D of the route: at 14-28 m an 80-triangle dome shows its corners
+const HI_D = 30, withHi = (t, hi) => { t.hi = hi; return t; };
 const tw = (f) => withLo(f(1), f(0)); // f(det): the template at icosahedron detail 1, and its coarse twin
 
 // ---------- per-zone recipes ----------
@@ -215,12 +217,12 @@ const coralT = () => fam('coral', () => {
   const p = P(), soft = vivid(SOFT, 1.1), anem = vivid(ANEM, 1.15);
   const tree1 = (sd, rng) => { const c = dome(sd, { rx: 0.35 + rng() * 0.2, h: 0.45, det: 0, pal: soft, cells: 2, mode: 0, lump: 0.3, freq: 3, base: 0.8 }); cullBase(c, 0.005); return c; };
   return {
-    mound: many(8, (s) => { const o = { rx: 2.2 + (s % 3) * 0.3, rz: 1.7 + (s % 2) * 0.3, h: 0.7, pal: vivid(p.MOSAIC.concat(p.PAD), 1.2), cells: 6, mode: 9.08, kidPal: vivid(p.PORITES.concat(p.BRAINP)), kidMode: 2, kids: 2 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 1 }))); }),
+    mound: many(8, (s) => { const o = { rx: 2.2 + (s % 3) * 0.3, rz: 1.7 + (s % 2) * 0.3, h: 0.7, pal: vivid(p.MOSAIC.concat(p.PAD), 1.2), cells: 6, mode: 9.08, kidPal: vivid(p.PORITES.concat(p.BRAINP)), kidMode: 2, kids: 2 }; return withLo(withHi(fin(mound(s, o)), fin(mound(s, { ...o, det: 2 }))), fin(mound(s, { ...o, det: 0, kids: 1 }))); }),
     // a big bommie for the haze: a tall lumpy mound crowded with colonies (4-7 m across once scaled)
-    bommie: many(5, (s) => { const o = { rx: 2.0, rz: 1.8, h: 1.8, pal: vivid(p.HEADP.concat(p.MOSAIC), 1.2), cells: 7, mode: 2, lump: 0.28, kids: 4, form: formOf(s, ['shelf', 'round', 'split', 'shelf', 'facet']), kidPal: vivid(p.PORITES.concat(p.ACRO)), kidMode: 9.1 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 2 }))); }, 30),
+    bommie: many(5, (s) => { const o = { rx: 2.0, rz: 1.8, h: 1.8, pal: vivid(p.HEADP.concat(p.MOSAIC), 1.2), cells: 7, mode: 2, lump: 0.28, kids: 4, form: formOf(s, ['round', 'shelf', 'split', 'round', 'round']), kidPal: vivid(p.PORITES.concat(p.ACRO)), kidMode: 9.1 }; return withLo(withHi(fin(mound(s, o)), fin(mound(s, { ...o, det: 2 }))), fin(mound(s, { ...o, det: 0, kids: 2 }))); }, 30),
     // a spur of framework running across the slope
-    ridge: many(4, (s) => { const o = { rx: 4.2, rz: 1.3, h: 0.9, pal: vivid(p.MOSAIC.concat(p.PAD), 1.2), cells: 8, mode: 9.08, kidPal: vivid(p.BRAINP), kidMode: 2, kids: 3 }; return withLo(fin(mound(s, o)), fin(mound(s, { ...o, det: 0, kids: 1 }))); }, 40),
-    head: many(6, (s) => { const o = { rx: 1.0, h: 0.85, pal: vivid(s % 2 ? p.HEADP : p.BRAINP), cells: 3, mode: s % 2 ? 2 : 0.9, lump: 0.22 }; return withLo(fin(dome(s, o)), fin(dome(s, { ...o, det: 0 }))); }, 50),
+    ridge: many(4, (s) => { const o = { rx: 4.2, rz: 1.3, h: 0.9, pal: vivid(p.MOSAIC.concat(p.PAD), 1.2), cells: 8, mode: 9.08, kidPal: vivid(p.BRAINP), kidMode: 2, kids: 3 }; return withLo(withHi(fin(mound(s, o)), fin(mound(s, { ...o, det: 2 }))), fin(mound(s, { ...o, det: 0, kids: 1 }))); }, 40),
+    head: many(6, (s) => { const o = { rx: 1.0, h: 0.85, pal: vivid(s % 2 ? p.HEADP : p.BRAINP), cells: 3, mode: s % 2 ? 2 : 0.9, lump: 0.22 }; return withLo(withHi(fin(dome(s, o)), fin(dome(s, { ...o, det: 2 }))), fin(dome(s, { ...o, det: 0 }))); }, 50),
     bush: many(5, (s) => tw((det) => fin(dome(s, { rx: 0.7, h: 0.45, det, pal: vivid(p.ACRO), cells: 3, mode: 9.12, lump: 0.3, freq: 3 }))), 90),
     branch: many(4, (s) => fin(clump(s, { n: 6, r: 0.5, h: 0.9, rad: 0.07, pal: vivid(p.ACRO), mode: 9.1, spread: 0.6 }), false), 120),
     table: many(3, (s) => { const b = clump(s, { n: 1, r: 0, h: 0.5, rad: 0.12, pal: p.TABLE, blunt: true }); b.append(at(dome(s + 5, { rx: 1.1, h: 0.18, det: 1, pal: vivid(p.TABLE), cells: 2, mode: 9.1 }), 0, 0.42, 0)); return fin(b, false); }, 140),
@@ -299,7 +301,7 @@ const woodT = () => fam('wood', () => {
   };
 });
 const stoneT = () => fam('stone', () => {
-  const S = [[0.82, 0.77, 0.68], [0.74, 0.69, 0.6], [0.86, 0.79, 0.66], [0.78, 0.7, 0.62]], m = (s) => 6.05 + (s % 7) * 0.12;
+  const S = [[0.82, 0.77, 0.68], [0.74, 0.69, 0.6], [0.86, 0.79, 0.66], [0.78, 0.7, 0.62]], m = (s) => 10.05 + (s % 7) * 0.12;
   const wallRow = (s, L, hMin, hMax) => { // a wall stub L m long along x, broken to an uneven top, a few blocks fallen at its foot
     const b = new Builder(), rng = mulberry32(s);
     for (let x = -L / 2; x < L / 2 - 0.4; x += 1.0) { if (rng() < 0.12) continue; const h = hMin + rng() * (hMax - hMin); box(b, 0.98, h, 0.7, x + 0.5, -0.05, (rng() - 0.5) * 0.06, S[(rng() * 4) | 0], m(s), 0.45); }
@@ -360,13 +362,13 @@ export function* initFarField() {
   built = true;
   const c = coralT(); yield; const r = rockT(); yield;
   const reefKinds = [
-    K(4, c.mound, [0.8, 1.5], { ys: [0.7, 1.2], cr: 4.5 }),
+    K(2.6, c.mound, [0.8, 1.5], { ys: [0.7, 1.2], cr: 4.5 }),
     K(1.2, c.bommie, [0.9, 1.6], { big: 2.5, n: [1, 2], cr: 4 }),
     K(1.0, c.ridge, [0.8, 1.4], { ys: [0.7, 1.1] }),
-    K(2, c.head, [0.9, 2.0], { big: 2.2 }),
-    K(1.4, c.bush, [0.8, 1.6], { n: [2, 5] }),
-    K(1.0, c.branch, [0.8, 1.6], { n: [2, 4], cr: 2.5, lowSkip: true }),
-    K(0.8, c.table, [0.8, 1.6]),
+    K(1.1, c.head, [0.9, 2.0], { big: 2.2 }),
+    K(2.0, c.bush, [0.8, 1.6], { n: [2, 5] }),
+    K(2.4, c.branch, [0.9, 1.9], { n: [2, 5], cr: 2.5, lowSkip: true }),
+    K(2.4, c.table, [0.9, 2.1], { n: [1, 4], cr: 3 }),
     K(1.0, c.fan, [0.8, 1.5], { cr: 2.5, sway: true, lowSkip: true }),
     K(0.8, c.soft, [0.8, 1.5], { n: [2, 4], cr: 2.5, sway: true, lowSkip: true }),
     K(0.6, c.sponge, [0.8, 1.5], { cr: 2, lowSkip: true }),
@@ -696,6 +698,7 @@ function place(env, R, e, K, x, s, cd, big, rng, yaw) {
   if (s < ctx.s0 || s >= ctx.s1) return;
   let tpl = K.t[(rng() * K.t.length) | 0];
   if (tpl.lo && cd > (env.low ? R.loD ?? 20 : LO_D)) tpl = tpl.lo;
+  else if (tpl.hi && !env.low && cd < HI_D) tpl = tpl.hi;
   if (env.left.tris < tpl.tris) return;
   const sc = (K.sc[0] + (K.sc[1] - K.sc[0]) * Math.pow(rng(), 1.4)) * (K.hull || R.feats && K === R.feats.kind ? 1 : big);
   const fy = gnd.floor(x, s), ny = gnd.ny;

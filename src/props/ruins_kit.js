@@ -185,7 +185,7 @@ export class Bld {
     this.colTops = []; // standing (unbroken) columns: [x, z, top y, capital radius] ...
     this.lo = o.tier === 'low';
     this.grow = o.grow ?? 0.9; this.silt = o.silt ?? 0.5; this.decay = o.decay ?? 0.5;
-    this.key = 6.05 + this.rng() * 0.9;
+    this.key = 10.05 + this.rng() * 0.9; // (dressed stone: props/materials.js, pDress)
     this.stone = o.stone || S.stones[(this.rng() * S.stones.length) | 0];
     this.trim = o.trim || (S.trim || S.stones)[(this.rng() * (S.trim || S.stones).length) | 0];
     this.fallMax = this.lo ? 8 : 18;
@@ -200,7 +200,7 @@ export class Bld {
   r(a, b) { return a + (b - a) * this.rng(); }
   pick(a) { return a[(this.rng() * a.length) | 0]; }
   // block colour: base with per-block value / hue variation
-  tone(c, v = 0.12) { const k = 1 + (this.rng() - 0.5) * 2 * v, h = (this.rng() - 0.5) * v * 0.6; return [c[0] * k * (1 + h), c[1] * k, c[2] * k * (1 - h)]; }
+  tone(c, v = 0.12) { const k = 1.12 * (1 + (this.rng() - 0.5) * 3.4 * v), h = (this.rng() - 0.5) * v * 0.6; return [c[0] * k * (1 + h), c[1] * k, c[2] * k * (1 - h)]; }
 
   // jittered box centred at (x, y, z), rotation R; bev > 0 = chamfered (softly rounded edges)
   box(w, h, d, x, y, z, R, col, bev = 0, jit = 0, f0 = this.grow, f1 = this.key) {
@@ -210,14 +210,14 @@ export class Bld {
     b.ensure(24, T.length);
     const v0 = b.vc;
     for (let c = 0; c < 24; c++) _J[c] = jit ? (rng() - 0.5) * jit : 0;
-    for (let c = 0; c < 8; c++) _K[c] = (c & 2 ? 1.04 : 0.8) * (0.93 + 0.13 * rng()); // darker lower edges: the joints read
+    for (let c = 0; c < 8; c++) _K[c] = (c & 2 ? 1.06 : 0.66) * (0.93 + 0.13 * rng()); // darker lower edges: the joints read
     const r = R || I3, P = b.P, N = b.N, C = b.C, F = b.F;
     const r0 = r[0], r1 = r[1], r2 = r[2], r3 = r[3], r4 = r[4], r5 = r[5], r6 = r[6], r7 = r[7], r8 = r[8];
     const c0 = col[0], c1 = col[1], c2 = col[2];
     // encrusting life in patches (turf algae, coralline crusts, sponges), per corner; one centre test first
     let patchy = false;
     const gk = this.grow * 0.55, seed = this.seed;
-    if (gk > 0.05 && f1 > 5.5 && f1 < 6.99 && vn3(x * 0.45, y * 0.6, z * 0.45, seed + 77) > -0.1) {
+    if (gk > 0.05 && f1 > 9.5 && vn3(x * 0.45, y * 0.6, z * 0.45, seed + 77) > -0.1) {
       patchy = true;
       for (let c = 0; c < 8; c++) {
         const sx = c & 1 ? hx : -hx, sy = c & 2 ? hy : -hy, sz = c & 4 ? hz : -hz;
@@ -310,7 +310,7 @@ export class Bld {
     });
     const v0 = this.b.appendB(tb);
     if (x || y || z) { const P = this.b.P; for (let i = v0 * 3; i < this.b.vc * 3; i += 3) { P[i] += x; P[i + 1] += y; P[i + 2] += z; } }
-    if (f1 > 5.5 && f1 < 6.99) this.pr.push(v0, this.b.vc);
+    if (f1 > 9.5) this.pr.push(v0, this.b.vc);
     return v0;
   }
   tube(pts, radii, radial, col, cap = true, f0 = this.grow, f1 = this.key) {
@@ -320,7 +320,7 @@ export class Bld {
       o[3] = col[0] * k; o[4] = col[1] * k; o[5] = col[2] * k; o[6] = f0; o[7] = f1;
     }, { cap });
     const v0 = this.b.appendB(tb);
-    if (f1 > 5.5 && f1 < 6.99) this.pr.push(v0, this.b.vc);
+    if (f1 > 9.5) this.pr.push(v0, this.b.vc);
     return v0;
   }
   // grid surface fn(u, v, out[x, y, z]) with optional holes (keep(u, v) per cell) and a back face th below
@@ -339,7 +339,7 @@ export class Bld {
       b.t(a, a + W, a + 1); b.t(a + 1, a + W, a + W + 1);
     }
     b.smooth(v0, i0);
-    if (f1 > 5.5 && f1 < 6.99) this.pr.push(v0, b.vc);
+    if (f1 > 9.5) this.pr.push(v0, b.vc);
     { const t = this.tops, P = b.P, I = b.I; for (let k = i0; k < b.ic; k++) { const q = I[k] * 3; t.push(P[q], P[q + 1], P[q + 2]); } }
     if (two && th > 0) this.thicken(v0, i0, th);
     return v0;
