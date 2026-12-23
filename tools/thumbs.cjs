@@ -13,7 +13,7 @@ const QUALITY = process.env.QUALITY || 'high', SHOTS = +(process.env.SHOTS || 3)
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'thumbs');
 const THREE_DIR = [path.join(__dirname, 'node_modules/three'), '/home/user/boundless-blue/tools/node_modules/three'].find((d) => fs.existsSync(d));
 const TIME = { biobay: 'night', blackwater: 'night' };   // everything else: day, clear weather
-const ACT = { dolphinbay: 'helix', butterflylagoon: 'cloud', pups: 'tumble' }; // an act to start first, so that the zone's own animals are in view
+const ACT = { dolphinbay: 'helix', butterflylagoon: 'cloud', pups: 'tumble', pelagic: 'leathervisit', mangrove: 'sawvisit', sandflat: 'sandrays', iceedge: 'icewalrus' }; // an act to start first, so that the zone's own animals are in view
 const W = 640, H = 360, TW = 320, TH = 180;
 
 async function open(browser, key) {
