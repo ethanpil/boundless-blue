@@ -343,7 +343,7 @@ export class Encounter {
     this.SB = new Uint8Array(n); this.nBlk = 0;  // blocked this frame: a hard constraint undid its separation push (sep.js)
     this.SO = new Uint16Array(n); for (let i = 0; i < n; i++) this.SO[i] = i; // agents sorted along x (sweep and prune)
     this.SOI = new Uint16Array(n); this.SK = new Uint8Array(n); this.SMV = new Uint16Array(n); this.nMoved = 0; // inverse order, marks, moved list
-    this.sepExt = 0; this.stepped = false; this.sepMoved = false; this.sepT = -1e9; this.sepDue = false; this.sepMg = 0; // sep.js cadence
+    this.sepExt = 0; this.stepped = false; this.sepMoved = false; this.sepT = -1e9; this.sepDue = false; this.sepMg = 0; this.sepDt = 1 / 60; // sep.js cadence
     this.TCL = new Float32Array(n);          // terrain clearance budget of the body extremities (exact check when used up)
     this.ceilOn = false; this.terrainOn = false; this.topCap = -0.03;
     this.inspect = -1; this.inspT = 0; this.inspX = 0; this.inspY = 0; this.inspZ = 0; // one curious individual (shoals)
@@ -1749,7 +1749,7 @@ export class Encounter {
       }
       if (coastOK) {
         const ax = P[i3] - cx, ay = P[i3 + 1] - cy, az2 = P[i3 + 2] - cz, d2 = ax * ax + ay * ay + az2 * az2;
-        const k = d2 < nearR2 || this.STL[i] > 0.05 || d2 < 400 && Math.abs(this.BEND[i]) > 0.12 ? 1 : // (turning: every frame, or it jerks round)
+        const k = d2 < nearR2 || this.STL[i] > 0.05 || d2 < 400 && kind !== 'mill' && Math.abs(this.BEND[i]) > 0.12 ? 1 : // (turning (a ring is one steady bend): every frame, or it jerks round)
           SZ[i] * SZ[i] * 2500 < d2 ? 3 : 2;
         if (k > 1 && (i + fc) % k !== 0) {
           const vx = V[i3], vy = V[i3 + 1], vz = V[i3 + 2], ox = P[i3], oy = P[i3 + 1], oz = P[i3 + 2];
@@ -1855,11 +1855,15 @@ export class Encounter {
       // others on its course or against its side (sep.js): it turns away in good time, and its place in the group moves with it
       let wx0 = NV[i3], wy0 = NV[i3 + 1], wz0 = NV[i3 + 2];
       if (wx0 !== 0 || wy0 !== 0 || wz0 !== 0) {
-        const nl = h3(wx0, wy0, wz0), nm = 1.2 * Math.max(this.speed, h3(V[i3], V[i3 + 1], V[i3 + 2])), f = nl > nm ? nm / nl : 1;
+        const qx1 = OA[i3], qy1 = OA[i3 + 1], qz1 = OA[i3 + 2], q2 = qx1 * qx1 + qy1 * qy1 + qz1 * qz1, qd = this.obs.length && q2 > 0 ? (wx0 * qx1 + wy0 * qy1 + wz0 * qz1) / q2 : 0;
+        if (qd < 0) { wx0 -= qx1 * qd; wy0 -= qy1 * qd; wz0 -= qz1 * qd; } // (never into the rock it is keeping off)
+        const nl = Math.max(h3(wx0, wy0, wz0), 1e-5), nm = 1.2 * Math.max(this.speed, h3(V[i3], V[i3 + 1], V[i3 + 2])), f = nl > nm ? nm / nl : 1;
         const vn = (dvx * wx0 + dvy * wy0 + dvz * wz0) / nl; // (whatever it wants on the far side has to wait: it goes round, not through)
         if (vn < 0) { const q = vn * Math.min(1, nl / (0.35 * this.speed + 0.05)) / nl; dvx -= wx0 * q; dvy -= wy0 * q; dvz -= wz0 * q; }
         wx0 *= f; wy0 *= f; wz0 *= f; dvx += wx0; dvy += wy0; dvz += wz0;
-        if (flock) this._slotShift(i, wx0 * dts * 0.4, wy0 * dts * 0.4, wz0 * dts * 0.4);
+        // (not while an event or its mother gives it its place)
+        const ev = this.event, own = !(ev && (ev.type === 'play' || ev.type === 'bow' || (ev.type === 'strike' && this.MODE[i] === 1))) && !((i & 1) && i < this.nCalf * 2);
+        if (flock && own) this._slotShift(i, wx0 * dts * 0.4, wy0 * dts * 0.4, wz0 * dts * 0.4);
       }
       if (steered && i !== this.inspect) {
         // A big swimmer sees where it and the camera are going and changes course and depth early, through its heading:
@@ -2939,7 +2943,7 @@ export class Encounter {
       let dl = h3(dx, dy, dz);
       if (k !== 'octo' && k !== 'walk' && k !== 'bed' && !(k === 'rest' && this.MODE[i] === 0)) {
         // a swimmer is moved gently while only its elbow room is taken (it turns away, sep.js), quickly where bodies overlap
-        const pen = Math.min(3, this.SP[i]), left = Math.sqrt(this.SZ[i]) * (Math.min(0.25 + 7 * pen * pen, 2.2) + Math.max(0, pen - 0.45) * 6) * this.sys.sep.dt - this.SU[i];
+        const pen = Math.min(3, this.SP[i]), left = Math.sqrt(this.SZ[i]) * (Math.min(0.25 + 7 * pen * pen, 2.2) + Math.max(0, pen - 0.45) * 6) * this.sepDt - this.SU[i];
         if (left < 1e-5) { D[i3] = 0; D[i3 + 1] = 0; D[i3 + 2] = 0; continue; }
         if (dl > left) { const f = left / dl; dx *= f; dy *= f; dz *= f; dl = left; }
         this.SU[i] += dl;
@@ -2969,8 +2973,8 @@ export class Encounter {
         // all of it, so escorting dolphins stalled beside the lens and a manta hung still among the reef fish)
         if (vn < 0 && (dl > 0.02 || !this.smooth || k === 'mill')) {
           // a big swimmer slows down instead (dropping the part into the neighbour left its way on sideways: it crabbed)
-          if (this.smooth && k !== 'mill') { const f = Math.max(1 - 3 * this.sys.sep.dt, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
-          else { const b = vn * Math.min(1, this.sys.sep.dt * 8) / dl; V[i3] -= dx * b; V[i3 + 1] -= dy * b; V[i3 + 2] -= dz * b; } // (eased: it turns off, it does not bounce)
+          if (this.smooth && k !== 'mill') { const f = Math.max(1 - 3 * this.sepDt, 1 + vn / (h3(V[i3], V[i3 + 1], V[i3 + 2]) || 1)); V[i3] *= f; V[i3 + 1] *= f; V[i3 + 2] *= f; }
+          else { const b = vn * Math.min(1, this.sepDt * 8) / dl; V[i3] -= dx * b; V[i3 + 1] -= dy * b; V[i3 + 2] -= dz * b; } // (eased: it turns off, it does not bounce)
         }
         this._slotShift(i, dx, dy, dz);
         const ex = P[i3] - cx, ey = P[i3 + 1] - cy, ez = P[i3 + 2] - cz, ed = h3(ex, ey, ez), hr = this.hardR + this.SZ[i] * 0.2;
