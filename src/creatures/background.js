@@ -23,8 +23,8 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // route: from just beyond the near encounters' band out to a cap; each species also stays within the distance it reads
 // at, reachOf, and within 35% of the fog distance, where fog has not yet taken most of its contrast) and the habitat:
 // 'reef' fish keep to structure, 'open' groups anywhere in the water column; 'deep': only animals that glow are seen
-// beyond the lamps. Caves and tide pools are corridors with nothing beside them, and the lamp-lit zones whose cast does
-// not glow (hadal trench, Lost City, cold-water coral) show nothing beyond the lamps: no residents there (passed groups
+// beyond the lamps. Caves and tide pools are corridors with nothing beside them, and the lamp-lit zone whose cast does
+// not glow (hadal trench) shows nothing beyond the lamps: no residents there (passed groups
 // still live on behind the camera). A side view takes in about a quarter of the ring around the camera: ~13 groups put
 // 3-4 of them in it.
 const BG = {
@@ -35,7 +35,7 @@ const BG = {
   pelagic: [11, 12, 90, 'open'], whaleshark: [9, 12, 80, 'open'], sargassum: [9, 10, 70, 'open'], polar: [9, 10, 60, 'open'],
   iceedge: [9, 10, 60, 'open'], jellylake: [7, 8, 40, 'open'], whalefall: [6, 12, 70, 'open'],
   abyss: [6, 8, 40, 'deep'], deepplain: [4, 8, 40, 'deep'], vents: [6, 8, 40, 'deep'],
-  hadal: [0, 0, 0, 'deep'], lostcity: [0, 0, 0, 'deep'], coldcoral: [0, 0, 0, 'deep'], cave: [0, 0, 0, 'reef'], tidepool: [0, 0, 0, 'reef'],
+  hadal: [0, 0, 0, 'deep'], lostcity: [4, 7, 30, 'deep'], coldcoral: [4, 7, 30, 'deep'], cave: [0, 0, 0, 'reef'], tidepool: [0, 0, 0, 'reef'],
 };
 for (const z of ZONES) if (z.bg) BG[z.key] = z.bg; // zone packs (src/zones/)
 // kinds that live on in the background as residents (resting, walking, burrowing and set-piece kinds stay near-only)

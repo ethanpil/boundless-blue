@@ -454,7 +454,7 @@ export const SPECIES = {
   greenlandShark: merge(SHARK, {
     body: { depth: 0.2, nose: 0.5, tm: 0.4, ped: 0.2 },
     fins: { dorsal: [{ t0: 0.45, t1: 0.52, h: 0.04, shape: 'round' }, { t0: 0.62, t1: 0.66, h: 0.035, shape: 'round' }], caudal: { shape: 'hetero', size: 0.2, tilt: -0.05 }, pect: { h: 0.1, shape: 'round' } },
-    col: { d: 0x4a4440, b: 0x5e5854, a: 0xc0d0d8 }, pat2: [6, 4, 0.55], iris: 0.9, cs: [-0.6, 0.1], mot: { amp: 0.05, beat: 0.5 },
+    col: { d: 0x4a4440, b: 0x5e5854, f: 0x46403c, a: 0xc0d0d8 }, pat2: [6, 4, 0.55], iris: 0.9, cs: [-0.6, 0.1], mot: { amp: 0.05, beat: 0.5 },
     beh: { ...GIANT, speed: [0.3, 0.5], zone: 'floor', alt: [3, 8], dist: [10, 30] }, size: [4, 5.5], hl: true,
   }),
   mola: fish({
@@ -890,7 +890,7 @@ Object.assign(SPECIES, {
     fins: { dorsal: [{ t0: 0.52, t1: 0.6, h: 0.07, shape: 'round', sweep: 0.5 }, { t0: 0.66, t1: 0.72, h: 0.06, shape: 'round', sweep: 0.5 }],
       pect: { h: 0.12, shape: 'paddle', dip: 0.6 }, caudal: { shape: 'hetero', size: 0.25, tilt: -0.25 } },
     extra: { barbels: { len: 0.04 } },
-    col: { d: 0xa48c68, b: 0xc8b698, a: 0x7a6848 }, cs: [-0.3, 0.2], pat: [24, 0.17, 0], sheen: 0.1, rough: 0.5,
+    col: { d: 0xa48c68, b: 0xc8b698, f: 0x94805e, a: 0x7a6848 }, cs: [-0.3, 0.2], pat: [24, 0.17, 0], sheen: 0.1, rough: 0.5,
     mot: { amp: 0.07, waves: 0.9, c0: 0.15, beat: 0.6 },
     beh: { kind: 'rest', n: [1, 3], spread: 5, lift: [4.5, 6], speed: [0.3, 0.6] }, size: [2.0, 2.8],
   }),
@@ -1117,7 +1117,7 @@ Object.assign(SPECIES, {
     mot: { mode: 5, amp: 0.5, beat: 0.4, idle: 0.4 },
     beh: { kind: 'school', n: [1, 3], speed: [0.05, 0.2], zone: 'mid', routes: { hold: 3 } }, size: [0.2, 0.35],
   }),
-  sleeperShark: merge(S.greenlandShark, { col: { d: 0x4a4038, b: 0x5a5048, a: 0x9aa8b0 }, beh: { ...GIANT, speed: [0.25, 0.45], zone: 'floor', alt: [1.5, 4], dist: [8, 25] }, size: [3.2, 4.4], hemi: undefined }),
+  sleeperShark: merge(S.greenlandShark, { col: { d: 0x4a4038, b: 0x5a5048, f: 0x463c34, a: 0x9aa8b0 }, beh: { ...GIANT, speed: [0.25, 0.45], zone: 'floor', alt: [1.5, 4], dist: [8, 25] }, size: [3.2, 4.4], hemi: undefined }),
   deepCrab: { plan: 'crab', det: 1, ...WALKER, crab: { w: 0.3, l: 0.24, span: 0.68 },
     col: C(0xd0602a, 0xf0b890, 0xe88a50, 0xc8582a, 0, 0x2a1008), pat: [25, 30, 0.6], cs: [-0.3, 0.3], iris: 0.2,
     mot: { mode: 10, amp: 0.8, waves: 0, c0: 0, beat: 8, idle: 0.1 },

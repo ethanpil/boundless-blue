@@ -381,7 +381,8 @@ function carbMaterial() {
         }
         normal = pBump(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)) * pBumpK, faceDirection);`)
       .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * uLamp * 0.09 * smoothstep(0.2, 0.6, dot(diffuseColor.rgb, vec3(0.333)));`);
+        totalEmissiveRadiance += diffuseColor.rgb * uLamp * 0.09 * smoothstep(0.2, 0.6, dot(diffuseColor.rgb, vec3(0.333)));
+        diffuseColor.rgb *= 1.0 - 0.72 * min(uLamp, 1.0) * exp(-dot(vViewPosition, vViewPosition) / 16.0);   // (exposed for the towers further off: white stone a metre or two from the lamps burnt out)`);
   };
   m.defines = Object.assign({}, m.defines, { P_NO_LOBES: 1 });   // carbonate, not coral tissue (materials.js, mode 2)
   m.customProgramCacheKey = () => 'water:nb5-lc-carb:' + base.customProgramCacheKey();

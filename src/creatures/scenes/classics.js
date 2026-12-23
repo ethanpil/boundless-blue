@@ -10,6 +10,8 @@
 import { Stage, note, clamp, smooth } from './stage.js';
 
 const TAU = Math.PI * 2;
+// side: with w 0, metres off the route line on the side it came up (one big animal beside the lens).
+// zoom: lens factor for small ones (1.12).
 // n: animals by tier; from: 'behind' | 'side' | 'ahead'; y: height of the circle's middle over the route; v: extra speed at most
 const VISITS = {
   polar: { first: [5, 9], gap: [22, 40], day: false, acts: {
@@ -25,7 +27,7 @@ const VISITS = {
   } },
   anemone: { first: [6, 10], gap: [22, 40], day: true, acts: {
     raysquadron: { key: 'eagleRay', room: 1, n: [3, 3, 4, 5], from: 'behind', D: [4.6, 8], R: 2.6, RY: 0.5, y: 0.7, w: 0, T: 16, v: 2, note: 'Eagle rays in formation' },
-    turtlepair: { key: 'greenTurtle', n: [2, 2, 2, 3], from: 'side', D: [3.2, 3.8], R: 1.6, RY: 0.5, y: 0.1, w: 0.22, T: 22, v: 1, note: 'Green turtles over the anemones' },
+    turtlepair: { key: 'greenTurtle', n: [1, 2, 2, 2], from: 'side', D: [1.9, 2.4], R: 1.4, RY: 0.4, y: 0.1, w: 0, side: 2.3, T: 22, v: 1, note: 'Green turtles over the anemones' },
   } },
   hadal: { first: [6, 10], gap: [16, 30], acts: {
     snailfishgather: { key: 'snailfish', n: [6, 7, 9, 11], from: 'ahead', D: [2.1, 1.9], R: 1.1, RY: 0.55, y: -0.15, w: 0.14, T: 30, v: 0.8, note: 'Snailfish drawn to the lights' },
@@ -38,9 +40,41 @@ const VISITS = {
   brinepool: { first: [6, 10], gap: [20, 36], acts: {
     eelribbons: { key: 'seepEel', n: [4, 5, 6, 7], from: 'behind', D: [2.3, 3.6], R: 1.2, RY: 0.6, y: -0.1, w: 0.3, T: 22, v: 1.2, note: 'Eels weaving over the brine' },
   } },
-  tidepool: { first: [6, 10], gap: [24, 42], day: true, acts: {
+  tidepool: { first: [4, 8], gap: [12, 24], day: true, acts: {
     garibaldis: { key: 'garibaldi', n: [5, 6, 7, 8], from: 'behind', D: [2.2, 2.6], R: 1.1, RY: 0.35, y: 0, w: 0.25, T: 18, v: 0.9, note: 'Garibaldi crowd the lens' },
     sealcall: { key: 'harbourSeal', n: [1, 1, 2, 2], from: 'behind', D: [3.3, 3.8], R: 0.9, RY: 0.3, y: 0.1, w: 0.45, T: 18, spin: 1, trail: 1, v: 1.6, note: 'A harbour seal drops in' },
+    opaleyerush: { key: 'opaleye', n: [7, 9, 11, 13], from: 'behind', D: [2.2, 4.2], R: 1.3, RY: 0.35, y: 0.05, w: 0.4, T: 15, v: 1.8, note: 'Opaleye stream through the pools' },
+    leopardvisit: { key: 'leopardShark', n: [1, 2, 2, 3], from: 'behind', D: [2, 2.8], R: 1.2, RY: 0.2, y: -0.1, w: 0, side: 1.6, T: 18, v: 1.2, note: 'Leopard sharks in with the tide' },
+  } },
+  coldcoral: { first: [5, 9], gap: [12, 24], acts: {
+    redfishcrowd: { key: 'redfish', n: [8, 10, 12, 14], from: 'ahead', D: [2.4, 2.9], R: 1.5, RY: 0.7, y: -0.1, w: 0.16, T: 24, v: 0.9, note: 'Redfish gather in the lamps' },
+    rabbitfish: { key: 'chimaera', n: [2, 3, 4, 4], from: 'behind', D: [2.6, 3.6], R: 1.4, RY: 0.5, y: -0.1, w: 0.2, T: 20, v: 1.3, note: 'Rabbitfish gliding over the coral' },
+    coralgiant: { key: 'greenlandShark', n: [1, 1, 1, 1], from: 'behind', D: [3.4, 5], R: 1.6, RY: 0.2, y: -0.1, w: 0, side: 3.1, T: 24, v: 0.9, note: 'A Greenland shark out of the dark' },
+  } },
+  deepplain: { first: [5, 9], gap: [12, 24], acts: {
+    rattailring: { key: 'rattail', n: [5, 6, 7, 8], from: 'ahead', D: [2.4, 3], R: 1.5, RY: 0.55, y: -0.2, w: 0.2, T: 22, v: 1, note: 'Rattails circle the lamps' },
+    plainghosts: { key: 'chimaera', n: [2, 3, 3, 4], from: 'behind', D: [2.4, 3.2], R: 1.3, RY: 0.5, y: -0.1, w: 0.2, T: 20, v: 1.2, note: 'Chimaeras glide through the lamps' },
+    plaingiant: { key: 'sleeperShark', n: [1, 1, 1, 1], from: 'behind', D: [3, 4.4], R: 1.6, RY: 0.2, y: -0.2, w: 0, side: 2.8, T: 24, v: 0.9, note: 'A sleeper shark cruises past' },
+  } },
+  abyss: { first: [6, 10], gap: [14, 28], acts: {
+    lanternstream: { key: 'lanternfish', n: [14, 18, 22, 26], from: 'behind', D: [1.2, 2], R: 0.7, RY: 0.45, y: 0.05, w: 0.45, T: 16, v: 1.4, zoom: 1.6, note: 'Lanternfish stream past' },
+    squidflight: { key: 'glowSquid', n: [5, 7, 8, 10], from: 'behind', D: [1.9, 3], R: 1.1, RY: 0.65, y: 0.15, w: 0.5, T: 18, v: 1.8, zoom: 1.45, note: 'Glowing squid stream past' },
+    anglerlights: { key: 'anglerfish', n: [2, 3, 3, 4], from: 'ahead', D: [1.8, 2], R: 0.8, RY: 0.45, y: 0, w: 0.2, T: 22, v: 0.8, zoom: 1.35, note: 'Anglerfish with their lures lit' },
+  } },
+  cave: { first: [5, 9], gap: [14, 26], acts: {
+    silvertarpon: { key: 'tarpon', n: [3, 4, 5, 6], from: 'behind', D: [3.2, 5], R: 1.3, RY: 0.5, y: 0, w: 0.35, T: 18, v: 2, note: 'Tarpon turning in the light' },
+    sweeperveil: { key: 'sweeper', n: [14, 18, 22, 26], from: 'ahead', D: [1.8, 2.3], R: 1.0, RY: 0.7, y: 0, w: 0.35, T: 18, v: 1.2, note: 'A veil of sweepers' },
+    nursecall: { key: 'nurseShark', n: [1, 1, 1, 2], from: 'behind', D: [2.4, 3.4], R: 1.1, RY: 0.2, y: -0.2, w: 0, side: 1.8, T: 20, v: 1, note: 'A nurse shark leads the way' },
+  } },
+  champagne: { first: [5, 9], gap: [16, 30], day: true, acts: {
+    bubbleturtles: { key: 'hawksbill', n: [1, 2, 2, 2], from: 'side', D: [1.8, 2.3], R: 1.2, RY: 0.4, y: 0.1, w: 0, side: 2.1, T: 22, v: 1, note: 'Hawksbills among the bubbles' },
+    trevallyrush: { key: 'bluefinTrevally', n: [6, 7, 9, 10], from: 'behind', D: [3, 6], R: 1.9, RY: 0.8, y: 0.3, w: 0.5, T: 15, v: 3, note: 'Bluefin trevally race through' },
+    cuttleparade: { key: 'cuttlefish', n: [3, 4, 5, 5], from: 'ahead', D: [1.8, 2.2], R: 1.0, RY: 0.35, y: 0, w: 0.14, T: 22, v: 0.8, note: 'Cuttlefish on parade' },
+  } },
+  lostcity: { first: [5, 9], gap: [12, 24], acts: {
+    wreckfishguard: { key: 'wreckfish', n: [3, 4, 5, 5], from: 'ahead', D: [3.2, 3.8], R: 1.7, RY: 0.6, y: 0, w: 0.2, T: 22, v: 1.2, note: 'Wreckfish come to the lights' },
+    towereels: { key: 'cutthroatEel', n: [4, 5, 6, 7], from: 'behind', D: [1.9, 2.7], R: 1.0, RY: 0.5, y: 0, w: 0.3, T: 20, v: 1.2, zoom: 1.35, note: 'Eels winding between the towers' },
+    towersquid: { key: 'glowSquid', n: [5, 6, 8, 9], from: 'behind', D: [2, 3.2], R: 1.2, RY: 0.7, y: 0.2, w: 0.5, T: 17, v: 1.9, zoom: 1.4, note: 'Squid flash past the towers' },
   } },
   mangrove: { first: [6, 10], gap: [22, 40], acts: {
     puppack: { key: 'lemonShark', n: [4, 5, 6, 7], from: 'behind', D: [2.4, 3.8], R: 1.6, RY: 0.35, y: 0, w: 0.4, T: 20, v: 1.4, note: 'Lemon shark pups on patrol' },
@@ -57,7 +91,7 @@ const VISITS = {
   reef: { first: [6, 10], gap: [22, 40], day: true, acts: {
     reefmantas: { key: 'manta', room: 1.3, n: [1, 1, 2, 2], from: 'side', D: [5.2, 5.2], R: 4.6, RY: 0.2, y: -0.2, w: 0, T: 24, loop: true, v: 1.6, note: 'Manta looping' },
     sharkescort: { key: 'reefShark', n: [3, 3, 4, 5], from: 'behind', D: [4, 6.5], R: 2.3, RY: 0.7, y: 0.4, w: 0.22, T: 18, v: 2, note: 'Reef sharks fall in beside the craft' },
-    reefturtles: { key: 'greenTurtle', n: [2, 2, 3, 3], from: 'side', D: [3.2, 3.8], R: 1.6, RY: 0.6, y: 0.3, w: 0.22, T: 22, v: 1, note: 'Green turtles alongside' },
+    reefturtles: { key: 'greenTurtle', n: [1, 2, 2, 2], from: 'side', D: [1.9, 2.4], R: 1.4, RY: 0.5, y: 0.2, w: 0, side: 2.3, T: 22, v: 1, note: 'Green turtles alongside' },
   } },
 };
 
@@ -96,7 +130,7 @@ class Visit extends Stage {
       a.clear = L > 3 ? 1.4 : clamp(0.55 + L * 0.35, 0.6, 1.1);
     }
     this.cam.pmax = 0.55; note(dir.sys, o.note);
-    return { actors, o, dir: dir.rng() < 0.5 ? 1 : -1, in: 0, zoom: 1.12, tick: this._go.bind(this) };
+    return { actors, o, dir: dir.rng() < 0.5 ? 1 : -1, in: 0, zoom: o.zoom || 1.12, tick: this._go.bind(this) };
   }
 
   _go(A, c, dt) {
@@ -110,7 +144,7 @@ class Visit extends Stage {
       const out = A.t - o.T - a.k * 0.12;
       const D = o.D[0] + (o.D[1] - o.D[0]) * smooth(A.t / o.T) + a.ds + (o.w ? 0 : Math.abs(a.o) * 0.8);
       const th = a.ph + A.dir * o.w * A.t, w = o.w ? 1 : 0;
-      let sT = c.s + D, dx = w ? Math.cos(th) * o.R : a.o * o.R * 0.8, dy = w ? Math.sin(th) * o.RY : 0.35 * o.RY * Math.sin(A.t * 0.6 + a.k * 2);
+      let sT = c.s + D, dx = w ? Math.cos(th) * o.R : o.side ? a.side * o.side + a.o * o.R * 0.8 : a.o * o.R * 0.8, dy = w ? Math.sin(th) * o.RY : 0.35 * o.RY * Math.sin(A.t * 0.6 + a.k * 2);
       if (a.st === 9) { this._loop(a, c, dt, sh.pathX(sT) + dx, sh.pathY(sT) + o.y, -sT); }
       else {
         if (out > 0 && !a.off) { a.off = true; a.side = dx < 0 ? -1 : 1; }
@@ -118,10 +152,12 @@ class Visit extends Stage {
         // coming up from behind it keeps to its own side of the lens until its whole body is past
         const fwd = (a.x - c.x) * c.fx + (a.z - c.z) * c.fz;
         if (fwd < 0.8 + a.L * 0.7) dx = a.side * Math.max(1.3 + a.L * 0.4, dx * a.side);
+        // under a roof (caves) or between walls: in toward the line of travel until there is room for the body
+        for (let k = 0; k < 3 && sh.ceilingAt(sh.pathX(sT) + dx, sT) - sh.floorAt(sh.pathX(sT) + dx, sT) < 1 + a.L * 0.5; k++) dx *= 0.6;
         const x = sh.pathX(sT) + dx, z = -sT;
         // where it should be, and a point ahead of that along the way to steer by: it swims, it is not dragged
         const gap = (x - a.x) * c.fx + (z - a.z) * c.fz, off = Math.hypot(x - a.x, z - a.z), turned = a.fx * c.fx + a.fz * c.fz;
-        const y = clamp(sh.pathY(sT) + o.y + dy, a.over(sh, dt, 0.3), sy - 0.25 - 0.12 * a.L);
+        const y = clamp(sh.pathY(sT) + o.y + dy, a.over(sh, dt, 0.3), Math.min(sy - 0.25, sh.ceilingAt(x, sT) - 0.35) - 0.12 * a.L);
         const meet = gap > off * 0.5 && turned < 0 ? 0 : 1; // still coming the other way: on toward the lens, then round
         const lead = 1.8 + a.L * 0.9 + 0.35 * a.v;
         if (o.from === 'ahead' && !a.met && a.t < 9) {

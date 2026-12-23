@@ -61,9 +61,9 @@ export const TABLES = {
     ['orca', 0.6, 500], ['commonDolphin', 1.6, 200], ['bottlenose', 1, 240], ['pilotWhale', 0.6, 400], ['moonJelly', 2, 90],
     ['pelagia', 1.5, 120], ['seaNettle', 1, 140], ['siphonophore', 0.6, 300], ['greenTurtle', 1, 160], ['oceanicSquid', 2, 120], ['proc:pelagic', 1.5, 40], ['rainbowRunner', 1.5, 90],
   ], night: NIGHT_OPEN, dusk: DUSK },
-  cave: { cover: 2.5, target: 7, lat: 4, list: [
+  cave: { cover: 2.5, target: 10, lat: 4, list: [
     ['tarpon', 4, 50], ['sweeper', 5, 40], ['silverside', 4, 45], ['jack', 1, 150], ['moray', 1.5, 90], ['proc:cave', 3, 25],
-    ['blenny', 1.5, 60], ['eelpout', 0.5, 120],
+    ['blenny', 1.5, 60], ['eelpout', 0.5, 120], ['spinyLobster', 2, 50], ['cleanerShrimp', 1.5, 60], ['soldierfish', 3, 45], ['cardinalfish', 3, 40],
   ] },
   wreck: { cover: 3, target: 10, lat: 45, list: [
     ['barracuda', 3, 80], ['goliath', 2, 120], ['sweeper', 4, 50], ['batfish', 3, 70], ['sandTiger', 2, 120], ['moray', 2, 60],
@@ -80,9 +80,9 @@ export const TABLES = {
     ['eelpout', 4, 40], ['rattail', 3, 60], ['anglerfish', 2.5, 90], ['chimaera', 2, 100], ['helmetJelly', 2, 90], ['atolla', 2, 90],
     ['viperfish', 1.5, 110], ['lanternfish', 2, 90], ['siphonophore', 0.8, 240], ['octopus', 1.5, 120], ['glowSquid', 1, 120], ['proc:vents', 2, 30],
   ] },
-  tidepool: { cover: 2.5, target: 7, lat: 3, list: [
+  tidepool: { cover: 2.5, target: 11, lat: 3, list: [
     ['sculpin', 4, 40], ['blenny', 4, 40], ['silverside', 4, 40], ['opaleye', 3, 60], ['garibaldi', 2, 80], ['octopus', 2, 100], // (the pool's hunter)
-    ['proc:tidepool', 3, 25],
+    ['proc:tidepool', 3, 25], ['rockCrab', 3, 35], ['senorita', 2, 60], ['kelpRockfish', 1.5, 70],
   ] },
   // lamp-lit midnight zone: groups pass close to the camera (the lamps reach ~10 m), so the lateral range is narrow
   abyss: { cover: 3.5, target: 11, lat: 30, list: [
@@ -108,10 +108,10 @@ export const TABLES = {
     ['archerfish', 2.5, 60], ['saltwaterCroc', 0.35, 500], ['silverside', 3, 40], ['seahorse', 1, 120], ['southernRay', 1.2, 110], ['moonJelly', 1, 120],
     ['proc:mangrove', 3, 20], ['goatfish', 1, 90], ['reefCrab', 1, 80], ['tarpon', 2.5, 90],
   ] },
-  deepplain: { cover: 2.5, target: 9, lat: 40, list: [
-    ['tripodFish', 4, 40], ['seaPig', 4, 40], ['dumbo', 1.5, 120], ['rattail', 3, 50], ['giantIsopod', 2, 80], ['chimaera', 2, 90],
+  deepplain: { cover: 2.5, target: 12, lat: 40, list: [
+    ['tripodFish', 4, 40], ['seaPig', 4, 40], ['dumbo', 2.5, 70], ['rattail', 3, 50], ['giantIsopod', 2, 80], ['chimaera', 2, 90],
     ['glassSquid', 1.5, 100], ['hagfish', 1, 120], ['deepCrab', 2, 70], ['eelpout', 1.5, 80], ['anglerfish', 0.8, 160], ['sleeperShark', 0.3, 500],
-    ['atolla', 1, 120], ['helmetJelly', 1, 120], ['proc:deepplain', 1, 40],
+    ['atolla', 2, 60], ['helmetJelly', 2, 60], ['combJelly', 2, 50], ['siphonophore', 0.7, 200], ['proc:deepplain', 1, 40],
   ] },
   polar: { cover: 3, target: 11, lat: 50, ensure: { S: ['adeliePenguin', 'emperorPenguin'], N: ['beluga', 'narwhal', 'harbourSeal'] }, list: [
     ['emperorPenguin', 5, 35], ['adeliePenguin', 6, 25], ['leopardSeal', 1.5, 150], ['weddellSeal', 1.5, 150], ['krill', 3, 60],
@@ -229,7 +229,9 @@ const WHALE_ZONES = new Set(['pelagic', 'seamount', 'wall', 'bluehole', 'sargass
 // lamp-lit deep zones: no shallow-water species once they dominate the blend
 const DEEP_ZONES = new Set(['abyss', 'deepplain', 'vents', 'hadal']);
 // --- lostcity --- (~800 m, lamp-lit: sparse, as in reality; wreckfish hold near the towers)
-TABLES.lostcity = { cover: 1.6, target: 4, lat: 18, list: [['wreckfish', 4, 40], ['cutthroatEel', 2.5, 60], ['lcCrab', 2, 60]] };
+// (and the drifters of the midwater around the towers: they glow, so they read beyond the lamps too)
+TABLES.lostcity = { cover: 2, target: 9, lat: 18, list: [['wreckfish', 4, 40], ['cutthroatEel', 3, 45], ['lcCrab', 2.5, 45], ['atolla', 1.5, 60], ['helmetJelly', 1.5, 60], ['combJelly', 2, 45],
+  ['lanternfish', 2.5, 40], ['hatchetfish', 1.5, 60], ['siphonophore', 0.6, 200]] };
 DEEP_ZONES.add('lostcity');
 const CLOSE_SKIP = new Set(['strike', 'play', 'lunge', 'circle', 'curious', 'majestic', 'swirl', 'shadow']);
 // species a set piece will need (prebuilt in idle time when such a POI is coming up)
@@ -243,7 +245,8 @@ Object.assign(POI_SPECIES, EVENT_POI_SPECIES); // events 2026-11 (events.js)
 Object.assign(POI_SPECIES, { 'lc-tower': ['wreckfish'], 'lc-flange': ['lcCrab'] }); // Lost City
 // --- coldcoral --- lamp-lit Lophelia reef ~300 m down: redfish hovering in loose groups over the coral, ling and
 // tusk low among the branches; sparse, as the reef fish are (no shallow-water fish once it dominates the blend)
-TABLES.coldcoral = { cover: 2.2, target: 7, lat: 22, list: [['redfish', 5, 25], ['tusk', 2.5, 60], ['ling', 1.8, 80]] };
+TABLES.coldcoral = { cover: 2.4, target: 12, lat: 22, list: [['redfish', 6, 18], ['tusk', 2.5, 50], ['ling', 1.8, 60], ['chimaera', 2, 70], ['squatLobster', 3, 35], ['deepCrab', 1.5, 60],
+  ['krill', 1.5, 60], ['helmetJelly', 1.5, 60], ['combJelly', 2, 45]] };
 DEEP_ZONES.add('coldcoral');
 Object.assign(POI_SPECIES, { 'coral-summit': ['redfish'], 'trawl-scar': ['tusk'] });
 // --- whalefall --- open blue water away from the carcass (provisional cast, to be set from its sources)

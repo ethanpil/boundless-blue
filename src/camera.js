@@ -460,7 +460,7 @@ export class CameraDirector {
     const fov = f0 + (M.fov - f0) * mk;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     // a wide lens keeps everything sharp; the background softens as the lens closes in on something near
-    this.closeK = Math.max(mk, smoothstep(7, 2.5, this.focus.x) * smoothstep(1.1, 1.7, Math.tan(M.fov0 * Math.PI / 360) / Math.tan(fov * Math.PI / 360)));
+    this.closeK = Math.max(mk, smoothstep(5, 2, this.focus.x) * smoothstep(1.4, 3, Math.tan(M.fov0 * Math.PI / 360) / Math.tan(fov * Math.PI / 360)));
     const cp = Math.cos(cr.pitch);
     const F = this._f.set(-Math.sin(cr.yaw) * cp, Math.sin(cr.pitch), -Math.cos(cr.yaw) * cp); // the craft's forward
     this.heading.copy(F);
