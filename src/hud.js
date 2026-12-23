@@ -596,7 +596,7 @@ export class Hud {
   _tourTick(dt) {
     const T = this.tour, a = this.app;
     if (!T || this.busy || a.jumping || a.paused || a.hovering || a.following || a.seeking) return;
-    if (T.ev > 0 && (T.ev -= dt) <= 0 && !a.inMoment) a.stage(T.def.stops[T.i].event);
+    if (T.ev > 0 && (T.ev -= dt) <= 0) { if (a.inMoment) T.ev = 1; else a.stage(T.def.stops[T.i].event); } // (a scene is running: right after it)
     if ((T.left -= dt) > 0 || this.sheet || (a.inMoment && T.left > -30)) return; // (30 s of grace for a scene to end)
     if (T.i + 1 < T.def.stops.length) { this._stop(T.i + 1); return; }
     this.tour = null;

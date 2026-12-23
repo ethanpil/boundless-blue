@@ -242,6 +242,15 @@ void crDeform(inout vec3 p, inout vec3 n) {
     float J = bend > 1.5 ? 0.0 : clamp(bend, 0.0, 1.0);
     if (mimW > 0.0 && isArm) {
       float d = aG.w, k = floor(aG.z + 0.5);
+      { // out of the resting pose of the branch below (the same terms, easing out as the disguise comes on)
+        float rs = 1.0 - mimW, cu = sin(ph * 0.25 + aG.z * 2.3 + aVar.x * 19.0 - d * 4.0) + 0.6 * sin(aG.z * 3.7 + aVar.x * 41.0);
+#ifdef CR_MODEL
+        cu *= 0.45;
+#endif
+        vec2 dir = normalize(p.xz + vec2(1e-4));
+        p.y += d * d * 0.16 * (0.6 + 0.4 * sin(ph * 0.35 + aG.z * 1.7 - d * 3.0)) * rs;
+        p.xz += vec2(-dir.y, dir.x) * cu * (d * 0.05 + d * d * 0.3) * rs;
+      }
 #ifdef CR_MODEL
       float own = -0.7853982 * k - 1.9635, side = k == 2.0 ? -1.0 : k == 5.0 ? 1.0 : 0.0;
 #else

@@ -108,6 +108,7 @@ export class Actor {
 }
 
 // ---------------------------------------------------------------- the stage
+const RARE = new Set(['spermWhaleRest', 'devilRay', 'hammerheadPinnacle']);
 export class Stage {
   // o: { zone, kinds, bag (the order acts are drawn from), first: [lo, hi] s into the zone, gap: [lo, hi] s between acts,
   //      day: true = by day only }
@@ -145,10 +146,15 @@ export class Stage {
     this.ambient(c, el);
     if (A || this.act) return false;
     if (!this.next) this.next = this.zt + this.rr(o.first[0], o.first[1]);
-    if (this.zt < this.next || camBusy(this.dir, this.cam, 0.05)) return false;
+    if (this.zt < this.next || camBusy(this.dir, this.cam, 0.05) || this._rare(c)) return false;
     if (!this.bag.length) { const B = this.bag; B.push(...o.bag); for (let i = B.length - 1; i > 0; i--) { const j = Math.floor(this.dir.rng() * (i + 1)), t = B[i]; B[i] = B[j]; B[j] = t; } }
     if (this._start(this.bag.pop(), c)) return true;
     this.next = this.zt + 4; // no room just now: try again shortly
+    return false;
+  }
+  // resting sperm whales, a devil-ray school (events.js) nearby: no act takes the camera from those
+  _rare(c) {
+    for (const e of this.dir.sys.enc) if (RARE.has(e.sp.key) && !e.done && !e.dying && !e.HOLD && Math.abs(e.anchorZ - c.z) < 170 && e.dist < 160) return true;
     return false;
   }
   _start(kind, c) {

@@ -105,7 +105,7 @@ const LOOK_BACK = { v: 30 * DEG, a: 16 * DEG, j: 30 * DEG, k: 1.2, r: 3 }, LOOK_
 export class CameraDirector {
   constructor(camera, shape) {
     this.camera = camera; this.shape = shape;
-    this.alt = { x: 0, v: 0 };
+    this.alt = { x: 0, v: 0 }; this.low = 0; // (low: how far a scene has taken the craft down to the sand, eased)
     // the pilot's head turn (where it looks, relative to the craft's heading)
     this.yaw = new Follow(); this.pitch = new Follow();
     // the craft: heading (yaw), pitch, bank, speed along the route, lateral offset from the route line
@@ -162,7 +162,7 @@ export class CameraDirector {
   reset() {
     this.subject = null; this.hasSubject = false; this.watchTime = 0; this.evalTimer = 0;
     this.cooldown.clear(); this.seen.clear(); this.fatigue.clear();
-    this.alt.x = 0; this.alt.v = 0; this.yaw.reset(0); this.pitch.reset(0);
+    this.alt.x = 0; this.alt.v = 0; this.low = 0; this.yaw.reset(0); this.pitch.reset(0);
     this.craft.init = false; // re-seated on the route at the next update
     const L = this.look; L.yaw = L.pitch = L.ty = L.tp = L.vy = L.vp = 0; L.back = 0; L.w = 0; // (and the viewer's look)
     this.focus.x = 12; this.focus.v = 0; this.speedMul.x = 1; this.speedMul.v = 0;
@@ -386,7 +386,8 @@ export class CameraDirector {
     let aT = n > 0 ? n * 2.6 : n * 0.7;
     const ceil = sh.ceilingAt(px, s + 4), floor = sh.floorAt(px, s + 4);
     const upLim = Math.max(0, Math.min(2.8, ceil - py - 1.8, -0.9 - py));
-    const low = mo && mo.low ? mo.low * mo.w : 0, downLim = Math.min(0, Math.max(-0.6 - 1.4 * low, floor + 1.9 - 0.9 * low - py)); // (low: a scene on the sand takes the craft down to it)
+    this.low += ((mo && mo.low ? mo.low * mo.w * this.curiosity : 0) - this.low) * Math.min(1, dt * 0.4);
+    const low = this.low, downLim = Math.min(0, Math.max(-0.6 - 1.4 * low, floor + 1.9 - 0.9 * low - py)); // (low: a scene on the sand takes the craft down to it)
     if (this.subject && this.subject.interest > 0.6 && !this.subject.light) aT += clamp((this.subject.y - (py + this.alt.x)) * 0.25, -1, 1.2);
     if (mo) aT += (mo.alt - aT) * mo.w * this.curiosity; // a moment's own height (held low for a hunt, raised under the jellies)
     aT = clamp(aT, downLim, upLim);

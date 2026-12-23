@@ -436,6 +436,7 @@ export function decalDisc(b, fs, ctx, x, s, rx, rz, yaw, col, mode, alpha = 1, r
     if (h > 0.3) { // a wide disc's triangles cut through the crests of the seabed: lift each point by the crest beside it
       const y0 = y;
       for (let q = 0; q < 4; q++) { const qx = q < 2 ? (q ? h : -h) : 0, qs = q > 1 ? (q > 2 ? h : -h) : 0; y = Math.max(y, y0 + 1.2 * (ctx.floorAt(gx + qx * 0.5, gs + qs * 0.5) - 0.5 * (y0 + ctx.floorAt(gx + qx, gs + qs)))); }
+      y = Math.min(y, y0 + 0.1); // (a ripple's crest; at the foot of a ledge more would leave it floating)
     }
     b.v(gx, y, -(gs - ctx.s0), fs.nx, fs.ny, fs.nz, col[0], col[1], col[2], alpha * (1 - t * t * t), mode);
   }

@@ -161,7 +161,7 @@ class Visit extends Stage {
     for (let k = 0; k < 14 && !at; k++) { // smooth ground, clear of rock along the whole way it will take
       const s = c.s + 15 + 0.6 * k, x = sh.pathX(s) + (k % 2 ? 1 : -1) * (0.9 + 0.1 * k);
       let ok = sh.pathY(s) - sh.floorAt(x, s) < 6;
-      for (let j = 0; j < 7 && ok; j++) {
+      for (let j = 0; j < 9 && ok; j++) {
         const y = sh.floorAt(x, s + j) + 0.25;
         ok = sh.floorNormal(x, s + j).y > 0.93;
         if (ok && reg) { reg.query(x, s + j, 1.6, _q); for (const q of _q) if (Obstacles.dist(q, x, y, s + j) < (j > 1 ? 1.3 : 0.5)) ok = false; } // (it weaves as a flatfish)
@@ -172,8 +172,18 @@ class Visit extends Stage {
     const [x, s] = at, e = this.group('mimicOctopus', c, x, sh.floorAt(x, s) + 0.1, s, 1, { kind: 'octo', route: 'hold', zone: 'floor', orbit: null, spread: 0.2, interest: 1.4 });
     if (!e) return null;
     e.MIM = new Float64Array([0, x, 0, -s, Math.atan2(c.fx, c.fz) + 0.9]);
-    this.cam.pmax = 0.8; this.cam.brake = true; this.cam.alt = -2; this.cam.low = 1; this.cam.pmin = -0.85; note(sys, o.note);
-    return { e, q: 0, sd: x > sh.pathX(s) ? -1 : 1, yaw: e.MIM[4], zoom: 1.9, tick: this._mimicGo.bind(this), end: () => { e.MIM = null; } };
+    let low = 1; // down to the sand with it, but not through what stands under the route on the way there
+    for (let d = 1; d < s - c.s + 6 && low > 0; d += 0.8) {
+      const q = c.s + d, X = sh.pathX(q), Y = sh.pathY(q);
+      reg && reg.query(X, q, 1.2, _q);
+      for (let j = 0; reg && j < _q.length; j++) { // (its own height within a metre of the line)
+        const b = _q[j]; let y = Y - 3;
+        while (y < Y - 0.6 && Obstacles.dist(b, X, y + 0.8, q) < 0.9) y += 0.2;
+        if (y > Y - 3) low = Math.min(low, clamp((Y - 0.6 - y - 0.2) / 1.4, 0, 1));
+      }
+    }
+    this.cam.pmax = 0.8; this.cam.brake = true; this.cam.alt = -0.6 - 1.4 * low; this.cam.low = low; this.cam.pmin = -0.85; note(sys, o.note);
+    return { e, q: 0, run: 0, sd: x > sh.pathX(s) ? -1 : 1, yaw: e.MIM[4], zoom: 1.9, tick: this._mimicGo.bind(this), end: () => { e.MIM = null; } };
   }
   _mimicGo(A, c, dt) {
     const e = A.e, M = e.MIM, sh = this.dir.sys.shape, far = (M[1] - c.x) * c.fx + (M[3] - c.z) * c.fz;
@@ -185,7 +195,9 @@ class Visit extends Stage {
     const part = (a, b) => Math.min(smooth((t - a) / 1.6), smooth((b - t) / 1.4));
     const flat = part(4, 14), lion = part(15, 22.5), snake = part(24.5, 32.5), w = Math.max(flat, lion, snake);
     M[0] = w > 0.004 ? 2 * (flat === w ? 1 : lion === w ? 2 : 3) + 0.998 * w : 0;
-    const v = Math.max(0.3 * flat + 0.2 * lion, far < 3.3 ? c.speed * (1 - snake) : 0), s = -M[3] + v * dt, along = Math.atan2(sh.pathX(s + 1) - sh.pathX(s - 1), -2);
+    // (it keeps ahead of a craft that has not stopped yet, but only over the ground it chose: 8 m)
+    const v = A.run < 8 ? Math.max(0.3 * flat + 0.2 * lion, far < 3.3 ? Math.min(1.2, c.speed) * (1 - snake) : 0) : 0, s = -M[3] + v * dt, along = Math.atan2(sh.pathX(s + 1) - sh.pathX(s - 1), -2);
+    A.run += v * dt;
     const w1 = flat * 0.62 * A.sd * Math.cos((t - 4) * 0.7), dx = sh.pathX(s) - sh.pathX(s - v * dt) + w1 * dt; // it glides to and fro across the view
     M[1] += dx; M[3] = -s;
     A.yaw += wrap((flat > 0.05 ? Math.atan2(dx, -v * dt) : lion > 0 ? along + 2.2 : along + 0.5) - A.yaw) * Math.min(1, dt * 1.6); M[4] = A.yaw;
