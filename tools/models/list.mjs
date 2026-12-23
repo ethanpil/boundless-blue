@@ -40,7 +40,7 @@ export const LIST = {
   manatee: { src: 'manatee', girth: 0.8, type: 'whale', straightY: 3, flip: 'auto' },
   dugong: { src: 'dugong', girth: 0.82, type: 'whale', straightY: 3, flip: 'auto' },
   // rays
-  stingray: { src: 'southern-stingray', type: 'ray', box: [-0.44, 0.5] },
+  stingray: { src: 'southern-stingray', type: 'ray', box: [-0.44, 0.5], warp: (m) => { for (let v = 1; v < m.pos.length; v += 3) if (m.pos[v] < 0) m.pos[v] *= 0.35; } },
   eagleray: { src: 'spotted-eagle-ray', type: 'ray', box: [-0.44, 0.5] },
   // seals
   sealion: { src: 'sea-lion', type: 'turtle', spine: [[0.02, 0.1], [0.15, 0.18], [0.35, 0.22], [0.55, 0.3], [0.69, 0.46], [0.75, 0.62], [0.84, 0.78], [1, 0.8]], flip: 'auto', girth: 0.86,

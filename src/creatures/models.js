@@ -88,7 +88,7 @@ export class Models {
     const get = async (u) => { const a = await fetch(DIR + u + '?v=' + (VER[r.name] || 0)); if (!a.ok) throw new Error(u + ' ' + a.status); return a; };
     const pic = async (px, s) => createImageBitmap(await (await get(`${px}/${r.name}-${s}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const mesh = (s) => (r.lods ? null : get(r.name + s + '.bin').then((a) => a.arrayBuffer()).then(gunzip)), fine = /high|ultra/.test(this.sys.env.tier);
-    const [bin, hi, c, n] = await Promise.all([mesh(''), fine ? mesh('-hi') : null, pic(this.px[0], 'c'), pic(this.px[1], 'n')]);
+    const [bin, hi, c, n] = await Promise.all([mesh(''), fine ? Promise.resolve(mesh('-hi')).catch(() => null) : null, pic(this.px[0], 'c'), pic(this.px[1], 'n')]);
     r.tries = 0;
     if (bin) { const d = decode(bin); r.lods = [hi ? decode(hi).lods[0] : d.lods[0], ...d.lods]; r.meta = d.meta; }
     r.tex = [c, n].map((im, i) => {
@@ -142,6 +142,8 @@ export class Models {
         for (const k of ['pat', 'pat2']) if (u[k]) d[k] = u[k]; else if (sp[k]?.[0] === 24) d[k] = [0, 1, 0];
         if (u.col) d.col = { ...sp.col, ...u.col };
       }
+      if (u.scale) d.modelLods = r.lods.map((l) => scaled(l, u.scale));
+      if (!u.own) d.modelMorphs = u.morphs;
       if (u.sheen !== undefined) d.sheen = u.sheen;
       if (u.rough !== undefined) d.rough = u.rough;
     }
@@ -156,4 +158,14 @@ export class Models {
 }
 // The geometry of a dressed species at one level (build.js buildSpecies). modelStep: so many levels coarser, for species built
 // lighter than the model (schools; meta.det is the `det` the model's LOD 0 was made for)
-export const modelGeo = (sp, lod) => sp.model.lods[Math.min(5, Math.max(0, 1 - lod + sp.modelStep))];
+// (scale: a relative with other proportions, x y z)
+function scaled(l, [x, y, z]) {
+  const pos = l.pos.slice(), nor = l.nor.slice(), g = l.g.slice();
+  for (let v = 0; v < pos.length; v += 3) {
+    pos[v] *= x; pos[v + 1] *= y; pos[v + 2] *= z;
+    const a = nor[v] / x, b = nor[v + 1] / y, c = nor[v + 2] / z, k = 1 / (Math.hypot(a, b, c) || 1); nor[v] = a * k; nor[v + 1] = b * k; nor[v + 2] = c * k;
+  }
+  for (let v = 0; v < g.length; v += 4) if (g[v] === 7) { if (Math.abs(g[v + 2]) < 1.5) g[v + 2] *= x; g[v + 3] *= y; } // (a flipper's hinge)
+  return { ...l, pos, nor, g };
+}
+export const modelGeo = (sp, lod) => (sp.modelLods || sp.model.lods)[Math.min(5, Math.max(0, 1 - lod + sp.modelStep))];

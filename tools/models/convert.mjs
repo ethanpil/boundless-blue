@@ -140,10 +140,16 @@ function thickness(m) {
 }
 const measure = (m) => { const b = new THREE.Box3().setFromArray(m.pos); m.box = b; m.size = b.getSize(new THREE.Vector3()).length(); return b; };
 
+// The first vertex at the same place, for every vertex (a skin's seams split the mesh there).
+function seams(m) {
+  if (m.at && m.atPos === m.pos[0]) return m.at;
+  const id = new Map(), at = new Int32Array(m.pos.length / 3);
+  for (let v = 0; v < at.length; v++) { const k = [0, 1, 2].map((c) => Math.round(m.pos[v * 3 + c] * 1e4)).join(); if (!id.has(k)) id.set(k, v); at[v] = id.get(k); }
+  m.atPos = m.pos[0]; return (m.at = at);
+}
 // Pieces of the skin that hang together: comps(m, mask)[v] = one number per piece of the vertices in the mask, -1 outside.
 function comps(m, mask) {
-  const nv = mask.length, id = new Map(), at = new Int32Array(nv), up = new Int32Array(nv);
-  for (let v = 0; v < nv; v++) { const k = [0, 1, 2].map((c) => Math.round(m.pos[v * 3 + c] * 1e4)).join(); if (!id.has(k)) id.set(k, v); at[v] = id.get(k); up[v] = v; }
+  const nv = mask.length, at = seams(m), up = Int32Array.from(at, (_, v) => v);
   const root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; };
   const on = new Uint8Array(nv); for (let v = 0; v < nv; v++) if (mask[v]) on[at[v]] = 1; // (copies of a vertex along a seam count as one)
   for (let i = 0; i < m.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = at[m.idx[i + k]], b = at[m.idx[i + (k + 1) % 3]]; if (on[a] && on[b]) up[root(a)] = root(b); }
@@ -159,6 +165,7 @@ function parts(m, spec) {
   const p85 = T.map((a) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.85)] || 0), plain = spec.type === 'static' || spec.type === 'ray';
   const lim = p85.map((_, k) => Math.max(thin, (spec.rel ?? 0.33) * Math.max(p85[k], p85[Math.max(0, k - 1)] * 0.7, p85[Math.min(NZ - 1, k + 1)] * 0.7)));
   for (let v = 0; v < nv; v++) mask[v] = !plain && !spec.nofin && pos[v * 3 + 2] < (spec.head ?? 0.4) && t[v] < lim[slot(v)] ? 1 : 0;
+  { const at = seams(m); for (let v = 0; v < nv; v++) if (mask[v]) mask[at[v]] = 1; for (let v = 0; v < nv; v++) mask[v] = mask[at[v]]; } // (both sides of a seam alike)
   let core = slices(pos, (v) => !mask[v]);
   // the tail stock: the lowest cross-section of the rear part
   let zc = spec.tail;

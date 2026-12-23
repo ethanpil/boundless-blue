@@ -5,6 +5,7 @@
 //     tint: 0xd0d0d0 a colour multiplied into the painted skin (0xd0d0d0: as painted)
 //     step: 1        so many detail levels coarser (default: from the species' `det`)
 //     pat, pat2, col with own: markings and colours that differ from the drawn body's
+//     scale: [x, y, z]  other proportions     morphs: tints of single animals [{ p: share, col: { d } }] of a painted skin
 //     sheen, rough   instead of the species' values }
 const own = (m, o) => ({ m, own: true, ...o });
 export const USE = {
@@ -25,11 +26,12 @@ export const USE = {
   // turtles, sea cows, seals
   greenTurtle: 'greenturtle', turtleRest: 'greenturtle', hawksbill: 'hawksbill', loggerhead: 'loggerhead', loggerheadJuv: 'loggerhead',
   manatee: 'manatee', dugong: 'dugong',
-  ...Object.fromEntries(['seaLion', 'galSeaLion', 'rigSeaLion', 'srSeaLion', 'ausSeaLion', 'puPup', 'puMother'].map((k) => [k, { m: 'sealion', tint: 0xa49078 }])), srFurSeal: 'furseal',
+  ...Object.fromEntries(['seaLion', 'galSeaLion', 'rigSeaLion', 'srSeaLion'].map((k) => [k, { m: 'sealion', tint: 0xa49078, morphs: [{ p: 0.4, col: { d: 0xc4ab8c } }, { p: 0.25, col: { d: 0x6e5c4a } }] }])),
+  ausSeaLion: { m: 'sealion', tint: 0xd8c4a0 }, puPup: { m: 'sealion', tint: 0x74604c }, puMother: { m: 'sealion', tint: 0xb89e80 }, srFurSeal: 'furseal',
   harbourSeal: own('harbourseal'), weddellSeal: own('harbourseal'), ringedSeal: own('harbourseal'), harpSeal: own('harbourseal'),
   // rays
   manta: 'manta', mantaFeed: 'manta', mantaLamp: 'manta',
   southernRay: 'stingray', smoothRay: own('stingray'), bluespotRay: own('stingray'),
-  eagleRay: own('eagleray'), galCowray: own('eagleray'), batRay: own('eagleray'), srBatRay: own('eagleray'),
-  devilRay: own('manta', { step: 1 }), mobulaRun: own('manta', { step: 1 }), mobulaMill: own('manta', { step: 1 }), mobulaPair: own('manta'), mobulaLeap: own('manta'),
+  eagleRay: own('eagleray'), galCowray: own('eagleray'), batRay: own('eagleray', { scale: [1.55, 1.1, 0.95] }), srBatRay: own('eagleray', { scale: [1.55, 1.1, 0.95] }),
+  devilRay: own('manta'), mobulaRun: own('manta'), mobulaMill: own('manta'), mobulaPair: own('manta'), mobulaLeap: own('manta'),
 };
