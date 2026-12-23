@@ -616,7 +616,9 @@ export class Terrain {
     U.uGradeGain.value.set(_G[7], _G[8], _G[9]);
     U.uGrade2.value.x = _G[10];
     const sh = this.shape;
-    U.uFloorDist.value = Math.max(0, sh.pathY(camS) - sh.floorAt(sh.pathX(camS), camS));
+    const fy = sh.floorAt(sh.pathX(camS), camS);
+    U.uFloorDist.value = Math.max(0, sh.pathY(camS) - fy);
+    U.uFloorY.value += (fy - U.uFloorY.value) * (Math.abs(fy - U.uFloorY.value) > 20 ? 1 : 0.05); // (eased: single rocks under the path do not count)
   }
 
   update(camS, budgetMs = 4, visDist = AHEAD) {

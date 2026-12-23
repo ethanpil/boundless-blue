@@ -688,6 +688,10 @@ function updateEnvironment(C) {
     let r = 0, g = 0, b = 0;
     for (const e of seq.weights(s)) { const c = BIOMES[e.key].sand, m = BIOMES[e.key].mirror || ONE3; r += c[0] * m[0] * e.w; g += c[1] * m[1] * e.w; b += c[2] * m[2] * e.w; } // (mirror: a zone's own tint of it; bright sand mirrored grey)
     const l = p.sun * C.sunMul * 0.9, ls = U.uLightSigma.value;
+    // what that floor sends back up to an animal over it: sunlight at the seabed (not the way back as well), and the
+    // sky's share of it
+    const fd = Math.max(0, -U.uFloorY.value), b1 = 0.42 * (l * 1.1 + 0.25 * p.ambient * ambMul);
+    U.uBounce.value.setRGB(r * b1 * C.sunColor[0] * Math.exp(-ls.x * fd), g * b1 * C.sunColor[1] * Math.exp(-ls.y * fd), b * b1 * C.sunColor[2] * Math.exp(-ls.z * fd));
     U.uFloorCol.value.setRGB(r * l * Math.exp(-ls.x * depth * 2), g * l * Math.exp(-ls.y * depth * 2), b * l * Math.exp(-ls.z * depth * 2));
   }
   const sg = U.uSigma.value.y;

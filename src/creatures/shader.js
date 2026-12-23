@@ -600,6 +600,7 @@ float crMat = vVar.y;
 // countershading: where the dark back gives way to the pale belly, and how softly, differs a little per animal
 float csL = pk2.x * 2.0 - 1.0 + (crH1 - 0.5) * 0.14;
 float csS = (1.0 + pk2.y * 40.0) * (0.7 + 0.6 * crH2);
+if (crMode < 1.5 && crPart == 0.0) csS = min(csS, 5.0 + 7.0 * smoothstep(0.35, 0.8, vPat2.z));   // (a ruled line between back and belly reads as paint: sharks and dolphins grade over a hand's breadth)
 float dors = clamp((vN - csL) * csS * 0.5 + 0.5, 0.0, 1.0);
 dors = dors * dors * (3.0 - 2.0 * dors);
 vec3 crCol = mix(cB, cD, dors);
@@ -608,6 +609,9 @@ vec3 crCol = mix(cB, cD, dors);
 if (crPart == 0.0 && (crMode < 1.5 || crMode == 3.0 || crMode == 5.0 || crMode == 7.0)) {
   crCol *= 1.0 - 0.14 * smoothstep(0.45, 1.0, vN) * dors;
   crCol = mix(crCol, crCol * 1.08 + 0.004, (1.0 - smoothstep(-0.95, -0.55, vN)) * (1.0 - dors));
+  // dolphins and whales: under the dark cape the flank is a tone lighter, rising behind the fin (all-dark and all-white
+  // species keep their one tone, because the two colours it is mixed from are the same)
+  if (crMode == 1.0) crCol = mix(crCol, mix(cD, cB, 0.4), 0.7 * min(1.0, dors * 2.5) * (1.0 - smoothstep(0.12, 0.5, vN - csL - 0.3 * smoothstep(0.4, 0.75, crT))));
 }
 // The baked-field markings (ids from 31) wrap round a swimmer with its skin: a side projection streaks them across
 // the back. Height minus half-width runs over the back and down the flank without standing still anywhere but the
@@ -702,7 +706,13 @@ if (crPart == 0.0 && (crMode == 1.0 || crMode == 3.0 || (crMode == 0.0 && crNoGi
   crCol *= (0.9 + 0.2 * bm) * (0.95 + 0.1 * wr);
   // the same two fields as relief: the creases are shallow folds (only in a close pass: they are ~0.006 lengths
   // wide), the blotches a slow swell of the surface under them
-  crRel += (wr - 0.5) * 0.0012 * (1.0 - smoothstep(0.0015, 0.004, crFp)) + (bm - 0.5) * 0.006 * (1.0 - smoothstep(0.01, 0.03, crFp));
+  crRel += (wr - 0.5) * 0.0006 * (1.0 - smoothstep(0.0015, 0.004, crFp)) + (bm - 0.5) * 0.006 * (1.0 - smoothstep(0.01, 0.03, crFp));
+#if WQ >= 2
+  // muscle under the skin: the long back muscle and the belly muscle meet in a shallow groove along the flank, and the
+  // tail stock carries a keel; light from above picks both out as the body rolls
+  float ms = smoothstep(0.24, 0.36, crT) * (1.0 - smoothstep(0.8, 0.92, crT)), gv = vN - 0.05;
+  crRel += (0.0055 * ms * (1.0 - exp(-gv * gv * 45.0)) + 0.004 * smoothstep(0.62, 0.78, crT) * exp(-vN * vN * 60.0)) * (1.0 - smoothstep(0.02, 0.05, crFp));
+#endif
 }
 #endif
 #if WQ >= 2
@@ -869,7 +879,7 @@ if (uCrGrade > 0.001 && crPart != 4.0) {
   float gl = dot(crCol, vec3(0.3, 0.55, 0.15));
   float gx = max(crCol.r, max(crCol.g, crCol.b)), gn = min(crCol.r, min(crCol.g, crCol.b));
   // (wet brown fur is dull: lifted like a reef fish, sea lions came out brick red)
-  float gk = uCrGrade * (crMode == 3.0 && vPat2.z > 0.15 && crPart != 9.0 ? 0.55 : 1.0) * smoothstep(0.18, 0.55, (gx - gn) / max(gx, 1e-4))
+  float gk = 0.6 * uCrGrade * (crMode == 3.0 && vPat2.z > 0.15 && crPart != 9.0 ? 0.55 : 1.0) * smoothstep(0.18, 0.55, (gx - gn) / max(gx, 1e-4))
     * (1.0 - 0.6 * min(uFill, 1.0) / (1.0 + 0.25 * dot(vViewPosition, vViewPosition)));
   vec3 gc = max(vec3(0.0), gl + (crCol - gl) * 1.15);
   gc.r *= 1.35;
@@ -1000,7 +1010,7 @@ function patchShader(shader, jelly) {
       // toward the sun, and (seen from below) against the bright surface: fins glow as the downwelling light comes through
       float bl = pow(max(dot(vdir, uSunDir), 0.0), 3.0) + 0.35 * smoothstep(0.45, 0.9, vdir.y);
       float dB = max(0.0, uSurfaceY - vWPos.y);
-      crGlow += diffuseColor.rgb * (uSunColor * uSunScatter * bl * 0.55 * exp(-uLightSigma * dB) * skyVis(vWPos) + 0.05 * uAmbientScale) * (crFin ? 1.0 : crTip * 0.6);
+      crGlow += diffuseColor.rgb * (uSunColor * uSunScatter * bl * 0.55 * exp(-uLightSigma * dB) * skyVis(vWPos) + 0.3 * uWaterDeep + 0.1 * uWaterUp) * (crFin ? 1.0 : crTip * 0.6);
     }
   `;
   const emis = finT + (jelly

@@ -153,7 +153,9 @@ function heroPick(sys, sp, plan) {
 function jitter(hex, r, amt) {
   let R = (hex >> 16) & 255, G = (hex >> 8) & 255, B = hex & 255;
   const v = 1 + (r() - 0.5) * 0.24 * amt;
-  const h = (r() - 0.5) * 18 * amt;
+  // (the hue shift follows the skin's own colour: on neutral greys it made brick-red reef sharks and pink dolphins)
+  const mx = Math.max(R, G, B, 1), ch = (mx - Math.min(R, G, B)) / mx;
+  const h = (r() - 0.5) * 18 * amt * (0.2 + 0.8 * Math.min(1, ch * 2.5));
   R = clamp(Math.round(R * v + h), 0, 255); G = clamp(Math.round(G * v - h * 0.3), 0, 255); B = clamp(Math.round(B * v - h * 0.7), 0, 255);
   return R * 65536 + G * 256 + B;
 }

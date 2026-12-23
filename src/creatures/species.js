@@ -159,7 +159,7 @@ export const SPECIES = {
   parrotfish: fish({
     body: { depth: 0.34, width: 0.5, tm: 0.3, nose: 0.45, tail: 1.3, ped: 0.14, snout: 0.15, bumps: [['t', 0.06, 0.05, 0.12]] },
     fins: { dorsal: [{ t0: 0.25, t1: 0.75, h: 0.05, shape: 'long' }], anal: [{ t0: 0.55, t1: 0.75, h: 0.05, shape: 'long' }], caudal: { shape: 'lyre', size: 0.2 }, pect: { h: 0.12 } },
-    col: C(0x17b39a, 0x56d6bb, 0x0b6f6a, 0x2a9ad0, 0xff8ac8, 0xff70b0), pat: [4, 28, 0.22], pat2: [22, 0.1, 0.5], finEdge: 0.8, sheen: 0.25, eye: { r: 0.022 }, face: { mouth: [0.004, 0.05, -0.12, -0.2, 0.02], beak: { t: 0.006, v: -0.12, w: 0.024, h: 0.022, d: 0.014 }, w: 0.0014 },
+    col: C(0x4a9c8e, 0x8cc4b2, 0x2c6c68, 0x4a90a8, 0xdc9aa6, 0xd07c98), pat: [4, 42, 0.2], pat2: [22, 0.1, 0.35], finEdge: 0.5, sheen: 0.25, eye: { r: 0.022 }, face: { mouth: [0.004, 0.05, -0.12, -0.2, 0.02], beak: { t: 0.006, v: -0.12, w: 0.024, h: 0.022, d: 0.014 }, w: 0.0014 },
     beh: { ...SHOAL, n: [3, 8], alt: [0.3, 1.5] }, size: [0.35, 0.6],
   }),
   lionfish: fish({
@@ -2031,7 +2031,7 @@ Object.assign(FACTS, {
 // these do not inherit them; packs may add their own (pack `morphs`).
 export const MORPHS = {
   // initial phase (females and young males): dull red-brown with grey-pink scale edges, no painted face
-  parrotfish: [{ p: 0.4, col: { d: 0x8a5446, b: 0xc89a88, p: 0x5e3428, f: 0x9a5a4a, p2: 0x9a6052, a: 0xc06a5a } }],
+  parrotfish: [{ p: 0.4, col: { d: 0x7a6058, b: 0xb8a298, p: 0x54423c, f: 0x84685e, p2: 0x86695f, a: 0xa08074 } }],
   coralGrouper: [{ p: 0.3, col: { d: 0x86261c, b: 0xa04a3a, f: 0x7a2018 } }],            // the darker, browner phase
   sheephead: [{ p: 0.55, col: { d: 0xd0645a, b: 0xe08c80, p: 0xc65a50, f: 0xb85a50, p2: 0xc65a50 } }], // females: rose all over
   manta: [{ p: 0.06, col: { d: 0x0e1012, b: 0x303236, p: 0x0a0a0a, f: 0x0e1012, p2: 0x1a1c1e } }], // the rare black form

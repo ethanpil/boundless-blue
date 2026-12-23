@@ -42,6 +42,8 @@ export const U = {
   uSurge: { value: 0 },         // 0..1 heavy swell (rougher surface, more sway)
   uCloud: { value: 0.3 },       // 0..1 cloud cover seen through Snell's window (set by conditions.js)
   uFloorCol: { value: new THREE.Color(0.3, 0.3, 0.25) }, // lit floor colour, for surface reflections
+  uBounce: { value: new THREE.Color(0, 0, 0) }, // daylight the seabed sends back up, at the seabed (main.js), for the skins of animals
+  uFloorY: { value: -30 },      // height of the seabed under the camera's path (terrain.js)
   uFloorDist: { value: 5 },     // metres from the camera path down to the seabed (terrain.js), for surface reflections
   uCamPos: { value: new THREE.Vector3() },
   // Sky-visibility map (caves / ice): R = how much sunlight reaches this xz column.
@@ -189,6 +191,8 @@ uniform float uRain;
 uniform float uSurge;
 uniform float uCloud;
 uniform vec3 uFloorCol;
+uniform vec3 uBounce;
+uniform float uFloorY;
 uniform float uFloorDist;
 uniform sampler2D uCaustics;
 uniform sampler2D uNoiseTex;
@@ -355,7 +359,21 @@ const LIGHT_PATCH = /* glsl */`
 #else
   reflectedLight.directSpecular *= Tl * (0.6 + 1.5 * ca);
 #endif
+#ifdef UW_SKIN
+  // An animal hangs in glowing water, so its ambient light is the water's own radiance averaged over the hemisphere
+  // its skin faces (the hemisphere light gave about a third of that: a white beluga came out at half the brightness of
+  // the water beside it, and every belly was near black). From below comes the daylight that pale sand and coral
+  // send back up, tinted by them and fading with the height over the seabed.
+  {
+    float up = max(wN.y, 0.0), dn = max(-wN.y, 0.0);
+    vec3 amb = uWaterDeep * (0.5 - 0.14 * up - 0.16 * dn) + uWaterUp * (0.13 + 0.36 * up - 0.11 * dn);
+    vec3 bn = uBounce * exp(-uLightSigma * (1.4 * max(vWPos.y - uFloorY, 0.0))) * (0.3 - 0.45 * wN.y + 0.15 * wN.y * wN.y) * sky;
+    reflectedLight.indirectDiffuse = material.diffuseColor * (amb * mix(0.35, 1.0, sky) + bn);
+  }
+  reflectedLight.directDiffuse *= 1.15;
+#else
   reflectedLight.indirectDiffuse *= mix(Tl, vec3(1.0), 0.45) * uAmbientScale * mix(0.4, 1.0, sky);
+#endif
   reflectedLight.indirectSpecular *= Tl * 0.5;
   vec3 wV = normalize(vViewPosition);
   if (uLamp > 0.001) {
@@ -414,11 +432,12 @@ export function applyWater(material, opts = {}) {
     Object.assign(shader.uniforms, U, opts.uniforms || {});
     const def = '#define WQ ' + WQ + '\n';
     // scenery is matte under water (see UW_MATTE in LIGHT_PATCH); creatures keep their own skin sheen
-    const matte = material.isMeshStandardMaterial && (opts.matte ?? !/^(creature|farschool)/.test(opts.key));
+    const skin = /^(creature|farschool)/.test(opts.key);
+    const matte = material.isMeshStandardMaterial && (opts.matte ?? !skin);
     shader.vertexShader = def + shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_HEAD + (opts.vertexHead || ''))
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix);');
-    let fs = def + (matte ? '#define UW_MATTE\n' : '') + shader.fragmentShader
+    let fs = def + (matte ? '#define UW_MATTE\n' : '') + (skin ? '#define UW_SKIN\n' : '') + shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_HEAD + (opts.fragmentHead || ''));
     if (!opts.noLight) fs = fs.replace('#include <lights_fragment_end>', LIGHT_PATCH);
     const fog = opts.additive
