@@ -1469,6 +1469,9 @@ Object.assign(SPECIES, {
     eye: { r: 0.056 },
     beh: { ...HOVER, n: [3, 8], zone: 'floor', alt: [0.8, 3.2], speed: [0.03, 0.14], spread: 5, loose: true }, size: [0.22, 0.36], interest: 0.55,
   }),
+  // the North Atlantic's own chimaera (Chimaera monstrosa) and krill (Meganyctiphanes norvegica)
+  rabbitfish: merge(SPECIES.chimaera, { col: { d: 0x8a7460, b: 0xd8ccb8, p: 0x5a4636 } }),
+  northernKrill: merge(SPECIES.krill, { hemi: undefined }),
   // ling (Molva molva): long, cod-like, mottled brown, lurking low among the branches
   ling: fish({
     det: 1,
@@ -1905,7 +1908,7 @@ Object.assign(FACTS, {
   lcCrab: 'Rare larger animals here include crabs, shrimp, sea urchins, eels and a diverse array of corals.',
 });
 // --- coldcoral ---
-Object.assign(NAMES, { redfish: 'Norway redfish', ling: 'Ling', tusk: 'Tusk' });
+Object.assign(NAMES, { rabbitfish: 'Rabbit fish', northernKrill: 'Northern krill', redfish: 'Norway redfish', ling: 'Ling', tusk: 'Tusk' });
 Object.assign(FACTS, {
   redfish: 'In Norway, redfish and tusk tend to concentrate in coral reef habitat.',
   tusk: 'In Norway, redfish and tusk tend to concentrate in coral reef habitat.',

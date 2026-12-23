@@ -245,8 +245,8 @@ Object.assign(POI_SPECIES, EVENT_POI_SPECIES); // events 2026-11 (events.js)
 Object.assign(POI_SPECIES, { 'lc-tower': ['wreckfish'], 'lc-flange': ['lcCrab'] }); // Lost City
 // --- coldcoral --- lamp-lit Lophelia reef ~300 m down: redfish hovering in loose groups over the coral, ling and
 // tusk low among the branches; sparse, as the reef fish are (no shallow-water fish once it dominates the blend)
-TABLES.coldcoral = { cover: 2.4, target: 12, lat: 22, list: [['redfish', 6, 18], ['tusk', 2.5, 50], ['ling', 1.8, 60], ['chimaera', 2, 70], ['squatLobster', 3, 35], ['deepCrab', 1.5, 60],
-  ['krill', 1.5, 60], ['helmetJelly', 1.5, 60], ['combJelly', 2, 45]] };
+TABLES.coldcoral = { cover: 2.4, target: 12, lat: 22, list: [['redfish', 6, 18], ['tusk', 2.5, 50], ['ling', 1.8, 60], ['rabbitfish', 2, 70], ['squatLobster', 3, 35], ['deepCrab', 1.5, 60],
+  ['northernKrill', 1.5, 60], ['helmetJelly', 1.5, 60], ['combJelly', 2, 45]] };
 DEEP_ZONES.add('coldcoral');
 Object.assign(POI_SPECIES, { 'coral-summit': ['redfish'], 'trawl-scar': ['tusk'] });
 // --- whalefall --- open blue water away from the carcass (provisional cast, to be set from its sources)

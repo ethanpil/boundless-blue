@@ -48,7 +48,7 @@ const VISITS = {
   } },
   coldcoral: { first: [5, 9], gap: [12, 24], acts: {
     redfishcrowd: { key: 'redfish', n: [8, 10, 12, 14], from: 'ahead', D: [2.4, 2.9], R: 1.5, RY: 0.7, y: -0.1, w: 0.16, T: 24, v: 0.9, note: 'Redfish gather in the lamps' },
-    rabbitfish: { key: 'chimaera', n: [2, 3, 4, 4], from: 'behind', D: [2.6, 3.6], R: 1.4, RY: 0.5, y: -0.1, w: 0.2, T: 20, v: 1.3, note: 'Rabbitfish gliding over the coral' },
+    coralrabbits: { key: 'rabbitfish', n: [2, 3, 4, 4], from: 'behind', D: [2.6, 3.6], R: 1.4, RY: 0.5, y: -0.1, w: 0.2, T: 20, v: 1.3, note: 'Rabbit fish gliding over the coral' },
     coralgiant: { key: 'greenlandShark', n: [1, 1, 1, 1], from: 'behind', D: [3.4, 5], R: 1.6, RY: 0.2, y: -0.1, w: 0, side: 3.1, T: 24, v: 0.9, note: 'A Greenland shark out of the dark' },
   } },
   deepplain: { first: [5, 9], gap: [12, 24], acts: {
